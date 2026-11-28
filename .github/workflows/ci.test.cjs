@@ -24,6 +24,10 @@ function read(rel) {
   return fs.readFileSync(path.join(WORKFLOW_DIR, rel), 'utf8');
 }
 
+function escapeRegExpLiteral(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function jobBody(yaml, jobName) {
   const start = yaml.search(new RegExp(`^  ${jobName}:`, 'm'));
   assert.ok(start >= 0, `ci.yml must define job ${jobName}`);
@@ -33,6 +37,12 @@ function jobBody(yaml, jobName) {
 }
 
 describe('ArchLens CI toolchain', () => {
+  it('escapes backslashes and dots so an action ref is a regex literal', () => {
+    const pattern = new RegExp(escapeRegExpLiteral('a\\.b'));
+    assert.equal('a\\.b'.match(pattern)?.[0], 'a\\.b');
+    assert.equal('aXb'.match(pattern), null);
+  });
+
   it('uses one composite action for Node and pnpm in quality, unit tests, e2e, build, docs media, deploys, and smoke', () => {
     const ci = read('ci.yml');
     const action = fs.readFileSync(
@@ -46,13 +56,13 @@ describe('ArchLens CI toolchain', () => {
 
     for (const jobName of TOOLCHAIN_JOBS) {
       const body = jobBody(ci, jobName);
-      assert.match(body, new RegExp(`uses:\\s+${ACTION_REF.replace(/\./g, '\\.')}`), `${jobName} must use ${ACTION_REF}`);
+      assert.match(body, new RegExp(`uses:\\s+${escapeRegExpLiteral(ACTION_REF)}`), `${jobName} must use ${ACTION_REF}`);
       assert.doesNotMatch(body, /pnpm\/action-setup@/, `${jobName} must not pin pnpm inline`);
       assert.doesNotMatch(body, /actions\/setup-node@/, `${jobName} must not pin Node inline`);
     }
 
     const docsMedia = read('refresh-docs-media.yml');
-    assert.match(docsMedia, new RegExp(`uses:\\s+${ACTION_REF.replace(/\./g, '\\.')}`));
+    assert.match(docsMedia, new RegExp(`uses:\\s+${escapeRegExpLiteral(ACTION_REF)}`));
     assert.doesNotMatch(docsMedia, /pnpm\/action-setup@/);
     assert.doesNotMatch(docsMedia, /actions\/setup-node@/);
   });
