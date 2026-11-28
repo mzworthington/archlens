@@ -8,7 +8,7 @@ set -euo pipefail
 
 fail=0
 
-if [ "${DEPLOY_CONTEXT:-}" != "success" ]; then
+if [[ "${DEPLOY_CONTEXT:-}" != "success" ]]; then
   echo "DEPLOY_CONTEXT=${DEPLOY_CONTEXT:-}"
   fail=1
 fi
@@ -25,7 +25,7 @@ check() {
   local name="$1"
   local val="$2"
   echo "$name=$val"
-  if [ "$val" != "success" ]; then
+  if [[ "$val" != "success" ]]; then
     fail=1
   fi
 }
@@ -38,11 +38,11 @@ check BUILD "${BUILD:-}"
 echo "SMOKE=${SMOKE:-}"
 echo "IS_MAIN_DEPLOY=${IS_MAIN_DEPLOY:-}"
 
-if [ "${IS_MAIN_DEPLOY:-}" = "true" ]; then
-  if [ "${SMOKE:-}" != "success" ]; then
+if [[ "${IS_MAIN_DEPLOY:-}" == "true" ]]; then
+  if [[ "${SMOKE:-}" != "success" ]]; then
     fail=1
   fi
-elif [ "${SMOKE:-}" != "success" ] && [ "${SMOKE:-}" != "skipped" ]; then
+elif [[ "${SMOKE:-}" != "success" && "${SMOKE:-}" != "skipped" ]]; then
   fail=1
 fi
 

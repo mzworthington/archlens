@@ -8,7 +8,7 @@ ref="${REF:?REF is required}"
 event="${EVENT:?EVENT is required}"
 deploy="${DEPLOY:-}"
 
-if [ "$ref" = "refs/heads/main" ] && { [ "$event" = "push" ] || [ "$deploy" = "true" ]; }; then
+if [[ "$ref" == "refs/heads/main" && ( "$event" == "push" || "$deploy" == "true" ) ]]; then
   printf 'true\n'
 else
   printf 'false\n'
