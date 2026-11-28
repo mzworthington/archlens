@@ -75,3 +75,14 @@ if [ -n "$docs" ]; then
     }
   fi
 fi
+
+if git diff --cached --name-only | grep -qx 'infra/cloudflare/hosting.yaml'; then
+  root=$(git rev-parse --show-toplevel)
+  edge=${EDGE_DNS_ROOT:-$root/../edge-dns}
+  script=$edge/scripts/product-hosting-pre-commit.sh
+  if [ ! -f "$script" ]; then
+    echo "Missing $script" >&2
+    exit 1
+  fi
+  bash "$script" || exit 1
+fi
