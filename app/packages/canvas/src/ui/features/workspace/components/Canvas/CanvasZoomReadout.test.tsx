@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CanvasZoomReadout } from './CanvasZoomReadout';
 
 vi.mock('@xyflow/react', () => ({
-  useStore: (select: (state: { transform: [number, number, number] }) => number) =>
+  useViewportStore: (select: (state: { transform: [number, number, number] }) => number) =>
     select({ transform: [0, 0, 0.55] }),
 }));
 

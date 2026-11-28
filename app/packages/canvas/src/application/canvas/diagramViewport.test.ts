@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BLANK_CANVAS_ZOOM, formatZoomPercent, viewportForLoadedDiagram } from './diagramViewport';
+import {
+  BLANK_CANVAS_ZOOM,
+  fitViewPadding,
+  formatZoomPercent,
+  viewportForLoadedDiagram,
+} from './diagramViewport';
 
 describe('viewportForLoadedDiagram', () => {
   it('zooms an empty canvas out instead of fitting a vacant view', () => {
@@ -10,14 +15,20 @@ describe('viewportForLoadedDiagram', () => {
   it('fits populated diagrams without zooming a single node to maxZoom', () => {
     expect(viewportForLoadedDiagram(1)).toEqual({
       kind: 'fit',
-      padding: 0.12,
+      padding: '12%',
       maxZoom: 1.15,
     });
     expect(viewportForLoadedDiagram(12)).toEqual({
       kind: 'fit',
-      padding: 0.12,
+      padding: '12%',
       maxZoom: 1.15,
     });
+  });
+
+  it('expresses fit padding as a viewport percent because React Flow 13 treats numbers as pixels', () => {
+    expect(fitViewPadding(0.12)).toBe('12%');
+    expect(fitViewPadding(0.25)).toBe('25%');
+    expect(fitViewPadding(0.35)).toBe('35%');
   });
 });
 

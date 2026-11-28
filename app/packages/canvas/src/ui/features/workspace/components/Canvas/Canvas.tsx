@@ -224,8 +224,8 @@ export const Canvas: React.FC = () => {
       <ReactFlow
         nodes={displayNodes}
         edges={displayEdges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
+        onNodesChange={changes => onNodesChange(changes.toArray())}
+        onEdgesChange={changes => onEdgesChange(changes.toArray())}
         onConnect={onConnect}
         onNodeClick={(event, node) => {
           event.stopPropagation();

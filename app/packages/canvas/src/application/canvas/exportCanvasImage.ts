@@ -1,4 +1,5 @@
 import { getNodesBounds, getViewportForBounds } from '@xyflow/react';
+import { fitViewPadding } from './diagramViewport';
 import { toPng, toSvg } from 'html-to-image';
 import type { BlueprintRFNode } from '../store/layoutUtils';
 
@@ -51,7 +52,14 @@ export async function exportCanvasImage(
     throw new Error('Nothing to export - add nodes to the diagram first.');
   }
 
-  const viewport = getViewportForBounds(bounds, IMAGE_WIDTH, IMAGE_HEIGHT, 0.1, 2, 0.15);
+  const viewport = getViewportForBounds(
+    bounds,
+    IMAGE_WIDTH,
+    IMAGE_HEIGHT,
+    0.1,
+    2,
+    fitViewPadding(0.15)
+  );
 
   const filter = (node: HTMLElement) => {
     const classList = node.classList;
