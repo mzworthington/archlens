@@ -1,0 +1,276 @@
+name: Catalog estate
+
+# Publish a samples-estate fragment and compose. Callers keep path filters and cron.
+
+on:
+  workflow_call:
+    inputs:
+      operation:
+        description: publish-compose, compose, prune, or demo
+        required: true
+        type: string
+      fragment-path:
+        required: false
+        type: string
+        default: ''
+      product:
+        required: false
+        type: string
+        default: ''
+      scan:
+        required: false
+        type: boolean
+        default: false
+      scan-context:
+        required: false
+        type: string
+        default: ''
+      cli-source:
+        required: false
+        type: string
+        default: release
+      compose-allow-empty:
+        required: false
+        type: boolean
+        default: false
+      prune-execute:
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: inputs.operation == 'publish-compose' || inputs.operation == 'compose'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+    concurrency:
+      group: samples-estate-compose
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.scan && 0 || 1 }}
+
+      - name: Read Cloudflare account
+        id: cloudflare-account
+        uses: ./.github/actions/cloudflare-account
+
+      - name: Setup ArchLens CLI
+        uses: ./.github/actions/setup-archlens-cli
+        with:
+          source: ${{ inputs.cli-source }}
+
+      - name: Scan, publish fragment, and compose
+        env:
+          OBJECT_STORAGE_PROVIDER: r2
+          OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
+          OBJECT_STORAGE_KEY_PREFIX: estates/samples
+          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
+          OPERATION: ${{ inputs.operation }}
+          FRAGMENT_PATH: ${{ inputs.fragment-path }}
+          PRODUCT: ${{ inputs.product }}
+          SCAN: ${{ inputs.scan }}
+          SCAN_CONTEXT: ${{ inputs.scan-context }}
+          COMPOSE_ALLOW_EMPTY: ${{ inputs.compose-allow-empty }}
+        run: |
+          set -euo pipefail
+          bin/catalog-credentials.sh
+          if [ "${SCAN}" = "true" ]; then
+            archlens scan --headless \
+              --output=blueprints \
+              --context="${SCAN_CONTEXT}"
+          fi
+          if [ "${OPERATION}" = "publish-compose" ]; then
+            archlens catalog publish-fragment "${FRAGMENT_PATH}" \
+              --estate=samples \
+              --product="${PRODUCT}" \
+              --source-ref="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}@${GITHUB_SHA}" \
+              --key-prefix=estates/samples \
+              --no-dry-run \
+              --format=json
+          fi
+          compose_extra=()
+          if [ "${COMPOSE_ALLOW_EMPTY}" = "true" ]; then
+            compose_extra+=(--allow-empty)
+          fi
+          archlens catalog compose \
+            --estate=samples \
+            --workspace-name=samples \
+            --key-prefix=estates/samples \
+            "${compose_extra[@]}" \
+            --no-dry-run \
+            --format=json
+
+  prune:
+    if: inputs.operation == 'prune'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Read Cloudflare account
+        id: cloudflare-account
+        uses: ./.github/actions/cloudflare-account
+
+      - name: Setup ArchLens CLI
+        uses: ./.github/actions/setup-archlens-cli
+
+      - name: Prune samples estate
+        env:
+          OBJECT_STORAGE_PROVIDER: r2
+          OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
+          OBJECT_STORAGE_KEY_PREFIX: estates/samples
+          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
+          PRUNE_EXECUTE: ${{ inputs.prune-execute }}
+        run: |
+          set -euo pipefail
+          bin/catalog-credentials.sh
+          EXTRA=()
+          if [ "${PRUNE_EXECUTE:-}" = "true" ]; then
+            EXTRA+=(--no-dry-run)
+            echo "Executing prune (deletes enabled)."
+          else
+            echo "Dry-run only. Set workflow input execute=true or repo variable PRUNE_CATALOG_EXECUTE=true to delete."
+          fi
+          archlens catalog prune \
+            --estate=samples \
+            --key-prefix=estates/samples \
+            --keep-snapshots=7 \
+            --keep-snapshot-days=14 \
+            --keep-fragment-runs=2 \
+            --format=json \
+            "${EXTRA[@]}"
+
+  matrix:
+    if: inputs.operation == 'demo'
+    runs-on: ubuntu-latest
+    outputs:
+      samples: ${{ steps.set.outputs.samples }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Load demo catalog matrix
+        id: set
+        run: echo "samples=$(jq -c '.' scripts/blueprint-sample-repos.json)" >> "$GITHUB_OUTPUT"
+
+  publish-demo:
+    if: inputs.operation == 'demo'
+    needs: matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.sample.timeoutMinutes }}
+    environment:
+      name: production
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: ${{ fromJson(needs.matrix.outputs.samples) }}
+    steps:
+      - name: Checkout ArchLens
+        uses: actions/checkout@v7
+
+      - name: Read Cloudflare account
+        id: cloudflare-account
+        uses: ./.github/actions/cloudflare-account
+
+      - name: Setup ArchLens CLI
+        uses: ./.github/actions/setup-archlens-cli
+        with:
+          source: workspace
+
+      - name: Clone demo repo
+        run: |
+          set -euo pipefail
+          DEPTH="${{ matrix.sample.cloneDepth }}"
+          DEPTH="${DEPTH:-100}"
+          git clone --single-branch --no-tags --depth="${DEPTH}" \
+            "${{ matrix.sample.repo }}" \
+            "demos/${{ matrix.sample.id }}"
+
+      - name: Assemble declared context seed
+        run: |
+          set -euo pipefail
+          OUT="${GITHUB_WORKSPACE}/blueprints/${{ matrix.sample.id }}"
+          node scripts/assemble-context-seed.mjs \
+            --catalog=scripts/blueprint-sample-repos.json \
+            --sample-id="${{ matrix.sample.id }}" \
+            --output="${OUT}/${{ matrix.sample.id }}/context.yaml"
+
+      - name: Scan and publish fragment
+        working-directory: demos/${{ matrix.sample.id }}
+        env:
+          OBJECT_STORAGE_PROVIDER: r2
+          OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
+          OBJECT_STORAGE_KEY_PREFIX: estates/samples
+          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          "${GITHUB_WORKSPACE}/bin/catalog-credentials.sh"
+          DEMO_SHA="$(git rev-parse HEAD)"
+          OUT="${GITHUB_WORKSPACE}/blueprints/${{ matrix.sample.id }}"
+          archlens scan --headless \
+            --output="${OUT}" \
+            --context="${{ matrix.sample.id }}" \
+            --git-since="${{ matrix.sample.gitSinceDays }}"
+          archlens catalog publish-fragment "${OUT}" \
+            --estate=samples \
+            --product="${{ matrix.sample.id }}" \
+            --source-ref="${{ matrix.sample.repo }}@${DEMO_SHA}" \
+            --key-prefix=estates/samples \
+            --no-dry-run \
+            --format=json
+
+  compose-demo:
+    if: ${{ inputs.operation == 'demo' && always() && !cancelled() && needs.publish-demo.result != 'cancelled' }}
+    needs: publish-demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+    concurrency:
+      group: samples-estate-compose
+      cancel-in-progress: false
+    steps:
+      - name: Checkout ArchLens
+        uses: actions/checkout@v7
+
+      - name: Read Cloudflare account
+        id: cloudflare-account
+        uses: ./.github/actions/cloudflare-account
+
+      - name: Setup ArchLens CLI
+        uses: ./.github/actions/setup-archlens-cli
+
+      - name: Compose samples estate
+        env:
+          OBJECT_STORAGE_PROVIDER: r2
+          OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
+          OBJECT_STORAGE_KEY_PREFIX: estates/samples
+          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          bin/catalog-credentials.sh
+          archlens catalog compose \
+            --estate=samples \
+            --workspace-name=samples \
+            --key-prefix=estates/samples \
+            --allow-empty \
+            --no-dry-run \
+            --format=json

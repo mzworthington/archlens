@@ -1,11 +1,7 @@
 name: Compose catalog
 
 # Safety-net stitch: re-compose the shared samples estate from staged fragments + overlays.
-# Primary compose: publish-blueprint-catalog / publish-samples (after fragment);
-# publish-demo-catalog runs one final compose after the matrix (ADR-0014).
-# Thin caller only — R2 / compose resilience lives in the CLI (no workflow retries).
-# After a CLI release that includes no-op compose, this job usually skips re-upload when
-# latest already matches the content hash.
+# Thin caller only — publish and compose live in catalog-estate.yml.
 
 on:
   schedule:
@@ -21,35 +17,8 @@ concurrency:
 
 jobs:
   compose:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment:
-      name: production
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Read Cloudflare account
-        id: cloudflare-account
-        uses: ./.github/actions/cloudflare-account
-
-
-      - name: Setup ArchLens CLI
-        uses: ./.github/actions/setup-archlens-cli
-
-      - name: Compose samples estate
-        env:
-          OBJECT_STORAGE_PROVIDER: r2
-          OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
-          OBJECT_STORAGE_KEY_PREFIX: estates/samples
-          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
-        run: |
-          set -euo pipefail
-          archlens catalog compose \
-            --estate=samples \
-            --workspace-name=samples \
-            --key-prefix=estates/samples \
-            --allow-empty \
-            --no-dry-run \
-            --format=json
+    uses: ./.github/workflows/catalog-estate.yml
+    with:
+      operation: compose
+      compose-allow-empty: true
+    secrets: inherit

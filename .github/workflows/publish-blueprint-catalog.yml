@@ -18,56 +18,12 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    environment:
-      name: production
-    concurrency:
-      group: samples-estate-compose
-      cancel-in-progress: false
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Read Cloudflare account
-        id: cloudflare-account
-        uses: ./.github/actions/cloudflare-account
-
-
-      - name: Setup ArchLens CLI
-        uses: ./.github/actions/setup-archlens-cli
-        with:
-          # Catalog publishers must use this checkout so unreleased scan path fixes
-          # (e.g. archlens/cloudflare) land before the next CLI release.
-          source: workspace
-
-      - name: Scan, publish fragment, and compose
-        env:
-          OBJECT_STORAGE_PROVIDER: r2
-          OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
-          OBJECT_STORAGE_KEY_PREFIX: estates/samples
-          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
-        run: |
-          set -euo pipefail
-          # Hydrates into committed blueprints/archlens/context.yaml (ADR-0015).
-          archlens scan --headless \
-            --output=blueprints \
-            --context=archlens
-
-          archlens catalog publish-fragment blueprints/ \
-            --estate=samples \
-            --product=archlens \
-            --source-ref="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}@${GITHUB_SHA}" \
-            --key-prefix=estates/samples \
-            --no-dry-run \
-            --format=json
-
-          archlens catalog compose \
-            --estate=samples \
-            --workspace-name=samples \
-            --key-prefix=estates/samples \
-            --no-dry-run \
-            --format=json
+    uses: ./.github/workflows/catalog-estate.yml
+    with:
+      operation: publish-compose
+      fragment-path: blueprints/
+      product: archlens
+      scan: true
+      scan-context: archlens
+      cli-source: workspace
+    secrets: inherit
