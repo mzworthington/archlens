@@ -1,10 +1,10 @@
 import React from 'react';
-import { useStore } from '@xyflow/react';
+import { useViewportStore } from '@xyflow/react';
 import { formatZoomPercent } from '../../../../../application/canvas/diagramViewport';
 
 /** Current canvas zoom, stacked above the built-in +/- / fit / lock controls. */
 export const CanvasZoomReadout: React.FC = () => {
-  const zoom = useStore(state => state.transform[2]);
+  const zoom = useViewportStore(state => state.transform[2]);
   const label = formatZoomPercent(zoom);
 
   return (

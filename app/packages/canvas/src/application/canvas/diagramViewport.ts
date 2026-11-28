@@ -6,14 +6,22 @@ const FIT_VIEW_PADDING = 0.12;
 /** Cap how far fit-view may zoom in; zooming out for large graphs is uncapped. */
 const FIT_VIEW_MAX_ZOOM = 1.15;
 
+/**
+ * React Flow 13 reads a bare fitView padding number as pixels (`Math.floor`),
+ * so a viewport fraction such as 0.12 has to be a percent string.
+ */
+export function fitViewPadding(ratio: number): `${number}%` {
+  return `${Math.round(ratio * 100)}%`;
+}
+
 export type LoadedDiagramViewport =
-  { kind: 'blank'; zoom: number } | { kind: 'fit'; padding: number; maxZoom: number };
+  { kind: 'blank'; zoom: number } | { kind: 'fit'; padding: `${number}%`; maxZoom: number };
 
 export function viewportForLoadedDiagram(nodeCount: number): LoadedDiagramViewport {
   if (nodeCount === 0) {
     return { kind: 'blank', zoom: BLANK_CANVAS_ZOOM };
   }
-  return { kind: 'fit', padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM };
+  return { kind: 'fit', padding: fitViewPadding(FIT_VIEW_PADDING), maxZoom: FIT_VIEW_MAX_ZOOM };
 }
 
 /** Whole-percent label for the canvas zoom control (1.0 → `100%`). */

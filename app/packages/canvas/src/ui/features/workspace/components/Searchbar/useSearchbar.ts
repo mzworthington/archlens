@@ -9,6 +9,7 @@ import {
   searchWorkspaceNodes,
   type WorkspaceSearchHit,
 } from '../../../../../application/search/searchWorkspaceNodes';
+import { fitViewPadding } from '../../../../../application/canvas/diagramViewport';
 
 export interface UseSearchbarReturn {
   searchQuery: string;
@@ -47,7 +48,7 @@ function centerOnNode(
     void reactFlowInstance.fitView({
       nodes: [{ id: entityRef }],
       duration: 800,
-      padding: 0.25,
+      padding: fitViewPadding(0.25),
       maxZoom: 1.15,
     });
   } catch {

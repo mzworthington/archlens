@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
+import { fitViewPadding } from '../../../../../application/canvas/diagramViewport';
 import type {
   BlueprintRFEdge,
   BlueprintRFNode,
@@ -24,7 +25,7 @@ function centerOnEdge(
     void reactFlow.fitView({
       nodes: [{ id: source.id }, { id: target.id }],
       duration: 600,
-      padding: 0.35,
+      padding: fitViewPadding(0.35),
       maxZoom: 1.2,
     });
   } catch {

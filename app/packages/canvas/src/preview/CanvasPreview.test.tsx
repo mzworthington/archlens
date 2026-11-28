@@ -50,7 +50,7 @@ vi.mock('@xyflow/react', () => {
       getInternalNode: () => undefined,
       screenToFlowPosition: (pos: { x: number; y: number }) => pos,
     }),
-    useStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
+    useViewportStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
       select({ transform: [0, 0, 1] }),
     ViewportPortal: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   };

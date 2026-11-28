@@ -3,8 +3,11 @@ import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Canvas } from './Canvas';
 import { useBlueprintStore } from '../../../../../application/store/store';
+import type { GraphChangePort } from '../../../../../core';
 
 const mockSetLocation = vi.fn();
+let flowNodesChange: ((changes: { toArray: () => unknown[] }) => void) | undefined;
+
 vi.mock('wouter', () => ({
   useLocation: () => ['/workspace/application', mockSetLocation],
   useSearch: () => '',
@@ -17,6 +20,7 @@ vi.mock('@xyflow/react', () => {
     children?: ReactNode;
     nodes: MockFlowNode[];
     edges: unknown[];
+    onNodesChange?: (changes: { toArray: () => unknown[] }) => void;
     onNodeDoubleClick?: (event: MouseEvent | null, node: MockFlowNode) => void;
   };
   type MockPanelProps = {
@@ -26,28 +30,37 @@ vi.mock('@xyflow/react', () => {
   };
 
   return {
-    ReactFlow: ({ children, nodes, edges, onNodeDoubleClick }: MockReactFlowProps) => (
-      <div data-testid="react-flow">
-        <div data-testid="nodes-count">{nodes.length}</div>
-        <div data-testid="edges-count">{edges.length}</div>
-        <div data-testid="heated-nodes-count">
-          {nodes.filter(n => (n.data?.hotspotHeat ?? 0) > 0).length}
+    ReactFlow: ({
+      children,
+      nodes,
+      edges,
+      onNodeDoubleClick,
+      onNodesChange,
+    }: MockReactFlowProps) => {
+      flowNodesChange = onNodesChange;
+      return (
+        <div data-testid="react-flow">
+          <div data-testid="nodes-count">{nodes.length}</div>
+          <div data-testid="edges-count">{edges.length}</div>
+          <div data-testid="heated-nodes-count">
+            {nodes.filter(n => (n.data?.hotspotHeat ?? 0) > 0).length}
+          </div>
+          <button
+            data-testid="double-click-node"
+            onClick={() =>
+              onNodeDoubleClick &&
+              onNodeDoubleClick(null, {
+                id: 'test-node-1',
+                data: { entityRef: 'default/test-node-1' },
+              })
+            }
+          >
+            Double Click Node
+          </button>
+          {children}
         </div>
-        <button
-          data-testid="double-click-node"
-          onClick={() =>
-            onNodeDoubleClick &&
-            onNodeDoubleClick(null, {
-              id: 'test-node-1',
-              data: { entityRef: 'default/test-node-1' },
-            })
-          }
-        >
-          Double Click Node
-        </button>
-        {children}
-      </div>
-    ),
+      );
+    },
     Background: () => <div data-testid="background" />,
     Controls: ({ children }: { children?: ReactNode }) => (
       <div data-testid="controls">{children}</div>
@@ -65,7 +78,7 @@ vi.mock('@xyflow/react', () => {
       getInternalNode: () => undefined,
       screenToFlowPosition: (pos: { x: number; y: number }) => pos,
     }),
-    useStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
+    useViewportStore: (select: (state: { transform: [number, number, number] }) => unknown) =>
       select({ transform: [0, 0, 0.55] }),
     ViewportPortal: ({ children }: { children?: ReactNode }) => (
       <div data-testid="viewport-portal">{children}</div>
@@ -109,6 +122,29 @@ describe('Canvas Component', () => {
       isResilienceMode: false,
       resilienceSimulationResult: null,
     });
+  });
+
+  it('unwraps a React Flow 13 node changeset before updating the diagram', () => {
+    const applyNodeChanges = vi.fn((...args: unknown[]) => args[1]);
+    useBlueprintStore.setState({
+      graphChangePort: {
+        applyNodeChanges,
+        applyEdgeChanges: (_changes, edges) => edges,
+      } as GraphChangePort,
+    });
+    render(<Canvas />);
+    const node = useBlueprintStore.getState().nodes[0];
+    expect(node).toBeDefined();
+    if (!node) return;
+
+    flowNodesChange?.({
+      toArray: () => [{ type: 'select', id: node.id, selected: true }],
+    });
+
+    expect(applyNodeChanges).toHaveBeenCalledWith(
+      [expect.objectContaining({ type: 'select', id: node.id, selected: true })],
+      expect.any(Array)
+    );
   });
 
   it('renders canvas layout with correct count of nodes and edges', () => {
