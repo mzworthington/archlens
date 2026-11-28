@@ -71,7 +71,7 @@ pulumi up
 
 ## Stack config
 
-`Pulumi.prod.yaml` is **gitignored**. The account id and zone id are committed in `hosting.yaml`. CI sets the API token from the `CLOUDFLARE_API_TOKEN` secret on each run.
+`Pulumi.prod.yaml` is **gitignored**. The account id, zone id, catalog bucket, and catalog domain are committed in `hosting.yaml`. CI sets the API token from the `CLOUDFLARE_API_TOKEN` secret on each run.
 
 ## Related files
 
