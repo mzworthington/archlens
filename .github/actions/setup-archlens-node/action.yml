@@ -1,0 +1,22 @@
+name: Setup ArchLens Node
+description: Install the pinned pnpm and Node versions used by ArchLens app jobs.
+
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/action-setup@v6
+      with:
+        version: 11.10.0
+        run_install: false
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: pnpm
+        cache-dependency-path: app/pnpm-lock.yaml
+
+    - name: Install Dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile --dir app

@@ -24,28 +24,31 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  deploy-context:
+    runs-on: ubuntu-latest
+    outputs:
+      is_main_deploy: ${{ steps.decide.outputs.is_main_deploy }}
+    steps:
+      - id: decide
+        env:
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
+          DEPLOY: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_to_cloudflare }}
+        run: |
+          if [ "$REF" = "refs/heads/main" ] && { [ "$EVENT" = "push" ] || [ "$DEPLOY" = "true" ]; }; then
+            echo "is_main_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_main_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
   quality:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Check Code Formatting
         run: pnpm format:check
@@ -88,22 +91,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Setup Go
         uses: actions/setup-go@v7
@@ -144,22 +133,8 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Setup Go
         uses: actions/setup-go@v7
@@ -203,18 +178,8 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -224,10 +189,6 @@ jobs:
         with:
           go-version-file: resilience-engine/go.mod
           cache-dependency-path: resilience-engine/go.mod
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
 
       - name: Regenerate derived docs for production build
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -254,12 +215,8 @@ jobs:
 
   publish-docs-media:
     name: publish-docs-media
-    if: >-
-      github.ref == 'refs/heads/main'
-      && (
-        github.event_name == 'push'
-        || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_cloudflare)
-      )
+    needs: [deploy-context]
+    if: needs.deploy-context.outputs.is_main_deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -268,23 +225,8 @@ jobs:
         id: cloudflare-account
         uses: ./.github/actions/cloudflare-account
 
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Publish guide GIFs to R2
         env:
@@ -294,13 +236,8 @@ jobs:
         run: bin/publish-docs-media.sh
 
   deploy-cloudflare:
-    needs: [build, e2e, publish-docs-media]
-    if: >-
-      github.ref == 'refs/heads/main'
-      && (
-        github.event_name == 'push'
-        || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_cloudflare)
-      )
+    needs: [build, e2e, publish-docs-media, deploy-context]
+    if: needs.deploy-context.outputs.is_main_deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: production-pages
@@ -318,23 +255,8 @@ jobs:
         id: cloudflare-account
         uses: ./.github/actions/cloudflare-account
 
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Capture previous Pages identity
         id: capture
@@ -384,13 +306,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-collab:
-    needs: [quality, unit-tests, e2e]
-    if: >-
-      github.ref == 'refs/heads/main'
-      && (
-        github.event_name == 'push'
-        || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_cloudflare)
-      )
+    needs: [quality, unit-tests, e2e, deploy-context]
+    if: needs.deploy-context.outputs.is_main_deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: production-collab
@@ -408,23 +325,8 @@ jobs:
         id: cloudflare-account
         uses: ./.github/actions/cloudflare-account
 
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Capture previous collab identity
         id: capture
@@ -459,13 +361,8 @@ jobs:
 
   smoke:
     name: smoke
-    needs: [deploy-cloudflare, deploy-collab]
-    if: >-
-      github.ref == 'refs/heads/main'
-      && (
-        github.event_name == 'push'
-        || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_cloudflare)
-      )
+    needs: [deploy-cloudflare, deploy-collab, deploy-context]
+    if: needs.deploy-context.outputs.is_main_deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: production-smoke
@@ -480,23 +377,8 @@ jobs:
         id: cloudflare-account
         uses: ./.github/actions/cloudflare-account
 
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Smoke production and roll back on failure
         working-directory: app
@@ -512,10 +394,13 @@ jobs:
 
   merge-gate:
     name: merge-gate
-    needs: [quality, unit-tests, e2e, build, smoke]
+    needs: [quality, unit-tests, e2e, build, smoke, deploy-context]
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
       - name: Require verify (and prod smoke on main deploy)
         env:
           QUALITY: ${{ needs.quality.result }}
@@ -523,31 +408,8 @@ jobs:
           E2E: ${{ needs.e2e.result }}
           BUILD: ${{ needs.build.result }}
           SMOKE: ${{ needs.smoke.result }}
-          REF: ${{ github.ref }}
-          EVENT: ${{ github.event_name }}
-          DEPLOY: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_to_cloudflare }}
-        run: |
-          fail=0
-          for name in QUALITY UNIT E2E BUILD; do
-            eval "val=\${$name}"
-            echo "$name=$val"
-            if [ "$val" != "success" ]; then
-              fail=1
-            fi
-          done
-          echo "SMOKE=$SMOKE"
-          main_deploy=0
-          if [ "$REF" = "refs/heads/main" ] && { [ "$EVENT" = "push" ] || [ "$DEPLOY" = "true" ]; }; then
-            main_deploy=1
-          fi
-          if [ "$main_deploy" = "1" ]; then
-            if [ "$SMOKE" != "success" ]; then
-              fail=1
-            fi
-          elif [ "$SMOKE" != "success" ] && [ "$SMOKE" != "skipped" ]; then
-            fail=1
-          fi
-          exit "$fail"
+          IS_MAIN_DEPLOY: ${{ needs.deploy-context.outputs.is_main_deploy }}
+        run: bin/ci-merge-gate.sh
 
   check-release:
     needs: [build, e2e]
