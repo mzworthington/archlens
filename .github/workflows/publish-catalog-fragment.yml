@@ -1,0 +1,261 @@
+name: Publish catalog fragment
+
+# Shared samples-estate job. Callers keep path filters and cron.
+# Estate id, key prefix, credentials, publish, and compose live here (ADR-0014).
+
+on:
+  workflow_call:
+    inputs:
+      fragment-path:
+        description: Directory to publish. Empty skips publish-fragment.
+        type: string
+        default: ''
+      product:
+        description: Fragment product name. Required when fragment-path or demo-repo is set.
+        type: string
+        default: ''
+      scan:
+        description: Run archlens scan --headless before publish. Requires cli-source workspace.
+        type: boolean
+        default: false
+      scan-git-since-days:
+        description: Scan --git-since. Empty omits the flag.
+        type: string
+        default: ''
+      demo-repo:
+        description: Clone this repo and scan it before publish. Requires cli-source workspace.
+        type: string
+        default: ''
+      demo-clone-depth:
+        description: git clone --depth for demo-repo.
+        type: string
+        default: '100'
+      cli-source:
+        description: setup-archlens-cli source. release or workspace.
+        type: string
+        default: release
+      fetch-depth:
+        description: actions/checkout fetch-depth. 0 fetches full history for the in-repo scan.
+        type: string
+        default: '1'
+      compose:
+        description: Run catalog compose after publish. Matrix legs set this false and compose once later.
+        type: boolean
+        default: true
+      allow-empty:
+        description: Pass --allow-empty to compose.
+        type: boolean
+        default: false
+      prune:
+        description: Run catalog prune and skip publish and compose.
+        type: boolean
+        default: false
+      prune-execute:
+        description: Pass --no-dry-run to prune. False plans deletes only.
+        type: boolean
+        default: false
+      timeout-minutes:
+        description: Job timeout.
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    environment:
+      name: production
+    # Compose takes the shared stitch lock. Publish-only and prune legs use a
+    # per-run group so matrix scans stay parallel and do not deadlock a caller
+    # that already holds samples-estate-compose.
+    concurrency:
+      group: ${{ (inputs.compose && !inputs.prune) && 'samples-estate-compose' || format('catalog-{0}-{1}-{2}', github.run_id, github.job, inputs.product) }}
+      cancel-in-progress: false
+    env:
+      OBJECT_STORAGE_PROVIDER: r2
+      OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
+      OBJECT_STORAGE_KEY_PREFIX: estates/samples
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.fetch-depth }}
+
+      - name: Read Cloudflare account
+        id: cloudflare-account
+        uses: ./.github/actions/cloudflare-account
+
+      - name: Require catalog credentials
+        env:
+          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
+        run: |
+          set -euo pipefail
+          bin/require-catalog-credentials.sh
+          echo "R2_ACCOUNT_ID=${R2_ACCOUNT_ID}" >> "$GITHUB_ENV"
+
+      - name: Check caller inputs
+        env:
+          FRAGMENT_PATH: ${{ inputs.fragment-path }}
+          PRODUCT: ${{ inputs.product }}
+          SCAN: ${{ inputs.scan }}
+          DEMO_REPO: ${{ inputs.demo-repo }}
+          PRUNE: ${{ inputs.prune }}
+          COMPOSE: ${{ inputs.compose }}
+          CLI_SOURCE: ${{ inputs.cli-source }}
+        run: |
+          set -euo pipefail
+          case "${CLI_SOURCE}" in
+            release|workspace) ;;
+            *)
+              echo "::error::cli-source must be release or workspace."
+              exit 1
+              ;;
+          esac
+          if [ "${SCAN}" = "true" ] && [ "${CLI_SOURCE}" != "workspace" ]; then
+            echo "::error::scan requires cli-source workspace so this checkout's scan fixes are used."
+            exit 1
+          fi
+          if [ -n "${DEMO_REPO}" ] && [ "${CLI_SOURCE}" != "workspace" ]; then
+            echo "::error::demo-repo requires cli-source workspace."
+            exit 1
+          fi
+          if [ "${SCAN}" = "true" ] && [ -z "${FRAGMENT_PATH}" ]; then
+            echo "::error::scan requires fragment-path."
+            exit 1
+          fi
+          if [ -n "${DEMO_REPO}" ] && [ -z "${PRODUCT}" ]; then
+            echo "::error::product is required when demo-repo is set."
+            exit 1
+          fi
+          if [ "${PRUNE}" != "true" ] && [ -n "${FRAGMENT_PATH}" ] && [ -z "${PRODUCT}" ]; then
+            echo "::error::product is required when fragment-path is set."
+            exit 1
+          fi
+          if [ "${PRUNE}" != "true" ] && [ "${COMPOSE}" != "true" ] && [ -z "${FRAGMENT_PATH}" ]; then
+            echo "::error::Set fragment-path, compose, or prune."
+            exit 1
+          fi
+
+      - name: Setup ArchLens CLI
+        uses: ./.github/actions/setup-archlens-cli
+        with:
+          source: ${{ inputs.cli-source }}
+
+      - name: Clone demo repo
+        id: clone
+        if: ${{ inputs.demo-repo != '' }}
+        env:
+          DEMO_REPO: ${{ inputs.demo-repo }}
+          DEMO_DEPTH: ${{ inputs.demo-clone-depth }}
+          PRODUCT: ${{ inputs.product }}
+        run: |
+          set -euo pipefail
+          depth="${DEMO_DEPTH:-100}"
+          git clone --single-branch --no-tags --depth="${depth}" \
+            "${DEMO_REPO}" \
+            "demos/${PRODUCT}"
+          sha="$(git -C "demos/${PRODUCT}" rev-parse HEAD)"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble declared context seed
+        if: ${{ inputs.demo-repo != '' }}
+        env:
+          PRODUCT: ${{ inputs.product }}
+        run: |
+          set -euo pipefail
+          # Seed lives under output/--context so ContextLevelWriter hydrates it (ADR-0015).
+          out="${GITHUB_WORKSPACE}/blueprints/${PRODUCT}"
+          node scripts/assemble-context-seed.mjs \
+            --catalog=scripts/blueprint-sample-repos.json \
+            --sample-id="${PRODUCT}" \
+            --output="${out}/${PRODUCT}/context.yaml"
+
+      - name: Scan
+        if: ${{ inputs.scan }}
+        working-directory: ${{ inputs.demo-repo != '' && format('demos/{0}', inputs.product) || '.' }}
+        env:
+          GIT_SINCE: ${{ inputs.scan-git-since-days }}
+          PRODUCT: ${{ inputs.product }}
+          DEMO_REPO: ${{ inputs.demo-repo }}
+        run: |
+          set -euo pipefail
+          if [ -n "${DEMO_REPO}" ]; then
+            out="${GITHUB_WORKSPACE}/blueprints/${PRODUCT}"
+            ctx="${PRODUCT}"
+          else
+            # Hydrates committed blueprints/archlens/context.yaml (ADR-0015).
+            out="blueprints"
+            ctx="archlens"
+          fi
+          args=(--headless --output="${out}" --context="${ctx}")
+          if [ -n "${GIT_SINCE}" ]; then
+            args+=(--git-since="${GIT_SINCE}")
+          fi
+          archlens scan "${args[@]}"
+
+      - name: Publish fragment
+        if: ${{ !inputs.prune && inputs.fragment-path != '' }}
+        env:
+          FRAGMENT_PATH: ${{ inputs.fragment-path }}
+          PRODUCT: ${{ inputs.product }}
+          DEMO_REPO: ${{ inputs.demo-repo }}
+          DEMO_SHA: ${{ steps.clone.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "${DEMO_REPO}" ]; then
+            ref="${DEMO_REPO}@${DEMO_SHA}"
+          else
+            ref="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}@${GITHUB_SHA}"
+          fi
+          archlens catalog publish-fragment "${FRAGMENT_PATH}" \
+            --estate=samples \
+            --product="${PRODUCT}" \
+            --source-ref="${ref}" \
+            --key-prefix=estates/samples \
+            --no-dry-run \
+            --format=json
+
+      - name: Compose samples estate
+        if: ${{ !inputs.prune && inputs.compose }}
+        env:
+          ALLOW_EMPTY: ${{ inputs.allow-empty }}
+        run: |
+          set -euo pipefail
+          args=(
+            --estate=samples
+            --workspace-name=samples
+            --key-prefix=estates/samples
+            --no-dry-run
+            --format=json
+          )
+          if [ "${ALLOW_EMPTY}" = "true" ]; then
+            args+=(--allow-empty)
+          fi
+          archlens catalog compose "${args[@]}"
+
+      - name: Prune samples estate
+        if: ${{ inputs.prune }}
+        env:
+          PRUNE_EXECUTE: ${{ inputs.prune-execute }}
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "${PRUNE_EXECUTE}" = "true" ]; then
+            extra+=(--no-dry-run)
+            echo "Executing prune (deletes enabled)."
+          else
+            echo "Dry-run only. Set workflow input execute=true or repo variable PRUNE_CATALOG_EXECUTE=true to delete."
+          fi
+          archlens catalog prune \
+            --estate=samples \
+            --key-prefix=estates/samples \
+            --keep-snapshots=7 \
+            --keep-snapshot-days=14 \
+            --keep-fragment-runs=2 \
+            --format=json \
+            "${extra[@]}"

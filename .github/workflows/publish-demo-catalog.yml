@@ -1,9 +1,9 @@
 name: Publish demo catalog
 
-# Demo matrix: clone each example codebase → scan → fragment into shared samples estate.
-# Each demo uses --context={id}; workspace CLI nests paths under that context so
-# shared leaf names (e.g. cloudflare) do not collide across repos on compose.
-# Compose runs once after all matrix legs (avoids concurrent CAS on latest/manifest.json).
+# Demo matrix: clone each example → scan → fragment into the shared samples estate.
+# Each demo uses --context={id} so shared leaf names do not collide on compose.
+# Compose runs once after the matrix (avoids concurrent CAS on latest/manifest.json).
+# Scan, publish, and compose: publish-catalog-fragment.yml.
 # Cron safety net: compose-catalog.yml.
 
 on:
@@ -33,114 +33,29 @@ jobs:
 
   publish:
     needs: matrix
-    runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.sample.timeoutMinutes }}
-    environment:
-      name: production
     strategy:
       fail-fast: false
       matrix:
         sample: ${{ fromJson(needs.matrix.outputs.samples) }}
-    steps:
-      - name: Checkout ArchLens
-        uses: actions/checkout@v7
-      - name: Read Cloudflare account
-        id: cloudflare-account
-        uses: ./.github/actions/cloudflare-account
+    uses: ./.github/workflows/publish-catalog-fragment.yml
+    with:
+      fragment-path: blueprints/${{ matrix.sample.id }}
+      product: ${{ matrix.sample.id }}
+      scan: true
+      demo-repo: ${{ matrix.sample.repo }}
+      demo-clone-depth: ${{ matrix.sample.cloneDepth && format('{0}', matrix.sample.cloneDepth) || '100' }}
+      scan-git-since-days: ${{ format('{0}', matrix.sample.gitSinceDays) }}
+      cli-source: workspace
+      compose: false
+      timeout-minutes: ${{ matrix.sample.timeoutMinutes }}
+    secrets: inherit
 
-
-      - name: Setup ArchLens CLI
-        uses: ./.github/actions/setup-archlens-cli
-        with:
-          # Same workspace CLI as publish-blueprint-catalog so demo IaC paths nest
-          # under --context and cannot clobber archlens/cloudflare on compose.
-          source: workspace
-
-      - name: Clone demo repo
-        run: |
-          set -euo pipefail
-          # Shallow tip + recent history for TraceLens. Default depth 100; large
-          # monorepos (e.g. backstage) set cloneDepth lower in the sample JSON.
-          DEPTH="${{ matrix.sample.cloneDepth }}"
-          DEPTH="${DEPTH:-100}"
-          git clone --single-branch --no-tags --depth="${DEPTH}" \
-            "${{ matrix.sample.repo }}" \
-            "demos/${{ matrix.sample.id }}"
-
-      - name: Assemble declared context seed
-        run: |
-          set -euo pipefail
-          OUT="${GITHUB_WORKSPACE}/blueprints/${{ matrix.sample.id }}"
-          # Seed lives under output/--context so ContextLevelWriter hydrates it (ADR-0015).
-          node scripts/assemble-context-seed.mjs \
-            --catalog=scripts/blueprint-sample-repos.json \
-            --sample-id="${{ matrix.sample.id }}" \
-            --output="${OUT}/${{ matrix.sample.id }}/context.yaml"
-
-      - name: Scan and publish fragment
-        working-directory: demos/${{ matrix.sample.id }}
-        env:
-          OBJECT_STORAGE_PROVIDER: r2
-          OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
-          OBJECT_STORAGE_KEY_PREFIX: estates/samples
-          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
-        run: |
-          set -euo pipefail
-          DEMO_SHA="$(git rev-parse HEAD)"
-          OUT="${GITHUB_WORKSPACE}/blueprints/${{ matrix.sample.id }}"
-
-          # Context folder must match product id so demos do not share path prefixes.
-          archlens scan --headless \
-            --output="${OUT}" \
-            --context="${{ matrix.sample.id }}" \
-            --git-since="${{ matrix.sample.gitSinceDays }}"
-
-          archlens catalog publish-fragment "${OUT}" \
-            --estate=samples \
-            --product="${{ matrix.sample.id }}" \
-            --source-ref="${{ matrix.sample.repo }}@${DEMO_SHA}" \
-            --key-prefix=estates/samples \
-            --no-dry-run \
-            --format=json
-
-  # Single stitch after all fragments land — avoids matrix CAS races on latest/manifest.json.
   compose:
     needs: publish
     if: ${{ always() && !cancelled() && needs.publish.result != 'cancelled' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment:
-      name: production
-    concurrency:
-      group: samples-estate-compose
-      cancel-in-progress: false
-    steps:
-      - name: Checkout ArchLens
-        uses: actions/checkout@v7
-      - name: Read Cloudflare account
-        id: cloudflare-account
-        uses: ./.github/actions/cloudflare-account
-
-
-      - name: Setup ArchLens CLI
-        uses: ./.github/actions/setup-archlens-cli
-
-      - name: Compose samples estate
-        env:
-          OBJECT_STORAGE_PROVIDER: r2
-          OBJECT_STORAGE_BUCKET: ${{ secrets.R2_BLUEPRINT_CATALOG_BUCKET }}
-          OBJECT_STORAGE_KEY_PREFIX: estates/samples
-          R2_ACCOUNT_ID: ${{ steps.cloudflare-account.outputs.id }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_BLUEPRINT_CATALOG_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BLUEPRINT_CATALOG_SECRET_ACCESS_KEY }}
-        run: |
-          set -euo pipefail
-          archlens catalog compose \
-            --estate=samples \
-            --workspace-name=samples \
-            --key-prefix=estates/samples \
-            --allow-empty \
-            --no-dry-run \
-            --format=json
+    uses: ./.github/workflows/publish-catalog-fragment.yml
+    with:
+      compose: true
+      allow-empty: true
+      timeout-minutes: 20
+    secrets: inherit

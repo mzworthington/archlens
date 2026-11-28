@@ -83,10 +83,11 @@ pulumi up
 | `app/packages/canvas/public/_redirects`           | www→apex, asset 404s, `/index.html` 200 (Pages default SPA has no `404.html`)     |
 | `.github/workflows/pulumi-cloudflare.yml`         | Thin caller → edge-dns reusable workflow                                          |
 | `.github/workflows/ci.yml`                        | Build + Pages deploy + collab Worker deploy; manual `workflow_dispatch` on `main` |
-| `.github/workflows/publish-blueprint-catalog.yml` | Scan → fragment → compose `estates/samples/` (product `archlens`)                 |
-| `.github/workflows/publish-demo-catalog.yml`      | Matrix demos → fragment; one final compose `estates/samples/`                     |
-| `.github/workflows/publish-samples.yml`           | `samples/` → fragment → compose `estates/samples/`                                |
-| `.github/workflows/compose-catalog.yml`           | Hourly safety-net compose for `estates/samples/`                                  |
+| `.github/workflows/publish-catalog-fragment.yml`  | Shared job: credentials, optional scan, publish-fragment, compose, prune         |
+| `.github/workflows/publish-blueprint-catalog.yml` | Caller: scan → fragment → compose `estates/samples/` (product `archlens`)         |
+| `.github/workflows/publish-demo-catalog.yml`      | Caller: matrix demos → fragment; one final compose `estates/samples/`             |
+| `.github/workflows/publish-samples.yml`           | Caller: `samples/` → fragment → compose `estates/samples/`                        |
+| `.github/workflows/compose-catalog.yml`           | Caller: hourly safety-net compose for `estates/samples/`                          |
 | `.github/actions/setup-archlens-cli`              | Install CLI from GitHub Releases for catalog workflows                            |
 
 Workflow index (all triggers): [docs/guide/ci-workflows.md](../../docs/guide/ci-workflows.md).
