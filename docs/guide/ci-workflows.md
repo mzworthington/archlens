@@ -29,6 +29,10 @@ See [Editor extension](./vscode.md) for the local sandbox, VSIX sideload, and th
 
 Make `merge-gate` the required status check on `main` for both pull requests and pushes. Pull requests skip smoke. The gate treats that skip as success and requires smoke only when `main` deploys.
 
+This workflow pins Node and pnpm in [`.github/actions/setup-node-pnpm`](../../.github/actions/setup-node-pnpm/action.yml). Quality, unit tests, end-to-end, the production build, docs media, both production deploys, smoke, and the CLI binary build use that action.
+
+`deploy-context` publishes `is_main_deploy`. Pages deploy, collab deploy, and smoke stay separate jobs and run when that output is `true`. `merge-gate` reads the same output. A pull request can skip smoke. A main deploy fails the gate when smoke doesn't succeed.
+
 ## Shared samples estate
 
 All catalog publishers stage fragments into one prefix so Canvas can peer-switch across contexts.

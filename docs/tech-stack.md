@@ -111,7 +111,7 @@ Stack config with account/zone IDs and API tokens is **not** committed - see [cl
 
 Canonical map of every workflow (purpose + triggers): [GitHub Actions workflows](./guide/ci-workflows.md).
 
-`.github/workflows/ci.yml` on push/PR to `main`:
+`.github/workflows/ci.yml` on push/PR to `main`. Node and pnpm pins live in `.github/actions/setup-node-pnpm`. `deploy-context` sets `is_main_deploy`. Docs media, Pages deploy, collab deploy, smoke, and `merge-gate` read that flag.
 
 1. **quality** - format, lint, typecheck, schema check, knip, Go vet
 2. **unit-tests** - Vitest coverage, Go tests
@@ -120,7 +120,7 @@ Canonical map of every workflow (purpose + triggers): [GitHub Actions workflows]
 5. **deploy-cloudflare** - Wrangler upload to Pages (`main` only)
 6. **deploy-collab** - Wrangler deploy of `@archlens/collab` (`main` only)
 7. **smoke** - live SHA + `/workspace` + collab `/health`; restore previous Pages/Worker identity on failure
-8. **merge-gate** - required-check aggregator (verify on every run; smoke on main deploys)
+8. **merge-gate** - required-check aggregator (verify on every run; smoke when `is_main_deploy` is true)
 
 CLI releases are a separate job chain (`release-cli.sh`) when conventional commits warrant a tag. Catalog publish and `samples/` publish live in sibling workflows (see the map above).
 
