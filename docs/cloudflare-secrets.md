@@ -2,30 +2,27 @@
 
 Fresh setup for [archlens.dev](https://archlens.dev) on Cloudflare Pages (Pulumi + Wrangler + GitHub Actions).
 
-The **zone** is owned by [`edge-dns`](https://github.com/mzworthington/edge-dns) - see [dns.md](./dns.md). Shared CI/bootstrap tooling also lives there ([reusable Cloudflare CI](https://github.com/mzworthington/edge-dns/blob/main/docs/reusable-cloudflare-ci.md)). This repo keeps thin shims only.
+The **zone** is owned by [`edge-dns`](https://github.com/mzworthington/edge-dns) - see [dns.md](./dns.md). Shared CI and hosting bootstrap live there ([reusable Cloudflare CI](https://github.com/mzworthington/edge-dns/blob/main/docs/reusable-cloudflare-ci.md)). Catalog publish credentials stay in this repo.
 
 ## Bootstrap
 
 ```bash
 export BWS_ACCESS_TOKEN="..."
 export BWS_PROJECT_ID="..."
+export PULUMI_STACK=prod
+export DOMAIN=archlens.dev
 
 gh auth login
 pulumi login
 
-# Site identity is defaulted in the shim; BWS needs CLOUDFLARE_API_TOKEN (+ optional account/Pulumi/R2).
-bin/setup-cloudflare-hosting.sh
+# edge-dns/cmd on PATH
+setup-cloudflare-hosting
+bin/setup-r2-catalog.sh
 ```
 
-The local script sets `DOMAIN=archlens.dev` and `PULUMI_STACK=prod`, then runs [`setup-cloudflare-hosting`](https://github.com/mzworthington/edge-dns/blob/main/cmd/setup-cloudflare-hosting) from the edge-dns checkout (`cmd` on `PATH`). That command configures Pages hosting only. [`bin/setup-r2-catalog.sh`](../bin/setup-r2-catalog.sh) then mints the catalog publish credentials. Defaults: bucket `archlens-blueprint-catalog`, domain `blueprints.archlens.dev`.
+[`setup-cloudflare-hosting`](https://github.com/mzworthington/edge-dns/blob/main/cmd/setup-cloudflare-hosting) copies the Bitwarden Cloudflare and Pulumi tokens into GitHub Actions and the Pulumi stack. [`bin/setup-r2-catalog.sh`](../bin/setup-r2-catalog.sh) then mints the catalog publish credentials. Defaults: bucket `archlens-blueprint-catalog`, domain `blueprints.archlens.dev`.
 
-The scripts will:
-
-1. Validate **bws** secrets (resolve account/zone IDs from the Cloudflare API if missing)
-2. Mint a **Pulumi access token** if missing or invalid
-3. Reuse or mint **R2 catalog S3 credentials**, store in bws
-4. Sync hosting + `R2_BLUEPRINT_CATALOG_*` secrets to **GitHub Actions**
-5. Configure the **Pulumi** stack (does not run `preview` / `up`)
+That does not run `pulumi preview` or `pulumi up`.
 
 If automatic R2 token mint fails, create an R2 Object Read & Write token for the catalog bucket, put the three `R2_BLUEPRINT_CATALOG_*` values in bws and re-run.
 
@@ -33,14 +30,14 @@ After bootstrap: `cd infra/cloudflare && pulumi up`, or merge to `main` (preview
 
 ### Registrar nameservers (manual)
 
-**Point your domain registrar's nameservers at Cloudflare.** The script prints the NS records when the zone is pending.
+Point the domain registrar's nameservers at Cloudflare. The zone is created in edge-dns and must already be active before `setup-cloudflare-hosting`.
 
 ## Secrets
 
 | Key                    | Used by                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------ |
 | `CLOUDFLARE_API_TOKEN` | GitHub Actions (wrangler) + Pulumi                                             |
-| `PULUMI_ACCESS_TOKEN`  | GitHub Actions (pulumi workflow; auto-minted if missing)                       |
+| `PULUMI_ACCESS_TOKEN`  | GitHub Actions (pulumi workflow; copied from Bitwarden)                        |
 | `POSTHOG_TOKEN`        | GitHub Actions canvas build (`main`) — PostHog project API key (public `phc_`) |
 
 ## Cloudflare API token

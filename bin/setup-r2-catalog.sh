@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mint and store R2 publish credentials for the blueprint catalog.
 # The bucket and custom domain stay in this repo's Pulumi stack.
-# Run after bin/setup-cloudflare-hosting.sh, or let that shim call this script.
+# Run after setup-cloudflare-hosting (edge-dns cmd on PATH).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

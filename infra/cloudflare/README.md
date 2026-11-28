@@ -39,7 +39,9 @@ See [docs/cloudflare-secrets.md](../../docs/cloudflare-secrets.md), then from th
 
 ```bash
 export BWS_ACCESS_TOKEN=... BWS_PROJECT_ID=...
-bin/setup-cloudflare-hosting.sh
+export PULUMI_STACK=prod DOMAIN=archlens.dev
+setup-cloudflare-hosting   # edge-dns/cmd on PATH
+bin/setup-r2-catalog.sh
 ```
 
 Then apply infrastructure:
@@ -90,4 +92,4 @@ pulumi up
 Workflow index (all triggers): [docs/guide/ci-workflows.md](../../docs/guide/ci-workflows.md).
 
 | `Pulumi.prod.yaml.example` | Committed stack defaults (local `Pulumi.prod.yaml` is gitignored) |
-| `bin/setup-cloudflare-hosting.sh` | Domain defaults, then `setup-cloudflare-hosting` on PATH, then the catalog script |
+| `bin/setup-r2-catalog.sh` | Catalog publish credentials, after `setup-cloudflare-hosting` |
