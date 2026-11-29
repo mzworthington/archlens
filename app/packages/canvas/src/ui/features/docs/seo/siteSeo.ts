@@ -31,7 +31,7 @@ const PAGE_SEO: Record<string, SeoOverride> = {
     headline: PRODUCT_HERO.headline,
     title: PRODUCT_HERO.documentTitle,
     description:
-      'Catch architecture risk before it becomes an outage. ArchLens turns the repo into a map, shows what a failure takes down, and ranks what to fix first.',
+      'Architecture as code: we generate a BlueprintSpec from your code, and Canvas is where you work on it.',
     softwareName: SITE_NAME,
   },
   '/journeys': {

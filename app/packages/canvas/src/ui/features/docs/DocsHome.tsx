@@ -302,9 +302,6 @@ export const DocsHome: React.FC = () => {
               <p className="mt-4 text-slate-300 text-base sm:text-lg leading-relaxed">
                 {PRODUCT_HERO.lede}
               </p>
-              <p className="mt-4 text-slate-300 text-base sm:text-lg leading-relaxed">
-                {PRODUCT_HERO.analysisLine}
-              </p>
               <p className="mt-3 text-slate-300 text-base sm:text-lg leading-relaxed">
                 {PRODUCT_HERO.collabLine}
               </p>
@@ -369,10 +366,6 @@ export const DocsHome: React.FC = () => {
               >
                 The tools
               </h2>
-              <p className="mt-1 text-sm text-ink">
-                Canvas and the CLI. TraceLens, ChaosLens and AdviceLens on the same map. Share a
-                live room so peers can join.
-              </p>
             </div>
             <Link
               href="/guide"

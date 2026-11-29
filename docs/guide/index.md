@@ -1,6 +1,6 @@
 # Product guide
 
-ArchLens is Canvas, a CLI, and lenses on **BlueprintSpec**. The YAML in git is the map. Scan a repository, overlay git hotspots, simulate a failure, and get a ranked list.
+Architecture as code. ArchLens generates a **BlueprintSpec** from your code. Canvas is where you work on it. The YAML in git is the map.
 
 Use this guide for the product, not the internals.
 

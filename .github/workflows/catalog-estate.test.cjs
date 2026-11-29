@@ -57,6 +57,19 @@ describe('Catalog estate reusable workflow', () => {
     assert.ok(publishAt < composeAt, 'publish-fragment must run before compose');
   });
 
+  it('keeps the compose lock on called jobs so a caller does not deadlock on the same group', () => {
+    const shared = read(SHARED);
+    assert.match(shared, /group: samples-estate-compose/);
+    for (const caller of CALLERS) {
+      const workflowLevel = read(caller).split(/^jobs:/m)[0];
+      assert.doesNotMatch(
+        workflowLevel,
+        /group:\s*samples-estate-compose/,
+        `${caller} must not hold samples-estate-compose while a called job also requests it`,
+      );
+    }
+  });
+
   it('keeps path filters and cron on the thin callers', () => {
     const samples = read('publish-samples.yml');
     assert.match(samples, /paths:\s*\n\s+- 'samples\/\*\*'/);

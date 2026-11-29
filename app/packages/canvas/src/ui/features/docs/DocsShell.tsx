@@ -254,9 +254,7 @@ export const DocsShell: React.FC<Props> = ({
       <AppHeader
         sticky
         badge="DOCS"
-        subtitle={
-          isLanding ? 'Canvas, TraceLens and ChaosLens' : 'Product guide, technology and CI'
-        }
+        subtitle={isLanding ? 'Architecture as code' : 'Product guide, technology and CI'}
       >
         {!isLanding ? (
           <nav className="hidden lg:flex items-center gap-1 min-w-0 overflow-x-auto border-l border-accent/15 pl-4">

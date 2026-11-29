@@ -3,9 +3,7 @@
 export const PRODUCT_HERO = {
   headline: 'Catch architecture risk before it becomes an outage',
   documentTitle: 'ArchLens - Catch architecture risk before it becomes an outage',
-  lede: 'BlueprintSpec is Architecture as Code (AaC). Canvas draws it and the CLI writes it from the repo.',
-  analysisLine:
-    'On that same map, TraceLens shows where change concentrates, ChaosLens shows what a failure takes down and AdviceLens ranks what to fix first.',
+  lede: 'Architecture as code. We generate a BlueprintSpec from your code. Canvas is where you work on it. TraceLens identifies risk on that map, and ChaosLens simulates failures.',
   collabLine:
     'Create and refine that map with your peers in real time on a live board. Named cursors, comments on the nodes and edits show up as you make them.',
   trustLine:

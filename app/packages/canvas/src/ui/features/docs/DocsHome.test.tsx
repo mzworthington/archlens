@@ -45,11 +45,8 @@ describe('DocsHome', () => {
       screen.queryByRole('heading', { name: 'CLI, Canvas, then the lenses' })
     ).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'The tools' })).toHaveClass('text-ink/90');
-    expect(
-      screen.getByText(
-        'Canvas and the CLI. TraceLens, ChaosLens and AdviceLens on the same map. Share a live room so peers can join.'
-      )
-    ).toHaveClass('text-ink');
+    expect(screen.queryByText('Share a live room so peers can join.')).toBeNull();
+    expect(screen.queryByText(/TraceLens, ChaosLens and AdviceLens on the same map/)).toBeNull();
     expect(screen.getByText('ArchLens Canvas')).toBeInTheDocument();
     expect(screen.getByText('ArchLens CLI')).toBeInTheDocument();
     expect(screen.getAllByText('ChaosLens').length).toBeGreaterThan(0);
@@ -66,11 +63,16 @@ describe('DocsHome', () => {
     expect(screen.queryByTestId('docs-mobile-start-nav')).not.toBeInTheDocument();
   });
 
-  it('names Architecture as Code on the home lede', () => {
+  it('names the BlueprintSpec file in the lede and leaves the lenses to the cards', () => {
     render(<DocsHome />);
 
-    expect(screen.getByText(PRODUCT_HERO.lede)).toHaveTextContent(/Architecture as Code \(AaC\)/);
+    expect(screen.getByText(PRODUCT_HERO.lede)).toHaveTextContent(
+      /^Architecture as code\. We generate a BlueprintSpec from your code\. Canvas is where you work on it\. TraceLens identifies risk on that map, and ChaosLens simulates failures\.$/
+    );
+    expect(PRODUCT_HERO.lede).not.toMatch(/AdviceLens/);
+    expect(screen.queryByText('Canvas, TraceLens and ChaosLens')).toBeNull();
     expect(PRODUCT_HERO.lede).not.toMatch(/YAML/i);
+    expect(screen.getByText(/architecture-as-code \(AaC\)/i)).toBeInTheDocument();
   });
 
   it('gives the hero copy the width beside a fixed mark', () => {
@@ -86,10 +88,11 @@ describe('DocsHome', () => {
     render(<DocsHome />);
 
     expect(PRODUCT_HERO.lede).not.toMatch(/read the same file/i);
-    const analysis = screen.getByText(PRODUCT_HERO.analysisLine);
-    expect(analysis).toHaveTextContent(/where change concentrates/i);
-    expect(analysis).toHaveTextContent(/what a failure takes down/i);
-    expect(analysis).toHaveTextContent(/what to fix first/i);
+    expect(screen.queryByText(/where change concentrates/i)).toBeNull();
+    expect(screen.queryByText(/what a failure takes down/i)).toBeNull();
+    expect(PRODUCT_HERO.lede).toMatch(
+      /TraceLens identifies risk on that map, and ChaosLens simulates failures\.$/
+    );
 
     const board = screen.getByText(PRODUCT_HERO.collabLine);
     expect(board).toHaveTextContent(/live board/i);

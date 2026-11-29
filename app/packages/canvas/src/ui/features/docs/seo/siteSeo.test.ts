@@ -16,7 +16,7 @@ describe('siteSeo catalog', () => {
     expect(seo.headline).toBe('Catch architecture risk before it becomes an outage');
     expect(seo.description.length).toBeLessThanOrEqual(160);
     expect(seo.description).toBe(
-      'Catch architecture risk before it becomes an outage. ArchLens turns the repo into a map, shows what a failure takes down, and ranks what to fix first.'
+      'Architecture as code: we generate a BlueprintSpec from your code, and Canvas is where you work on it.'
     );
   });
 

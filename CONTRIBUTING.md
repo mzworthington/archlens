@@ -1,6 +1,6 @@
 # Contributing to ArchLens
 
-Thanks for your interest in contributing. ArchLens is Canvas, a CLI and lenses on BlueprintSpec: shared `@archlens/core`, plus optional TraceLens, ChaosLens and AdviceLens. Authoring stays local. CI can publish a read-only catalog.
+Thanks for your interest in contributing. ArchLens generates a BlueprintSpec from code. The tree is shared `@archlens/core`, Canvas, a CLI, and optional TraceLens, ChaosLens and AdviceLens. Authoring stays local. CI can publish a read-only catalog.
 
 ## Before you start
 
