@@ -147,6 +147,7 @@ The analyzer links containers and components from:
 - Relative imports inside the scanned tree.
 - Workspace `package.json` names in a monorepo, such as `/core` to `packages/core`, including a subpath import.
 - `.csproj` project references and C# `using` resolution. See [C# and .NET analysis](../../README.md#c-and-net-analysis).
+- Outbound HTTP calls in TypeScript and C#: fetch, Axios and HttpClient verbs. The edge targets an external HTTP node a failure simulation can fault.
 
 The match skips Node.js built-in modules. Run `archlens enrich` to re-apply the externals pass on existing YAML without a full source scan. That adds a missing cross-diagram edge and an external proxy node after a CLI or core upgrade.
 
