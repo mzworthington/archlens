@@ -59,8 +59,9 @@ Tree-sitter (default) and the C# language strategy resolve:
 
 - **`.csproj` `<ProjectReference>`** edges across projects in the scan root
 - **Cross-namespace `using`** dependencies when types resolve inside the scanned tree
+- **Outbound HTTP** calls (`fetch`, Axios, `HttpClient` verbs) as edges a failure simulation can fault
 
-Roadmap (not shipped): Aspire resource graphs, integration-event wiring and HTTP/gRPC client detection beyond import/reference evidence.
+Roadmap (not shipped): Aspire resource graphs, integration-event wiring and gRPC client detection.
 
 ---
 

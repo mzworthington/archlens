@@ -51,6 +51,8 @@ export class ComponentLevelWriter extends BaseWriter {
         c => c.properties?.containerId === containerId
       );
 
+      if (containerNode.external && internalComponents.length === 0) continue;
+
       const internalEdges = componentDependencies.filter(
         edge =>
           EntityRef.getContainerId(edge.from) === containerId ||

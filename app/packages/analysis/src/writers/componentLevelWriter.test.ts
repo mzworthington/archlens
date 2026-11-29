@@ -301,4 +301,67 @@ describe('ComponentLevelWriter', () => {
     expect(parentYaml).not.toContain('filepath: app/packages/cli/src/writers/baseWriter.ts');
     expect(parentYaml).toContain('filepath: app/packages/cli/scripts/emitBuildVersion.ts');
   });
+
+  it('skips an empty component schema for an external container and keeps the HTTP call on the caller', async () => {
+    const componentNodesMap = new Map<string, SystemNode>([
+      [
+        'checkout/client',
+        {
+          entityRef: 'shop/checkout/client',
+          name: 'Client',
+          type: 'background-worker',
+          properties: { containerId: 'checkout' },
+        },
+      ],
+      [
+        'checkout/outbound-http',
+        {
+          entityRef: 'shop/checkout/outbound-http',
+          name: 'HTTP',
+          type: 'rest-api',
+          external: true,
+          properties: { containerId: 'checkout', protocol: 'http' },
+        },
+      ],
+    ]);
+    const componentDependencies: SystemDependency[] = [
+      {
+        from: 'shop/checkout/client',
+        to: 'shop/checkout/outbound-http',
+        type: 'direct-call',
+        description: 'HTTP',
+      },
+    ];
+    const containerNodesMap = new Map<string, SystemNode>([
+      ['checkout', { entityRef: 'shop/checkout', name: 'Checkout', type: 'container' }],
+      [
+        'outbound-http',
+        {
+          entityRef: 'shop/outbound-http',
+          name: 'HTTP',
+          type: 'rest-api',
+          external: true,
+        },
+      ],
+    ]);
+
+    await writer.write(
+      '/workspace/blueprints/shop',
+      'shop',
+      'shop',
+      componentNodesMap,
+      componentDependencies,
+      containerNodesMap
+    );
+
+    const writtenPaths = Array.from(fileSystem.writtenFiles.keys());
+    expect(writtenPaths).toContain('/workspace/blueprints/shop/checkout-components.yaml');
+    expect(writtenPaths.some(path => path.includes('outbound-http'))).toBe(false);
+
+    const checkoutYaml = fileSystem.writtenFiles.get(
+      '/workspace/blueprints/shop/checkout-components.yaml'
+    )!;
+    expect(checkoutYaml).toContain('name: HTTP');
+    expect(checkoutYaml).toContain('description: HTTP');
+  });
 });

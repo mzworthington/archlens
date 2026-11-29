@@ -13,6 +13,7 @@ import {
 import { extractPythonDependencies } from './pythonDependencies';
 import { collectSourceGraphNodes } from './collectSourceGraphNodes';
 import { collectImportDependencies } from './collectImportDependencies';
+import { appendOutboundHttpDependencies } from './httpDependencies';
 
 export class ModelExtractor {
   public parentRef: string;
@@ -67,6 +68,16 @@ export class ModelExtractor {
       this.resolveOptions
     );
     mergeContainerDependencies(containerDependencies, csprojDeps);
+
+    appendOutboundHttpDependencies(
+      this.parentRef,
+      sourceFiles,
+      componentNodesMap,
+      containerNodesMap,
+      componentDependencies,
+      containerDependencies,
+      this.resolveOptions
+    );
 
     return {
       componentNodesMap,

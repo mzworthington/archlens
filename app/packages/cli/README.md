@@ -150,7 +150,7 @@ After extraction, nodes/edges are classified from imports, constructors and path
 
 After writers finish, an **externals pass** enriches component and container YAML with proxy nodes for unresolved cross-diagram dependency endpoints and synthesizes missing **dependency edges** from component-level evidence when a container diagram shows service nodes (for example API → external Auth). That is how, for example, canvas → core package usage surfaces as external nodes on the canvas component diagram and cross-container calls appear on container-level storefront diagrams for ChaosLens.
 
-For **C# / .NET**, the analyzer also resolves `.csproj` `<ProjectReference>` edges and cross-namespace `using` dependencies. See [C# and .NET analysis](../../README.md#c-and-net-analysis) for current coverage and roadmap items (Aspire, integration events, HTTP/gRPC clients).
+For **C# / .NET**, the analyzer also resolves `.csproj` `<ProjectReference>` edges and cross-namespace `using` dependencies. TypeScript and C# scans add an outbound HTTP edge when the file calls `fetch`, Axios or an `HttpClient` verb. See [C# and .NET analysis](../../README.md#c-and-net-analysis) for current coverage and roadmap items (Aspire, integration events, gRPC clients).
 
 ---
 
