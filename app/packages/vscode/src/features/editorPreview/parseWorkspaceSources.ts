@@ -5,6 +5,7 @@ import { extractParsedSourceFileFromTree } from '@archlens/analysis/tree-sitter-
 import type { ParsedSourceFile } from '@archlens/analysis/types';
 import { extensionToTreeSitterLanguage, wasmFileName } from '@archlens/core';
 import { resolveTreeSitterWasmSourceDirs } from '@archlens/core/tree-sitter-wasm';
+import { trimTrailingSlashes } from './copyConstants';
 
 type SourceText = { path: string; content: string };
 
@@ -107,7 +108,7 @@ function emptyParsed(filePath: string, relativePath: string): ParsedSourceFile {
 }
 
 function relativeSourcePath(root: string, file: string): string {
-  const normalizedRoot = root.replaceAll('\\', '/').replace(/\/+$/, '');
+  const normalizedRoot = trimTrailingSlashes(root.replaceAll('\\', '/'));
   const normalized = file.replaceAll('\\', '/');
   if (normalized.startsWith(`${normalizedRoot}/`)) {
     return normalized.slice(normalizedRoot.length + 1);

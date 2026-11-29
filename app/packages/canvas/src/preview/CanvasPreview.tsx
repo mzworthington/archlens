@@ -71,6 +71,7 @@ export function CanvasPreview({
   useEffect(() => {
     extensionHost()?.postMessage({ type: 'ready' });
     const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
       const data = event.data as { type?: unknown; yaml?: unknown; hotspots?: unknown } | null;
       if (!data || data.type !== 'show' || typeof data.yaml !== 'string') return;
       setYaml(data.yaml);

@@ -15,6 +15,7 @@ import {
   isYamlPath,
   joinEditorPath,
   looksLikeBlueprint,
+  trimTrailingSlashes,
   NO_CHANGES_COPY,
   readableBlueprint,
   safeBlueprintsFolder,
@@ -162,7 +163,7 @@ export function pathsForScan(
   const gitignore = createMutableGitignoreFilter();
   gitignore.add(gitignoreText);
   const structural = createStructuralPathFilter({ ignore: [], include: [], allowIac: true });
-  const normalizedRoot = root.replaceAll('\\', '/').replace(/\/+$/, '');
+  const normalizedRoot = trimTrailingSlashes(root.replaceAll('\\', '/'));
   return supportedSourcePaths(files).filter(file => {
     const normalized = file.replaceAll('\\', '/');
     const relative = normalized.startsWith(`${normalizedRoot}/`)
@@ -174,7 +175,7 @@ export function pathsForScan(
 
 /** One system per package or folder. Files inside it stay off the context map. */
 export function systemsFromSourcePaths(root: string, files: readonly string[]): NamedSystem[] {
-  const normalizedRoot = root.replaceAll('\\', '/').replace(/\/+$/, '');
+  const normalizedRoot = trimTrailingSlashes(root.replaceAll('\\', '/'));
   const byRef = new Map<string, NamedSystem>();
   for (const file of supportedSourcePaths(files)) {
     const normalized = file.replaceAll('\\', '/');
@@ -256,7 +257,7 @@ export function workspaceRootForSelection(input: {
   return input.folders
     .map(folder => folder.path)
     .filter(folder => {
-      const root = folder.replaceAll('\\', '/').replace(/\/+$/, '');
+      const root = trimTrailingSlashes(folder.replaceAll('\\', '/'));
       return selected === root || selected.startsWith(`${root}/`);
     })
     .sort((left, right) => right.length - left.length)[0];

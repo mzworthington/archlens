@@ -5,6 +5,7 @@ import { IacAnalyzer } from '@archlens/analysis/iac';
 import { DEFAULT_ANALYSIS_OPTIONS } from '@archlens/analysis/options';
 import type { AnalysisFileSystemPort, LoggerPort } from '@archlens/analysis/ports';
 import type { ParsedSourceFile } from '@archlens/analysis/types';
+import { trimTrailingSeparators } from './copyConstants';
 
 /** Blueprint files from the shared codebase and infrastructure analyzers. */
 export async function analyzeWorkspace(input: {
@@ -33,11 +34,7 @@ export async function analyzeWorkspace(input: {
 }
 
 function workspaceName(root: string): string {
-  const folder =
-    root
-      .replace(/[/\\]+$/, '')
-      .split(/[/\\]/)
-      .pop() || 'workspace';
+  const folder = trimTrailingSeparators(root).split(/[/\\]/).pop() || 'workspace';
   return folder.toLowerCase();
 }
 

@@ -15,6 +15,7 @@ import {
   WHOLE_WORKSPACE_COPY,
   WRITE_BLUEPRINT_COPY,
   reviewSummary,
+  trimTrailingSlashes,
   type ReviewRow,
 } from '../features/editorPreview/domain';
 import type {
@@ -29,7 +30,7 @@ export async function hasGitHistory<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   root: string
 ): Promise<boolean> {
-  const folder = root.replaceAll('\\', '/').replace(/\/+$/, '');
+  const folder = trimTrailingSlashes(root.replaceAll('\\', '/'));
   try {
     await api.workspace.fs.stat(api.Uri.file(`${folder}/.git`));
     return true;

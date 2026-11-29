@@ -71,7 +71,9 @@ export function UpdateBanner() {
   const openFreshDocument = () => {
     // replace (not reload) so an installed app navigates to this URL. reload()
     // after replaceState only changes al_refresh and boots the cached shell.
-    window.location.replace(cacheBustingReloadPath(window.location));
+    const next = new URL(cacheBustingReloadPath(window.location), window.location.origin);
+    if (next.origin !== window.location.origin) return;
+    window.location.replace(`${next.pathname}${next.search}${next.hash}`);
   };
 
   const dropWorkerAndOpen = () => {

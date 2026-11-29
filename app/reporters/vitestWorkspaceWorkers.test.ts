@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -38,5 +38,6 @@ describe('vitest workspace worker budget', () => {
     } finally {
       fs.rmSync(scriptPath, { force: true });
     }
+    expect(fs.existsSync(scriptPath)).toBe(false);
   }, 30_000);
 });

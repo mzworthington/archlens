@@ -77,17 +77,31 @@ export function isContextFile(filePath: string): boolean {
   return name === 'context.yaml' || name === 'context.yml';
 }
 
+/** Drop a trailing run of `/` or `\\` without a backtracking quantifier. */
+export function trimTrailingSeparators(value: string): string {
+  let end = value.length;
+  while (end > 0) {
+    const code = value.charCodeAt(end - 1);
+    if (code !== 47 && code !== 92) break;
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+/** Drop a trailing run of `/` after separators were already normalized. */
+export function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 export function joinEditorPath(root: string, ...parts: string[]): string {
   const slash = root.includes('\\') ? '\\' : '/';
-  return [root.replace(/[/\\]+$/, ''), ...parts].join(slash);
+  return [trimTrailingSeparators(root), ...parts].join(slash);
 }
 
 export function workspaceSlug(root: string): string {
-  const folder =
-    root
-      .replace(/[/\\]+$/, '')
-      .split(/[/\\]/)
-      .pop() || 'workspace';
+  const folder = trimTrailingSeparators(root).split(/[/\\]/).pop() || 'workspace';
   return slugify(folder) || 'workspace';
 }
 

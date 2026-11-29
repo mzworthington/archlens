@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { useBlueprintStore } from '../application/store/store';
@@ -218,7 +218,10 @@ nodes:
 dependencies: []
 `;
     window.dispatchEvent(
-      new MessageEvent('message', { data: { type: 'show', yaml: next, hotspots: true } })
+      new MessageEvent('message', {
+        data: { type: 'show', yaml: next, hotspots: true },
+        origin: window.location.origin,
+      })
     );
 
     await waitFor(() => {
@@ -226,6 +229,35 @@ dependencies: []
     });
     expect(useBlueprintStore.getState().showHotspotHeatmap).toBe(true);
     expect(container.firstElementChild).toBe(page);
+  });
+
+  it('ignores a diagram posted from another origin', async () => {
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('nodes-count')).toHaveTextContent('2');
+
+    const foreign = `
+version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  entityRef: billing
+  name: Billing
+nodes:
+  - entityRef: billing/treasury
+    type: microservice
+    name: Treasury
+dependencies: []
+`;
+    await act(async () => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'show', yaml: foreign, hotspots: true },
+          origin: 'https://evil.example',
+        })
+      );
+    });
+
+    expect(screen.getByTestId('nodes-count')).toHaveTextContent('2');
+    expect(useBlueprintStore.getState().showHotspotHeatmap).toBe(false);
   });
 
   it('reads the blueprint and hotspot flag the panel embedded', () => {

@@ -10,6 +10,7 @@ import {
   readableBlueprint,
   safeBlueprintsFolder,
   sameEditorPath,
+  trimTrailingSlashes,
 } from '../features/editorPreview/domain';
 import type { BlueprintFile, DiagramView } from '../features/editorPreview/ports';
 import { renderCanvasShell, renderEmptyMap } from '../features/editorPreview/renderMap';
@@ -325,12 +326,12 @@ function workspaceRootFor<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   blueprintPath: string
 ): string | undefined {
-  const file = blueprintPath.replaceAll('\\', '/').replace(/\/+$/, '');
+  const file = trimTrailingSlashes(blueprintPath.replaceAll('\\', '/'));
   const folders = api.workspace.workspaceFolders ?? [];
   const matches = folders
     .map(folder => folder.uri.fsPath)
     .filter(folder => {
-      const root = folder.replaceAll('\\', '/').replace(/\/+$/, '');
+      const root = trimTrailingSlashes(folder.replaceAll('\\', '/'));
       return file === root || file.startsWith(`${root}/`);
     })
     .sort((left, right) => right.length - left.length);

@@ -17,6 +17,7 @@ import {
   blueprintWritePlan,
   reviewRows,
   sameEditorPath,
+  trimTrailingSeparators,
   pathsForScan,
   systemsFromSourcePaths,
   systemsInBlueprints,
@@ -186,7 +187,7 @@ async function reviewWorkspaceScan(
     if (content === null) continue;
     sources.push({ path: file, content });
   }
-  const outputDir = `${workspaceRoot.replace(/[/\\]+$/, '')}/${host.blueprintsFolder()}`;
+  const outputDir = `${trimTrailingSeparators(workspaceRoot)}/${host.blueprintsFolder()}`;
   const analyzed = await analyzeWorkspace({
     root: workspaceRoot,
     outputDir,

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useLocation } from 'wouter';
 import { docsScreenshotSrc } from './docsAssetSrc';
 import { TRACELENS_POSTER_HEIGHT, TRACELENS_POSTER_WIDTH } from './tracelensDemo';
@@ -27,31 +27,40 @@ function playDemo(button: HTMLButtonElement): void {
  */
 export const StaticDocsArticle: React.FC<Props> = ({ html }) => {
   const [, setLocation] = useLocation();
+  const articleRef = useRef<HTMLDivElement>(null);
 
-  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article) return;
 
-    const demo = target.closest('[data-demo-file]');
-    if (demo instanceof HTMLButtonElement) {
+    const onClick = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const demo = target.closest('[data-demo-file]');
+      if (demo instanceof HTMLButtonElement) {
+        event.preventDefault();
+        playDemo(demo);
+        return;
+      }
+
+      const anchor = target.closest('a');
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target === '_blank') return;
+      const href = anchor.getAttribute('href');
+      if (!href || /^[a-z]+:/i.test(href)) return;
       event.preventDefault();
-      playDemo(demo);
-      return;
-    }
+      setLocation(href);
+    };
 
-    const anchor = target.closest('a');
-    if (!(anchor instanceof HTMLAnchorElement)) return;
-    if (anchor.target === '_blank') return;
-    const href = anchor.getAttribute('href');
-    if (!href || /^[a-z]+:/i.test(href)) return;
-    event.preventDefault();
-    setLocation(href);
-  };
+    article.addEventListener('click', onClick);
+    return () => article.removeEventListener('click', onClick);
+  }, [setLocation]);
 
   return (
     <div
+      ref={articleRef}
       className="docs-prose docs-prose-static"
-      onClick={onClick}
       // HTML is produced at build time from the repo's guide Markdown, not from readers.
       dangerouslySetInnerHTML={{ __html: html }}
     />

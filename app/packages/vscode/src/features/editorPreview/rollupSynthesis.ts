@@ -17,6 +17,8 @@ import {
   readableBlueprint,
   renderBlueprint,
   safeBlueprintsFolder,
+  trimTrailingSeparators,
+  trimTrailingSlashes,
   workspaceSlug,
 } from './copyConstants';
 import type { BlueprintDocument, NamedSystem } from './workspaceScan';
@@ -192,7 +194,7 @@ function parsedSourceFile(relativePath: string): ParsedSourceFile {
 }
 
 function relativeSourcePath(root: string, file: string): string {
-  const normalizedRoot = root.replaceAll('\\', '/').replace(/\/+$/, '');
+  const normalizedRoot = trimTrailingSlashes(root.replaceAll('\\', '/'));
   const normalized = file.replaceAll('\\', '/');
   if (normalized.startsWith(`${normalizedRoot}/`)) {
     return normalized.slice(normalizedRoot.length + 1);
@@ -201,11 +203,7 @@ function relativeSourcePath(root: string, file: string): string {
 }
 
 function freshSchema(root: string): SystemSchema {
-  const folder =
-    root
-      .replace(/[/\\]+$/, '')
-      .split(/[/\\]/)
-      .pop() || 'workspace';
+  const folder = trimTrailingSeparators(root).split(/[/\\]/).pop() || 'workspace';
   return {
     name: folder,
     entityRef: slugify(folder) || 'workspace',

@@ -30,6 +30,8 @@ export {
   WHOLE_WORKSPACE_COPY,
   WRITE_BLUEPRINT_COPY,
   WRITE_FAILED_COPY,
+  trimTrailingSeparators,
+  trimTrailingSlashes,
 } from './copyConstants';
 export { type BlueprintProblem, blueprintProblems } from './diagnostics';
 export {
