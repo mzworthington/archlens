@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import shell from '../../../../../index.html?raw';
+import manifest from '../../../../../vite.config.ts?raw';
 import { DOCS_PAGES } from '../pages';
 import {
   SEO_CATALOG_PATHS,
@@ -16,8 +18,20 @@ describe('siteSeo catalog', () => {
     expect(seo.headline).toBe('Catch architecture risk before it becomes an outage');
     expect(seo.description.length).toBeLessThanOrEqual(160);
     expect(seo.description).toBe(
-      'Architecture as code: we generate a BlueprintSpec from your code, and Canvas is where you work on it.'
+      'Architecture as code. Generate a BlueprintSpec from application code and IaC, in the browser, the CLI, or your pipeline.'
     );
+  });
+
+  it('repeats the homepage snippet in the HTML shell and the PWA manifest', () => {
+    const description = resolvePageSeo('/').description;
+
+    expect(shell.match(/name="description"/)?.length).toBe(1);
+    expect(shell.match(/property="og:description"/)?.length).toBe(1);
+    expect(shell.match(/name="twitter:description"/)?.length).toBe(1);
+    expect(
+      shell.match(new RegExp(description.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))?.length
+    ).toBe(3);
+    expect(manifest).toContain(`'${description}'`);
   });
 
   it('resolves distinctive homepage metadata with social share image', () => {

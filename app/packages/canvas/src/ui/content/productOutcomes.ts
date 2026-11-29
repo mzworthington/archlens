@@ -3,9 +3,9 @@
 export const PRODUCT_HERO = {
   headline: 'Catch architecture risk before it becomes an outage',
   documentTitle: 'ArchLens - Catch architecture risk before it becomes an outage',
-  lede: 'Architecture as code. We generate a BlueprintSpec from your code. Canvas is where you work on it. TraceLens identifies risk on that map, and ChaosLens simulates failures.',
+  lede: 'Architecture as code. Generate a BlueprintSpec from application code and IaC, in the browser, from the CLI, or in your pipeline. TraceLens identifies risk signals from the code and its history.',
   collabLine:
-    'Create and refine that map with your peers in real time on a live board. Named cursors, comments on the nodes and edits show up as you make them.',
+    'In Canvas, draw on that architecture with your peers, or start from a blank board. ChaosLens simulates failures on that map.',
   trustLine:
     'Open source. No account. Drafts stay in the browser or the folder you open. Live share rooms talk to a Worker we host for that session. Catalog publish from CI is a separate, explicit step.',
 } as const;

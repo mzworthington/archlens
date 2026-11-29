@@ -1478,7 +1478,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ uses landing layout without docs sidebar
 - ✅ names the BlueprintSpec file in the lede and leaves the lenses to the cards
 - ✅ gives the hero copy the width beside a fixed mark
-- ✅ states what the lenses change and a live board you share with peers
+- ✅ describes Canvas as a shared drawing board for an existing map or a blank one
 - ✅ presents BlueprintSpec as opinionated architecture as code
 - ✅ links each product card to its guide chapter
 

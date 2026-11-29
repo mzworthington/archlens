@@ -60,7 +60,7 @@ const siteConfig = defineConfig({
         name: 'ArchLens',
         short_name: 'ArchLens',
         description:
-          'ArchLens maps your codebase as an interactive architecture diagram - explore systems, containers and components.',
+          'Architecture as code. Generate a BlueprintSpec from application code and IaC, in the browser, the CLI, or your pipeline.',
         theme_color: '#040914',
         background_color: '#040914',
         display: 'standalone',

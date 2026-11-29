@@ -1,6 +1,6 @@
 # Product guide
 
-Architecture as code. ArchLens generates a **BlueprintSpec** from your code. Canvas is where you work on it. The YAML in git is the map.
+Architecture as code. ArchLens generates a **BlueprintSpec** from application code and IaC, in the browser, from the CLI, or in your pipeline. TraceLens identifies risk signals from the code and its history. In Canvas, draw on that architecture with your peers, or start from a blank board. ChaosLens simulates failures on that map.
 
 Use this guide for the product, not the internals.
 

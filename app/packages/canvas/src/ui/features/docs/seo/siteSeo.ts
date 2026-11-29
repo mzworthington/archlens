@@ -31,7 +31,7 @@ const PAGE_SEO: Record<string, SeoOverride> = {
     headline: PRODUCT_HERO.headline,
     title: PRODUCT_HERO.documentTitle,
     description:
-      'Architecture as code: we generate a BlueprintSpec from your code, and Canvas is where you work on it.',
+      'Architecture as code. Generate a BlueprintSpec from application code and IaC, in the browser, the CLI, or your pipeline.',
     softwareName: SITE_NAME,
   },
   '/journeys': {

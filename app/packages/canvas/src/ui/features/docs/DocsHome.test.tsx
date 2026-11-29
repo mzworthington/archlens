@@ -63,13 +63,14 @@ describe('DocsHome', () => {
     expect(screen.queryByTestId('docs-mobile-start-nav')).not.toBeInTheDocument();
   });
 
-  it('names the BlueprintSpec file in the lede and leaves the lenses to the cards', () => {
+  it('says a BlueprintSpec is generated in the browser, the CLI or a pipeline, then names risk and failure on that map', () => {
     render(<DocsHome />);
 
     expect(screen.getByText(PRODUCT_HERO.lede)).toHaveTextContent(
-      /^Architecture as code\. We generate a BlueprintSpec from your code\. Canvas is where you work on it\. TraceLens identifies risk on that map, and ChaosLens simulates failures\.$/
+      /^Architecture as code\. Generate a BlueprintSpec from application code and IaC, in the browser, from the CLI, or in your pipeline\. TraceLens identifies risk signals from the code and its history\.$/
     );
     expect(PRODUCT_HERO.lede).not.toMatch(/AdviceLens/);
+    expect(`${PRODUCT_HERO.lede} ${PRODUCT_HERO.collabLine}`).not.toMatch(/mermaid/i);
     expect(screen.queryByText('Canvas, TraceLens and ChaosLens')).toBeNull();
     expect(PRODUCT_HERO.lede).not.toMatch(/YAML/i);
     expect(screen.getByText(/architecture-as-code \(AaC\)/i)).toBeInTheDocument();
@@ -84,20 +85,16 @@ describe('DocsHome', () => {
     expect(screen.getByText(PRODUCT_HERO.lede)).not.toHaveClass('max-w-xl');
   });
 
-  it('states what the lenses change and a live board you share with peers', () => {
+  it('describes Canvas as a shared drawing board for an existing map or a blank one', () => {
     render(<DocsHome />);
 
     expect(PRODUCT_HERO.lede).not.toMatch(/read the same file/i);
     expect(screen.queryByText(/where change concentrates/i)).toBeNull();
     expect(screen.queryByText(/what a failure takes down/i)).toBeNull();
-    expect(PRODUCT_HERO.lede).toMatch(
-      /TraceLens identifies risk on that map, and ChaosLens simulates failures\.$/
-    );
 
-    const board = screen.getByText(PRODUCT_HERO.collabLine);
-    expect(board).toHaveTextContent(/live board/i);
-    expect(board).toHaveTextContent(/real time/i);
-    expect(board).toHaveTextContent(/peers/i);
+    expect(screen.getByText(PRODUCT_HERO.collabLine)).toHaveTextContent(
+      /^In Canvas, draw on that architecture with your peers, or start from a blank board\. ChaosLens simulates failures on that map\.$/
+    );
   });
 
   it('presents BlueprintSpec as opinionated architecture as code', () => {
