@@ -2,6 +2,75 @@
 
 What shipped in ArchLens, day by day. Hard-to-reverse choices live in [Architecture Decision Records](./ADRs/README.md).
 
+## 2026-11-29
+
+### 🐛 Bug Fixes
+
+- _(ci)_ Stop the compose catalog concurrency deadlock
+- Close Archlens Sonar findings on redirects, messages, and paths
+
+### 🧰 Maintenance & Dependencies
+
+- _(deps)_ Bump @pulumi/pulumi
+- _(deps)_ Bump the npm-minor-patch group in /app with 7 updates
+
+### 📚 Documentation
+
+- Homepage copy
+
+## 2026-11-28
+
+### 🐛 Bug Fixes
+
+- _(vscode)_ Keep @types/vscode aligned with engines.vscode
+- Commit the catalog bucket and domain
+- _(canvas)_ Adapt the diagram to React Flow 13
+
+### ⚙️ Refactoring & Performance
+
+- Call setup-cloudflare-hosting on PATH
+- Drop the local hosting bootstrap shim
+- Keep the Pages project name in hosting.yaml
+- _(ci)_ Pin Node and pnpm in one setup action (MZW-198)
+- _(ci)_ Publish catalog fragments from one reusable workflow (MZW-199)
+
+### 🧰 Maintenance & Dependencies
+
+- Refresh docs screenshots
+- _(deps)_ Bump the npm-minor-patch group in /app with 12 updates
+- _(deps)_ Bump @xyflow/react from 12.12.1 to 13.0.3 in /app
+- _(deps-dev)_ Bump @types/node
+- _(deps-dev)_ Bump @testing-library/jest-dom in /app
+
+### 🧪 Testing
+
+- _(ci)_ Add regex literal escaping for action references in CI toolchain tests
+
+## 2026-11-27
+
+### 🐛 Bug Fixes
+
+- Commit Cloudflare account and zone ids (MZW-195)
+- Read the Cloudflare account id from hosting.yaml (MZW-195)
+
+## 2026-11-24
+
+### 🚀 Features
+
+- _(canvas)_ Add self-loop edge handling and update edge types in Canvas component
+
+## 2026-11-22
+
+### 🧰 Maintenance & Dependencies
+
+- _(deps)_ Bump the npm-minor-patch group
+
+## 2026-11-21
+
+### 🧰 Maintenance & Dependencies
+
+- _(deps)_ Bump the npm-minor-patch group across 1 directory with 24 updates
+
 ## 2026-11-19
 
 ### 🧰 Maintenance & Dependencies

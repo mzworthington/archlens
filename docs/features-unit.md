@@ -675,6 +675,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ loads the diagram and navigates to workspace on success
 - ✅ rejects single-member boundaries
 
+### applyStateHelpers
+
+#### attachClosestHandles
+
+- ✅ routes a dependency from a node to itself as a loop outside the card
+
 ### applyStateUpdates
 
 #### applyStateUpdates
@@ -1028,6 +1034,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### Canvas Component
 
+- ✅ unwraps a React Flow 13 node changeset before updating the diagram
 - ✅ renders canvas layout with correct count of nodes and edges
 - ✅ hides MiniMap and Background when liteCanvas is on
 - ✅ focuses coupling neighbors and hides other nodes and schema links
@@ -1063,6 +1070,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ keeps a child blueprint in the catalog so a package can open
 - ✅ sends a property edit to the open blueprint and does not ask to save
 - ✅ applies the next diagram the panel posts and leaves the page in place
+- ✅ ignores a diagram posted from another origin
 - ✅ reads the blueprint and hotspot flag the panel embedded
 
 ### CanvasZoomReadout
@@ -1433,6 +1441,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ zooms an empty canvas out instead of fitting a vacant view
 - ✅ fits populated diagrams without zooming a single node to maxZoom
+- ✅ expresses fit padding as a viewport percent because React Flow 13 treats numbers as pixels
 
 ### DiffMenu
 
@@ -1467,7 +1476,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ renders product suite and primary calls to action
 - ✅ uses landing layout without docs sidebar
-- ✅ names Architecture as Code on the home lede
+- ✅ names the BlueprintSpec file in the lede and leaves the lenses to the cards
 - ✅ gives the hero copy the width beside a fixed mark
 - ✅ states what the lenses change and a live board you share with peers
 - ✅ presents BlueprintSpec as opinionated architecture as code
@@ -2305,6 +2314,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ filters heating offenders by churn acceleration
 - ✅ filters prod and test offenders separately
 
+### reactFlowGraphChangeAdapter
+
+#### reactFlowGraphChangeAdapter
+
+- ✅ applies React Flow 13 node and edge change lists without the removed helpers
+
 ### RecommendationsList
 
 #### RecommendationsList
@@ -2677,6 +2692,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ shows from/to refs, description and dangling warning when endpoints missing
 - ✅ lets the user edit dependency type
+
+### selfLoopEdge
+
+#### selfLoopEdgePath
+
+- ✅ places the self-relationship label outside the node so the stroke is visible
 
 ### sessionLayoutCache
 
