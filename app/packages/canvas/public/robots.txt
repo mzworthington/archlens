@@ -3,4 +3,18 @@ Allow: /
 Disallow: /workspace
 Disallow: /workspace/
 
+# Explicit allows so AI-assisted search/retrieval is not blocked by
+# Cloudflare Bot Preference Sync defaults (Google-Extended / GPTBot).
+User-agent: GPTBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
 Sitemap: https://archlens.dev/sitemap.xml
