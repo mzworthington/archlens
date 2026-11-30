@@ -3,18 +3,33 @@ Allow: /
 Disallow: /workspace
 Disallow: /workspace/
 
-# Explicit allows so AI-assisted search/retrieval is not blocked by
-# Cloudflare Bot Preference Sync defaults (Google-Extended / GPTBot).
-User-agent: GPTBot
-Allow: /
-
+# Retrieval / grounding / AI search — keep discoverable for executive and
+# agent fetchers. Managed by origin (Cloudflare Bot Preference Sync stays off
+# via edge-dns aiReadAccess).
 User-agent: Google-Extended
 Allow: /
 
-User-agent: ClaudeBot
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Claude-User
 Allow: /
 
 User-agent: anthropic-ai
 Allow: /
+
+# Bulk training scrapers — voluntary Disallow; do not re-enable Cloudflare
+# managed robots or Training=Disallow (that blocks Google-Extended too).
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
 
 Sitemap: https://archlens.dev/sitemap.xml
