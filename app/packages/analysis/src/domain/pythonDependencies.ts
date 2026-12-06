@@ -10,8 +10,9 @@ import {
   meaningfulDirSegments,
   type ComponentIdentity,
 } from './folderComponentRollup';
+import { pushUniqueDependency } from './modelExtractorHelpers';
 import { dependencyTypeForTarget } from './nodeTypeHydrator';
-import type { ParsedSourceFile } from './types';
+import type { ParsedImport, ParsedSourceFile } from './types';
 
 const PYTHON_LAYOUT_ROOTS = new Set(['src', 'lib', 'app', 'source', 'sources']);
 
@@ -64,6 +65,7 @@ const PYTHON_STDLIB_MODULES = new Set([
 export type PythonModuleTarget = {
   containerId: string;
   componentId: string;
+  fileEntityRef?: string;
 };
 
 export function isPythonSourcePath(relativePath: string): boolean {
@@ -217,9 +219,10 @@ function lookupPythonModulePrefix(
 
 function resolvePythonModuleTarget(
   specifier: string,
-  index: Map<string, PythonModuleTarget>
+  index: Map<string, PythonModuleTarget>,
+  exactOnly = false
 ): PythonModuleTarget | undefined {
-  const direct = lookupPythonModulePrefix(specifier, index);
+  const direct = exactOnly ? index.get(specifier) : lookupPythonModulePrefix(specifier, index);
   if (direct) return direct;
 
   // Scan roots inside a src-layout package drop the distribution name from paths
@@ -230,15 +233,17 @@ function resolvePythonModuleTarget(
     if (!roots.has(parts[i]!)) continue;
     const remainder = parts.slice(i);
     if (remainder.length < 2) return undefined;
-    return lookupPythonModulePrefix(remainder.join('.'), index);
+    const remainderSpec = remainder.join('.');
+    return exactOnly ? index.get(remainderSpec) : lookupPythonModulePrefix(remainderSpec, index);
   }
   return undefined;
 }
 
-export function resolvePythonImport(
+function resolvePythonSpecifier(
   relativePath: string,
   moduleSpecifier: string,
-  index: Map<string, PythonModuleTarget>
+  index: Map<string, PythonModuleTarget>,
+  exactOnly = false
 ): PythonModuleTarget | undefined {
   if (isPythonStdlibModule(moduleSpecifier)) return undefined;
 
@@ -253,12 +258,54 @@ export function resolvePythonImport(
     resolvedSpecifier = relative;
   }
 
-  return resolvePythonModuleTarget(resolvedSpecifier, index);
+  return resolvePythonModuleTarget(resolvedSpecifier, index, exactOnly);
+}
+
+export function resolvePythonImport(
+  relativePath: string,
+  moduleSpecifier: string,
+  index: Map<string, PythonModuleTarget>
+): PythonModuleTarget | undefined {
+  return resolvePythonSpecifier(relativePath, moduleSpecifier, index, false);
+}
+
+function joinPythonSubmoduleSpecifier(baseSpecifier: string, importedName: string): string {
+  if (baseSpecifier.endsWith('.')) {
+    return `${baseSpecifier}${importedName}`;
+  }
+  return `${baseSpecifier}.${importedName}`;
+}
+
+function resolvePythonImportTargets(
+  relativePath: string,
+  imp: ParsedImport,
+  index: Map<string, PythonModuleTarget>
+): PythonModuleTarget[] {
+  if (isPythonStdlibModule(imp.moduleSpecifier)) return [];
+
+  if (imp.importedNames && imp.importedNames.length > 0) {
+    const matched: PythonModuleTarget[] = [];
+    const seen = new Set<string>();
+    for (const name of imp.importedNames) {
+      const candidate = joinPythonSubmoduleSpecifier(imp.moduleSpecifier, name);
+      const target = resolvePythonSpecifier(relativePath, candidate, index, true);
+      if (!target) continue;
+      const key = `${target.containerId}/${target.componentId}/${target.fileEntityRef ?? ''}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      matched.push(target);
+    }
+    if (matched.length > 0) return matched;
+  }
+
+  const fallback = resolvePythonImport(relativePath, imp.moduleSpecifier, index);
+  return fallback ? [fallback] : [];
 }
 
 export function buildPythonModuleIndex(
   sourceFiles: ParsedSourceFile[],
-  resolveOptions: ResolveContainerOptions
+  resolveOptions: ResolveContainerOptions,
+  filepathToFileEntityRef?: ReadonlyMap<string, string>
 ): Map<string, PythonModuleTarget> {
   const index = new Map<string, PythonModuleTarget>();
   const distributionPackage = sharedPythonDistributionPackage(sourceFiles);
@@ -279,6 +326,7 @@ export function buildPythonModuleIndex(
     index.set(modulePath, {
       containerId,
       componentId: componentIdentity.componentId,
+      fileEntityRef: filepathToFileEntityRef?.get(file.relativePath),
     });
   }
 
@@ -309,11 +357,17 @@ export function extractPythonDependencies(
   parentRef: string,
   sourceFiles: ParsedSourceFile[],
   componentNodesMap: Map<string, SystemNode>,
-  resolveOptions: ResolveContainerOptions
-): { componentDependencies: SystemDependency[]; containerDependencies: SystemDependency[] } {
+  resolveOptions: ResolveContainerOptions,
+  filepathToFileEntityRef?: ReadonlyMap<string, string>
+): {
+  componentDependencies: SystemDependency[];
+  containerDependencies: SystemDependency[];
+  fileLevelDependencies: SystemDependency[];
+} {
   const componentDependencies: SystemDependency[] = [];
   const containerDependencies: SystemDependency[] = [];
-  const moduleIndex = buildPythonModuleIndex(sourceFiles, resolveOptions);
+  const fileLevelDependencies: SystemDependency[] = [];
+  const moduleIndex = buildPythonModuleIndex(sourceFiles, resolveOptions, filepathToFileEntityRef);
   const distributionPackage = sharedPythonDistributionPackage(sourceFiles);
 
   for (const file of sourceFiles) {
@@ -331,36 +385,49 @@ export function extractPythonDependencies(
     );
     if (!fromComponent) continue;
 
+    const fromFileRef = filepathToFileEntityRef?.get(file.relativePath);
+
     for (const imp of file.imports) {
-      const target = resolvePythonImport(file.relativePath, imp.moduleSpecifier, moduleIndex);
-      if (!target) continue;
+      for (const target of resolvePythonImportTargets(file.relativePath, imp, moduleIndex)) {
+        const toComponent = componentNodesMap.get(
+          componentMapKey(target.containerId, target.componentId)
+        );
+        if (!toComponent) continue;
 
-      const toComponent = componentNodesMap.get(
-        componentMapKey(target.containerId, target.componentId)
-      );
-      if (!toComponent || fromComponent.entityRef === toComponent.entityRef) continue;
+        const edge = dependencyTypeForTarget(toComponent);
+        const toFileRef = target.fileEntityRef ?? toComponent.entityRef;
+        if (fromFileRef && toFileRef && fromFileRef !== toFileRef) {
+          pushUniqueDependency(fileLevelDependencies, {
+            from: fromFileRef,
+            to: toFileRef,
+            type: edge.type,
+            description: edge.description,
+          });
+        }
 
-      const edge = dependencyTypeForTarget(toComponent);
-      const edgeExists = componentDependencies.some(
-        d => d.from === fromComponent.entityRef && d.to === toComponent.entityRef
-      );
-      if (!edgeExists) {
-        componentDependencies.push({
-          from: fromComponent.entityRef,
-          to: toComponent.entityRef,
-          type: edge.type,
-          description: edge.description,
-        });
+        if (fromComponent.entityRef === toComponent.entityRef) continue;
+
+        const edgeExists = componentDependencies.some(
+          d => d.from === fromComponent.entityRef && d.to === toComponent.entityRef
+        );
+        if (!edgeExists) {
+          componentDependencies.push({
+            from: fromComponent.entityRef,
+            to: toComponent.entityRef,
+            type: edge.type,
+            description: edge.description,
+          });
+        }
+
+        pushContainerDependency(
+          containerDependencies,
+          parentRef,
+          fromContainerId,
+          target.containerId
+        );
       }
-
-      pushContainerDependency(
-        containerDependencies,
-        parentRef,
-        fromContainerId,
-        target.containerId
-      );
     }
   }
 
-  return { componentDependencies, containerDependencies };
+  return { componentDependencies, containerDependencies, fileLevelDependencies };
 }

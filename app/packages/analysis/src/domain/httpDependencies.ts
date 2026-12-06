@@ -8,6 +8,11 @@ import {
 } from './containerGrouping';
 import { resolveComponentIdentity } from './componentResolver';
 import { componentEntityRef, pushUniqueDependency } from './modelExtractorHelpers';
+import {
+  isPythonSourcePath,
+  resolvePythonContainerFromPath,
+  sharedPythonDistributionPackage,
+} from './pythonDependencies';
 import { isTypeScriptSourcePath } from './typescriptGrouping';
 import type { ParsedSourceFile } from './types';
 
@@ -48,7 +53,7 @@ const TYPESCRIPT_HTTP_CALLEES = new Set([
   'https.request',
 ]);
 
-const TYPESCRIPT_HTTP_VERBS = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'request']);
+const HTTP_METHOD_VERBS = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'request']);
 
 const CSHARP_HTTP_METHODS = new Set([
   'GetAsync',
@@ -66,6 +71,43 @@ const CSHARP_HTTP_METHODS = new Set([
   'DeleteFromJsonAsync',
 ]);
 
+const PYTHON_HTTP_CALLEES = new Set([
+  'urlopen',
+  'urllib.request.urlopen',
+  'requests.get',
+  'requests.post',
+  'requests.put',
+  'requests.patch',
+  'requests.delete',
+  'requests.head',
+  'requests.request',
+  'httpx.get',
+  'httpx.post',
+  'httpx.put',
+  'httpx.patch',
+  'httpx.delete',
+  'httpx.head',
+  'httpx.request',
+  'httpx.Client',
+  'httpx.AsyncClient',
+  'aiohttp.ClientSession',
+]);
+
+function isPythonInstanceHttpCall(call: string): boolean {
+  const method = calleeMethod(call);
+  if (!HTTP_METHOD_VERBS.has(method)) return false;
+  const receiver = calleeReceiver(call).toLowerCase();
+  return (
+    receiver === 'requests' ||
+    receiver === 'httpx' ||
+    receiver === 'aiohttp' ||
+    receiver === 'http_client' ||
+    receiver === 'httpclient' ||
+    receiver.endsWith('.http_client') ||
+    receiver.endsWith('.httpclient')
+  );
+}
+
 function calleeMethod(call: string): string {
   const dot = call.lastIndexOf('.');
   return dot === -1 ? call : call.slice(dot + 1);
@@ -78,7 +120,7 @@ function calleeReceiver(call: string): string {
 
 function isTypeScriptInstanceHttpCall(call: string): boolean {
   const method = calleeMethod(call);
-  if (!TYPESCRIPT_HTTP_VERBS.has(method)) return false;
+  if (!HTTP_METHOD_VERBS.has(method)) return false;
   const receiver = calleeReceiver(call).toLowerCase();
   return (
     receiver === 'http' ||
@@ -100,12 +142,18 @@ function isOutboundHttpCall(call: string): boolean {
   const trimmed = call.trim();
   if (trimmed.length === 0) return false;
   if (TYPESCRIPT_HTTP_CALLEES.has(trimmed)) return true;
+  if (PYTHON_HTTP_CALLEES.has(trimmed)) return true;
   if (isTypeScriptInstanceHttpCall(trimmed)) return true;
+  if (isPythonInstanceHttpCall(trimmed)) return true;
   return isCSharpHttpCall(trimmed);
 }
 
 function isHttpSourcePath(relativePath: string): boolean {
-  return isTypeScriptSourcePath(relativePath) || isCSharpSourcePath(relativePath);
+  return (
+    isTypeScriptSourcePath(relativePath) ||
+    isCSharpSourcePath(relativePath) ||
+    isPythonSourcePath(relativePath)
+  );
 }
 
 function ensureHttpComponentNode(
@@ -162,8 +210,12 @@ export function appendOutboundHttpDependencies(
   containerNodesMap: Map<string, SystemNode>,
   componentDependencies: SystemDependency[],
   containerDependencies: SystemDependency[],
-  resolveOptions: ResolveContainerOptions
+  resolveOptions: ResolveContainerOptions,
+  fileLevelDependencies?: SystemDependency[],
+  filepathToFileEntityRef?: ReadonlyMap<string, string>
 ): void {
+  const pythonDistributionPackage = sharedPythonDistributionPackage(sourceFiles);
+
   for (const file of sourceFiles) {
     if (file.isTestFile || !isHttpSourcePath(file.relativePath)) continue;
     if (!file.callExpressions.some(isOutboundHttpCall)) continue;
@@ -171,7 +223,9 @@ export function appendOutboundHttpDependencies(
     const identity = resolveComponentIdentity(file);
     if (!identity) continue;
 
-    const { containerId } = resolveContainerFromPath(file.relativePath, resolveOptions);
+    const { containerId } = isPythonSourcePath(file.relativePath)
+      ? resolvePythonContainerFromPath(file.relativePath, resolveOptions, pythonDistributionPackage)
+      : resolveContainerFromPath(file.relativePath, resolveOptions);
     const fromComponent = componentNodesMap.get(componentMapKey(containerId, identity.componentId));
     if (!fromComponent) continue;
 
@@ -179,6 +233,16 @@ export function appendOutboundHttpDependencies(
     if (fromComponent.entityRef !== httpComponent.entityRef) {
       pushUniqueDependency(componentDependencies, {
         from: fromComponent.entityRef,
+        to: httpComponent.entityRef,
+        type: 'direct-call',
+        description: HTTP_EDGE_DESCRIPTION,
+      });
+    }
+
+    const fromFileRef = filepathToFileEntityRef?.get(file.relativePath);
+    if (fileLevelDependencies && fromFileRef && fromFileRef !== httpComponent.entityRef) {
+      pushUniqueDependency(fileLevelDependencies, {
+        from: fromFileRef,
         to: httpComponent.entityRef,
         type: 'direct-call',
         description: HTTP_EDGE_DESCRIPTION,

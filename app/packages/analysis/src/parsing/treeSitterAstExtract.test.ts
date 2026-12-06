@@ -79,6 +79,9 @@ def build():
 
     expect(parsed.imports.map(i => i.moduleSpecifier)).toContain('os.path');
     expect(parsed.imports.map(i => i.moduleSpecifier)).toContain('app.repo');
+    expect(parsed.imports.find(i => i.moduleSpecifier === 'app.repo')?.importedNames).toEqual([
+      'Repo',
+    ]);
     expect(parsed.newExpressions.map(n => n.className)).toContain('Repo');
   });
 

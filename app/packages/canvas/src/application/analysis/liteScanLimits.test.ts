@@ -27,6 +27,7 @@ describe('liteScanLimits', () => {
   });
 
   it('treats package manifests and csproj as metadata', () => {
+    expect(isLiteScanMetadataPath('blueprint.config.json')).toBe(true);
     expect(isLiteScanMetadataPath('package.json')).toBe(true);
     expect(isLiteScanMetadataPath('pnpm-workspace.yaml')).toBe(true);
     expect(isLiteScanMetadataPath('Cargo.toml')).toBe(true);

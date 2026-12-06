@@ -56,10 +56,12 @@ export class ModelExtractor {
       this.parentRef,
       sourceFiles,
       componentNodesMap,
-      this.resolveOptions
+      this.resolveOptions,
+      filepathToFileEntityRef
     );
     componentDependencies.push(...pythonDeps.componentDependencies);
     mergeContainerDependencies(containerDependencies, pythonDeps.containerDependencies);
+    fileLevelDependencies.push(...pythonDeps.fileLevelDependencies);
 
     const csprojDeps = extractCsprojContainerDependencies(
       this.parentRef,
@@ -76,7 +78,9 @@ export class ModelExtractor {
       containerNodesMap,
       componentDependencies,
       containerDependencies,
-      this.resolveOptions
+      this.resolveOptions,
+      fileLevelDependencies,
+      filepathToFileEntityRef
     );
 
     return {

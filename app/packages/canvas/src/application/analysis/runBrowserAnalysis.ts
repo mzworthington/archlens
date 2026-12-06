@@ -29,6 +29,32 @@ export type BrowserAnalysisDeps = {
   logger: LoggerPort;
 };
 
+type BrowserBlueprintConfig = {
+  context?: unknown;
+  ignore?: unknown;
+  include?: unknown;
+  rollupModules?: unknown;
+  systems?: unknown;
+  systemName?: unknown;
+};
+
+function readBrowserBlueprintConfig(fileSystem: ScanFileSystemPort): BrowserBlueprintConfig {
+  try {
+    const raw = fileSystem.readText(`${BROWSER_SCAN_CWD}/blueprint.config.json`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as BrowserBlueprintConfig)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
+
 /**
  * Runs the shared analyzer over pre-walked sources. Adapters are injected by the
  * caller (worker entry or store) so this stays free of browser infrastructure.
@@ -43,16 +69,24 @@ export async function runBrowserAnalysis(args: {
   gitStatus?: BrowserGitHistoryStatus;
   source?: SourceProvenance;
 }): Promise<BrowserAnalysisResult> {
-  const contextName = slugifyWorkspaceName(args.directoryName);
+  const config = readBrowserBlueprintConfig(args.deps.fileSystem);
+  const contextName = slugifyWorkspaceName(
+    typeof config.context === 'string' && config.context.trim().length > 0
+      ? config.context
+      : args.directoryName
+  );
   const analyzer = new CodebaseAnalyzer({
     parser: args.deps.parser,
     fileSystem: args.deps.fileSystem,
     logger: args.deps.logger,
     analysisOptions: {
-      ignore: [],
-      include: [],
-      rollupModules: false,
-      systems: [],
+      ignore: stringArray(config.ignore),
+      include: stringArray(config.include),
+      rollupModules: typeof config.rollupModules === 'boolean' ? config.rollupModules : false,
+      systems: stringArray(config.systems),
+      ...(typeof config.systemName === 'string' && config.systemName.trim().length > 0
+        ? { systemName: config.systemName.trim() }
+        : {}),
     },
   });
 

@@ -159,4 +159,50 @@ describe('outbound HTTP calls', () => {
     expect(result.impactedNodes).toContain(httpEdge.to);
     expect(result.impactedNodes).toContain(httpEdge.from);
   });
+
+  it('adds an external HTTP node for Python outbound HTTP calls', () => {
+    const extractor = new ModelExtractor(parentRef);
+    const {
+      componentDependencies,
+      containerDependencies,
+      componentNodesMap,
+      fileLevelDependencies,
+    } = extractor.extractGraph([
+      sourceFile({
+        relativePath: 'src/romini/composition/story_audio.py',
+        baseName: 'story_audio',
+        callExpressions: ['urlopen'],
+      }),
+      sourceFile({
+        relativePath: 'src/romini/features/analytics/posthog.py',
+        baseName: 'posthog',
+        callExpressions: ['requests.post'],
+      }),
+    ]);
+
+    const compositionHttp = componentNodesMap.get('composition/outbound-http');
+    expect(compositionHttp).toMatchObject({
+      entityRef: `${parentRef}/composition/outbound-http`,
+      external: true,
+      name: 'HTTP',
+    });
+    expect(componentDependencies).toContainEqual({
+      from: `${parentRef}/composition/composition`,
+      to: `${parentRef}/composition/outbound-http`,
+      type: 'direct-call',
+      description: 'HTTP',
+    });
+    expect(fileLevelDependencies).toContainEqual({
+      from: `${parentRef}/composition/composition/story_audio`,
+      to: `${parentRef}/composition/outbound-http`,
+      type: 'direct-call',
+      description: 'HTTP',
+    });
+    expect(containerDependencies).toContainEqual({
+      from: EntityRef.child(parentRef, 'composition'),
+      to: EntityRef.child(parentRef, 'outbound-http'),
+      type: 'direct-call',
+      description: 'HTTP',
+    });
+  });
 });

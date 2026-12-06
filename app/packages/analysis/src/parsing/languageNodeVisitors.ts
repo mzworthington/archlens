@@ -1,8 +1,9 @@
 import type Parser from 'web-tree-sitter';
+import type { ParsedImport } from '../domain/types';
 
 export interface AstExtractionCollectors {
-  imports: { moduleSpecifier: string }[];
-  reExports: { moduleSpecifier: string }[];
+  imports: ParsedImport[];
+  reExports: ParsedImport[];
   newExpressions: { className: string }[];
   callExpressions: string[];
   namespaces: string[];
@@ -67,7 +68,21 @@ function visitPythonNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
       const sourceNode =
         node.childForFieldName('module_name') || node.descendantsOfType('dotted_name')[0];
       if (sourceNode) {
-        out.imports.push({ moduleSpecifier: sourceNode.text });
+        const importedNames: string[] = [];
+        for (const child of node.namedChildren) {
+          if (child.id === sourceNode.id) continue;
+          if (child.type === 'dotted_name') {
+            importedNames.push(child.text);
+          } else if (child.type === 'aliased_import') {
+            const nameNode = child.childForFieldName('name');
+            if (nameNode) importedNames.push(nameNode.text);
+          }
+        }
+        out.imports.push(
+          importedNames.length > 0
+            ? { moduleSpecifier: sourceNode.text, importedNames }
+            : { moduleSpecifier: sourceNode.text }
+        );
       }
       return;
     }

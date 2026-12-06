@@ -287,5 +287,105 @@ describe('pythonDependencies', () => {
         ])
       );
     });
+
+    it('emits fileLevelDependencies for Python drill-down joins and importedNames submodules', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { componentDependencies, fileLevelDependencies } = extractor.extractGraph([
+        {
+          filePath: 'src/romini/__init__.py',
+          relativePath: 'src/romini/__init__.py',
+          baseName: '__init__',
+          isTestFile: false,
+          imports: [],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+        },
+        {
+          filePath: 'src/romini/__main__.py',
+          relativePath: 'src/romini/__main__.py',
+          baseName: '__main__',
+          isTestFile: false,
+          imports: [
+            { moduleSpecifier: 'romini.features', importedNames: ['boot'] },
+            { moduleSpecifier: 'romini', importedNames: ['fakes'] },
+          ],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+        },
+        {
+          filePath: 'src/romini/fakes.py',
+          relativePath: 'src/romini/fakes.py',
+          baseName: 'fakes',
+          isTestFile: false,
+          imports: [],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+        },
+        {
+          filePath: 'src/romini/test_main.py',
+          relativePath: 'src/romini/test_main.py',
+          baseName: 'test_main',
+          isTestFile: true,
+          imports: [{ moduleSpecifier: '.', importedNames: ['__main__', 'fakes'] }],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+        },
+        {
+          filePath: 'src/romini/features/boot/ready.py',
+          relativePath: 'src/romini/features/boot/ready.py',
+          baseName: 'ready',
+          isTestFile: false,
+          imports: [],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+        },
+        {
+          filePath: 'src/romini/features/boot/__init__.py',
+          relativePath: 'src/romini/features/boot/__init__.py',
+          baseName: '__init__',
+          isTestFile: false,
+          imports: [{ moduleSpecifier: '.', importedNames: ['ready'] }],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+        },
+      ]);
+
+      expect(fileLevelDependencies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: `${parentRef}/romini/romini/test_main`,
+            to: `${parentRef}/romini/romini/__main__`,
+          }),
+          expect.objectContaining({
+            from: `${parentRef}/romini/romini/test_main`,
+            to: `${parentRef}/romini/romini/fakes`,
+          }),
+          expect.objectContaining({
+            from: `${parentRef}/romini/romini/__main__`,
+            to: `${parentRef}/romini/romini/fakes`,
+          }),
+          expect.objectContaining({
+            from: `${parentRef}/romini/romini/__main__`,
+            to: `${parentRef}/features/boot/__init__`,
+          }),
+          expect.objectContaining({
+            from: `${parentRef}/features/boot/__init__`,
+            to: `${parentRef}/features/boot/ready`,
+          }),
+        ])
+      );
+      expect(componentDependencies).toContainEqual(
+        expect.objectContaining({
+          from: `${parentRef}/romini/romini`,
+          to: `${parentRef}/features/boot`,
+        })
+      );
+    });
   });
 });
