@@ -2,7 +2,40 @@
 
 What shipped in ArchLens, day by day. Hard-to-reverse choices live in [Architecture Decision Records](./ADRs/README.md).
 
+## 2026-12-06
+
+### 🚀 Features
+
+- _(analysis)_ Add Rust language, Cargo workspace, and browser scan support
+- _(samples)_ Expand samples
+
+### 🧰 Maintenance & Dependencies
+
+- _(deps)_ Bump the npm-minor-patch group
+- _(deps)_ Bump the npm-minor-patch group in /app with 14 updates
+- _(deps)_ Bump dompurify
+
+## 2026-12-03
+
+### 🧰 Maintenance & Dependencies
+
+- Fix deps
+
+## 2026-11-30
+
+### 🚀 Features
+
+- Update voice
+
+### 🐛 Bug Fixes
+
+- _(seo)_ Allow AI crawlers in robots.txt (#309)
+
 ## 2026-11-29
+
+### 🚀 Features
+
+- _(analysis)_ Show outbound HTTP calls on TypeScript and C# scans (MZW-205)
 
 ### 🐛 Bug Fixes
 
@@ -17,6 +50,8 @@ What shipped in ArchLens, day by day. Hard-to-reverse choices live in [Architect
 ### 📚 Documentation
 
 - Homepage copy
+- Update
+- _(guide)_ Satisfy Vale on the HTTP scan sentence
 
 ## 2026-11-28
 

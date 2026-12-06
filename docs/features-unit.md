@@ -68,6 +68,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ includes dependencies touching the container, including cross-container edges
 - ✅ emits rollup drill-down schemas from rollupDrillDown
 - ✅ strips representative filepaths from parent rollups that have drill-down diagrams
+- ✅ skips an empty component schema for an external container and keeps the HTTP call on the caller
 
 ### componentResolver
 
@@ -273,6 +274,15 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ rolls up by meaningful package directory
 - ✅ skips generic top-level dirs and uses the package folder
 
+### httpDependencies
+
+#### outbound HTTP calls
+
+- ✅ adds an outbound HTTP edge when a TypeScript file calls fetch and nothing else
+- ✅ adds an outbound HTTP edge when a C# file calls HttpClient and nothing else
+- ✅ keeps project references and in-tree usings without inventing an HTTP edge
+- ✅ includes the HTTP call when a failure simulation faults that call
+
 ### iacAnalyzer
 
 #### IacAnalyzer
@@ -444,6 +454,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ extracts workspace roots from globs
 - ✅ parses npm and pnpm workspace declarations
+- ✅ discovers Cargo workspace roots from Cargo.toml
 - ✅ discovers a product hub plus workspace/standalone spokes
 - ✅ withProductHub does not link different products together
 - ✅ respects explicit systems config override and still adds a product hub
@@ -495,6 +506,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ extracts Go package clause, imports and exported constructors
 - ✅ extracts Java package, imports and object creation
 - ✅ extracts C# namespace, usings and base types
+- ✅ extracts Rust use declarations, pub use re-exports, mod items, structs, and calls
 
 ### typescriptAnalyzer
 
@@ -543,6 +555,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ resolves workspace package subpath imports to target components
 - ✅ does not treat Node built-ins as local cross-container imports
 - ✅ still resolves relative imports within and across containers
+- ✅ links Rust workspace crates across :: imports using hyphen-to-underscore normalization
 
 #### workspace package imports and externals pass
 
@@ -1476,7 +1489,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ renders product suite and primary calls to action
 - ✅ uses landing layout without docs sidebar
-- ✅ names the BlueprintSpec file in the lede and leaves the lenses to the cards
+- ✅ says a BlueprintSpec is generated in the browser, the CLI or a pipeline, then names risk and failure on that map
 - ✅ gives the hero copy the width beside a fixed mark
 - ✅ describes Canvas as a shared drawing board for an existing map or a blank one
 - ✅ presents BlueprintSpec as opinionated architecture as code
@@ -2557,6 +2570,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ rewrites HTML 308s and drops wasm from the live-style generateSW set
 
+### robots
+
+#### robots.txt
+
+- ✅ allows Google-Extended and AI search/user agents, disallows bulk trainers
+
 ### runBrowserAnalysisWorker
 
 #### runBrowserAnalysisWorker
@@ -2725,6 +2744,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### siteSeo catalog
 
 - ✅ writes the homepage snippet as one sentence a search result can show whole
+- ✅ repeats the homepage snippet in the HTML shell and the PWA manifest
 - ✅ resolves distinctive homepage metadata with social share image
 - ✅ gives each product surface a unique title and description
 - ✅ covers every docs page path with an SEO record
@@ -2937,6 +2957,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ opens the startup chooser on /workspace/ trailing slash without looping
 - ✅ auto-opens sandbox for deep-linked /workspace/<entityRef>
 - ✅ does not reopen the chooser when a workspace is already open
+- ✅ opens startup chooser instead of sandbox when refreshing a folder workspace URL
 - ✅ does not auto-open sandbox for /workspace/empty-workspace
 - ✅ restores the blank canvas for /workspace/super-amazing instead of opening Samples
 - ✅ restores the blank canvas for /workspace/super-amazing/software-system-1204 instead of opening Samples
@@ -3596,11 +3617,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### collectFunctionComplexitySlices
 
 - ✅ splits TypeScript methods into per-function AST slices
+- ✅ splits Rust functions into per-function AST slices
 
 #### extractRelativeImportsFromTree
 
 - ✅ collects relative TypeScript import specifiers
 - ✅ collects relative Python import_from specifiers
+- ✅ collects relative Rust mod items and self/super use declarations
 
 #### TreeSitterScanCache
 
@@ -4165,6 +4188,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ counts Java switch labels and ternary expressions
 - ✅ counts Go cases and logical operators
 - ✅ counts C# conditional expressions and case labels
+- ✅ counts Rust control flow, match arms, try expressions, and logical operators
 - ✅ returns base complexity for empty walks
 - ✅ names the tree-sitter nodes that start a function for each language
 
@@ -4868,6 +4892,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ returns null for package or unresolved imports
 - ✅ normalizes parent directory segments
 - ✅ resolves Python dot-style specifiers
+- ✅ resolves Rust relative module and mod.rs paths
 
 ### rollupCoupledFiles
 
