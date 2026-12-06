@@ -21,13 +21,14 @@ const LITE_SCAN_EXTENSIONS = new Set([
   '.go',
   '.java',
   '.cs',
+  '.rs',
 ]);
 
 /** Extensions that the lightweight regex fallback can extract imports from. */
 const LITE_SCAN_JS_TS_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
 
 /** Manifests the analyzer reads for naming and workspace-package discovery. */
-const LITE_SCAN_METADATA_FILES = new Set(['package.json', 'pnpm-workspace.yaml']);
+const LITE_SCAN_METADATA_FILES = new Set(['package.json', 'pnpm-workspace.yaml', 'Cargo.toml']);
 /** Metadata has its own budget so manifests cannot crowd out source files. */
 export const LITE_SCAN_MAX_METADATA_FILES = 100;
 

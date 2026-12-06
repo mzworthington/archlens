@@ -115,7 +115,7 @@ export const WorkspaceInvestigateChoices: React.FC<WorkspaceInvestigateChoicesPr
             descriptionClassName="text-slate-400"
             description={
               directoryPickerSupported
-                ? 'TS, JS, Python, Go, Java, C#, Terraform, Pulumi'
+                ? 'TS, JS, Python, Go, Java, C#, Rust, Terraform, Pulumi'
                 : 'Upload a ZIP of the repo — this browser cannot pick a folder'
             }
           />

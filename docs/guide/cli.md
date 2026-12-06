@@ -61,7 +61,7 @@ Object storage uses `OBJECT_STORAGE_*` or R2 credentials. See [Cloudflare secret
 
 Types, defaults, and exit codes are in the [CLI reference](../reference/cli.md).
 
-With the default `tree-sitter` parser, language coverage includes TypeScript, JavaScript, C#, Python, Go, and Java. WASM grammars ship with the release binary. The default glob is `**/*.{ts,tsx,cs,java,go,py,tf}`. Pass `--parser=ts-morph` for a TypeScript-only tree.
+With the default `tree-sitter` parser, language coverage includes TypeScript, JavaScript, C#, Python, Go, Java, and Rust. WASM grammars ship with the release binary. The default glob is `**/*.{ts,tsx,cs,java,go,py,rs,tf}`. Pass `--parser=ts-morph` for a TypeScript-only tree.
 
 The scan detects Terraform files, `.tf` and `.tf.json`, and Pulumi projects, `Pulumi.yaml`, under the scan root. Separate IaC passes map them when they find a root module or project. You don't pass an extra flag. The default glob includes `*.tf`, so those paths stay in scope. AST parsers skip them.
 

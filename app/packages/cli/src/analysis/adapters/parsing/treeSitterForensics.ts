@@ -76,6 +76,35 @@ function isRelativeSpecifier(spec: string): boolean {
   return spec.startsWith('./') || spec.startsWith('../') || spec.startsWith('.');
 }
 
+function extractRustRelativeSpecifier(node: Parser.SyntaxNode): string | null {
+  if (node.type === 'mod_item') {
+    if (node.childForFieldName('body')) return null;
+    const nameNode = node.childForFieldName('name');
+    return nameNode ? `./${nameNode.text}` : null;
+  }
+
+  if (node.type !== 'use_declaration') return null;
+  const arg = node.childForFieldName('argument')?.text;
+  if (!arg) return null;
+
+  const segments = arg.split('::');
+  if (segments[0] === 'self' && segments[1]) {
+    const target = segments[1].split('{')[0]?.trim();
+    return target ? `./${target}` : null;
+  }
+  if (segments[0] === 'super' && segments[1]) {
+    let prefix = '';
+    let idx = 0;
+    while (segments[idx] === 'super') {
+      prefix += '../';
+      idx++;
+    }
+    const target = segments[idx]?.split('{')[0]?.trim();
+    return target ? `${prefix}${target}` : null;
+  }
+  return null;
+}
+
 export function extractRelativeImportsFromTree(ext: string, root: Parser.SyntaxNode): string[] {
   const imports = new Set<string>();
 
@@ -131,6 +160,11 @@ export function extractRelativeImportsFromTree(ext: string, root: Parser.SyntaxN
           if (isRelativeSpecifier(spec)) imports.add(spec);
         }
       }
+    }
+
+    if (ext === '.rs') {
+      const spec = extractRustRelativeSpecifier(node);
+      if (spec) imports.add(spec);
     }
 
     for (let i = 0; i < node.childCount; i++) {

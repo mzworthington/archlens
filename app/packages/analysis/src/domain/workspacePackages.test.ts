@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { enrichWorkspaceWithExternals, type SystemSchema } from '@archlens/core';
 import {
+  buildWorkspacePackageEntryIndex,
   buildWorkspacePackageIndex,
   isRelativeImport,
   packageNameFromSpecifier,
@@ -197,6 +198,62 @@ describe('ModelExtractor workspace package imports', () => {
       componentDependencies.some(d => d.from.includes('/canvas/db') && d.to.includes('/canvas/app'))
     ).toBe(true);
     expect(componentMapKey('canvas', 'app')).toBe('canvas/app');
+  });
+
+  it('links Rust workspace crates across :: imports using hyphen-to-underscore normalization', () => {
+    const resolveOptions = {
+      workspacePackageRoots: ['crates'],
+      isPackageRoot: (dir: string) =>
+        dir === 'crates/ticker-protocol' || dir === 'crates/ticker-worker',
+    };
+    const sourcePaths = ['crates/ticker-protocol/src/lib.rs', 'crates/ticker-worker/src/lib.rs'];
+    const packageIndex = buildWorkspacePackageIndex(sourcePaths, resolveOptions, dir =>
+      dir === 'crates/ticker-protocol' ? 'ticker-protocol' : 'ticker-worker'
+    );
+    const entryIndex = buildWorkspacePackageEntryIndex(sourcePaths, resolveOptions);
+
+    expect(resolveWorkspacePackageContainer('ticker_protocol::TickerPayload', packageIndex)).toBe(
+      'ticker-protocol'
+    );
+    expect(entryIndex.get('ticker-protocol')).toBe('lib');
+
+    const extractor = new ModelExtractor('blueprint/crates', {
+      ...resolveOptions,
+      workspacePackageIndex: packageIndex,
+      workspacePackageEntryIndex: entryIndex,
+    });
+    const { containerDependencies, componentDependencies } = extractor.extractGraph([
+      {
+        filePath: 'crates/ticker-worker/src/lib.rs',
+        relativePath: 'crates/ticker-worker/src/lib.rs',
+        baseName: 'lib',
+        isTestFile: false,
+        imports: [{ moduleSpecifier: 'ticker_protocol::TickerPayload' }],
+        newExpressions: [],
+        callExpressions: [],
+      },
+      {
+        filePath: 'crates/ticker-protocol/src/lib.rs',
+        relativePath: 'crates/ticker-protocol/src/lib.rs',
+        baseName: 'lib',
+        isTestFile: false,
+        imports: [],
+        newExpressions: [],
+        callExpressions: [],
+      },
+    ]);
+
+    expect(containerDependencies).toContainEqual({
+      from: 'blueprint/crates/ticker-worker',
+      to: 'blueprint/crates/ticker-protocol',
+      type: 'inter-container',
+    });
+    expect(componentDependencies).toContainEqual({
+      from: 'blueprint/crates/ticker-worker/lib',
+      to: 'blueprint/crates/ticker-protocol/lib',
+      type: 'direct-call',
+      description: 'ticker_protocol',
+    });
   });
 });
 

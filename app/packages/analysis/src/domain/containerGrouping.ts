@@ -6,7 +6,14 @@ import { isTestProjectSegment } from './testPath';
 const LAYOUT_ROOTS = new Set(['src', 'lib', 'source', 'sources']);
 
 /** Default monorepo package folder names when no explicit workspace roots are provided. */
-const DEFAULT_WORKSPACE_PACKAGE_ROOTS = ['packages', 'plugins', 'apps', 'libs', 'services'];
+export const DEFAULT_WORKSPACE_PACKAGE_ROOTS = [
+  'packages',
+  'plugins',
+  'apps',
+  'libs',
+  'services',
+  'crates',
+];
 
 export type ResolveContainerOptions = {
   /**

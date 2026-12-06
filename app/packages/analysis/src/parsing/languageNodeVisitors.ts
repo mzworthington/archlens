@@ -203,6 +203,44 @@ function visitGoNode(node: Parser.SyntaxNode, out: AstExtractionCollectors): voi
   }
 }
 
+function visitRustNode(node: Parser.SyntaxNode, out: AstExtractionCollectors): void {
+  switch (node.type) {
+    case 'mod_item': {
+      if (node.childForFieldName('body')) return;
+      const nameNode = node.childForFieldName('name');
+      if (nameNode) {
+        out.imports.push({ moduleSpecifier: `./${nameNode.text}` });
+      }
+      return;
+    }
+    case 'use_declaration': {
+      const argNode = node.childForFieldName('argument');
+      if (!argNode) return;
+      const isPublic = node.children.some(child => child.type === 'visibility_modifier');
+      if (isPublic) {
+        out.reExports.push({ moduleSpecifier: argNode.text });
+      } else {
+        out.imports.push({ moduleSpecifier: argNode.text });
+      }
+      return;
+    }
+    case 'struct_expression': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode) {
+        out.newExpressions.push({ className: nameNode.text });
+      }
+      return;
+    }
+    case 'call_expression': {
+      const fnNode = node.childForFieldName('function');
+      if (fnNode) {
+        out.callExpressions.push(fnNode.text);
+      }
+      return;
+    }
+  }
+}
+
 const VISITORS_BY_EXTENSION: Readonly<Record<string, LanguageAstVisitor>> = {
   '.ts': visitTsJsNode,
   '.tsx': visitTsJsNode,
@@ -213,6 +251,7 @@ const VISITORS_BY_EXTENSION: Readonly<Record<string, LanguageAstVisitor>> = {
   '.java': visitJavaKotlinNode,
   '.kt': visitJavaKotlinNode,
   '.go': visitGoNode,
+  '.rs': visitRustNode,
 };
 
 export function resolveLanguageVisitor(ext: string): LanguageAstVisitor | undefined {

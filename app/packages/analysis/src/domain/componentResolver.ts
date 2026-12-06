@@ -4,6 +4,11 @@ import { isGoSourcePath, resolveGoComponent, resolveGoImportComponentId } from '
 import { isJavaSourcePath, resolveJavaComponent } from './javaGrouping';
 import { isPythonSourcePath, resolvePythonComponent } from './pythonDependencies';
 import {
+  isRustSourcePath,
+  resolveRustComponent,
+  resolveRustImportComponentId,
+} from './rustGrouping';
+import {
   isTypeScriptSourcePath,
   resolveTypeScriptComponent,
   resolveTypeScriptImportComponentId,
@@ -39,6 +44,11 @@ const COMPONENT_RESOLVERS: ComponentResolver[] = [
     matches: isGoSourcePath,
     resolveComponent: file => resolveGoComponent(file.relativePath, file.baseName),
     resolveImportComponentId: resolveGoImportComponentId,
+  },
+  {
+    matches: isRustSourcePath,
+    resolveComponent: file => resolveRustComponent(file.relativePath, file.baseName),
+    resolveImportComponentId: resolveRustImportComponentId,
   },
 ];
 

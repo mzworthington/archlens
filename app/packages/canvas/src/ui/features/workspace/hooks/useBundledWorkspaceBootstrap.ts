@@ -72,7 +72,12 @@ export function useBundledWorkspaceBootstrap(): void {
 
     const { isWorkspaceOpen, openBundledSample, setIsStartupOpen } = useBlueprintStore.getState();
     if (isWorkspaceOpen) return;
-    if (isFolderWorkspacePreferred()) return;
+    if (isFolderWorkspacePreferred()) {
+      if (!useBlueprintStore.getState().isStartupOpen) {
+        setIsStartupOpen(true);
+      }
+      return;
+    }
     if (!claimDemoBootstrap()) return;
 
     void (async () => {

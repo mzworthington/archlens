@@ -11,6 +11,7 @@ import {
   partitionFilesBySystem,
   type DiscoveredSystem,
 } from './systemDiscovery/index';
+import { parseCargoPackageName } from './systemDiscovery/helpers';
 import { resolveBlueprintOutputSegment, resolveSystemEntityRef } from './entityRefContext';
 import { throwIfAborted } from './cancellation';
 import {
@@ -260,16 +261,26 @@ export class CodebaseAnalyzer {
         isPackageRoot: (packageDirRelative: string) =>
           this.deps.fileSystem.exists(
             this.deps.fileSystem.getAbsolutePath(cwd, packageDirRelative, 'package.json')
+          ) ||
+          this.deps.fileSystem.exists(
+            this.deps.fileSystem.getAbsolutePath(cwd, packageDirRelative, 'Cargo.toml')
           ),
       };
       const sourcePaths = files.map(file => file.relativePath);
       const workspacePackageIndex = buildWorkspacePackageIndex(
         sourcePaths,
         resolveOptions,
-        packageDirRelative =>
-          this.deps.fileSystem.readPackageJsonName(
+        packageDirRelative => {
+          const npmName = this.deps.fileSystem.readPackageJsonName(
             this.deps.fileSystem.getAbsolutePath(cwd, packageDirRelative, 'package.json')
-          )
+          );
+          if (npmName) return npmName;
+
+          const cargoText = this.deps.fileSystem.readText(
+            this.deps.fileSystem.getAbsolutePath(cwd, packageDirRelative, 'Cargo.toml')
+          );
+          return cargoText ? parseCargoPackageName(cargoText) : null;
+        }
       );
       const workspacePackageEntryIndex = buildWorkspacePackageEntryIndex(
         sourcePaths,

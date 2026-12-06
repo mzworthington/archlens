@@ -38,28 +38,28 @@ Keep `archlens` and the `tree-sitter*.wasm` files in the same directory on `PATH
 
 ## Global flags
 
-| Flag                      | Type    | Default                          | Description                                                                          |
-| ------------------------- | ------- | -------------------------------- | ------------------------------------------------------------------------------------ |
-| `--help`, `-h`            | boolean | off                              | Show help                                                                            |
-| `--version`, `-V`         | boolean | off                              | Print version and exit                                                               |
-| `--headless`              | boolean | off                              | Skip interactive prompts                                                             |
-| `--no-update-check`       | boolean | off                              | Skip the startup update prompt                                                       |
-| `--output=<dir>`          | string  | `blueprints`                     | Blueprint output folder. Overridden by `ARCHLENS_OUTPUT_DIR` when the flag is absent |
-| `--glob=<pattern>`        | string  | `**/*.{ts,tsx,cs,java,go,py,tf}` | Source files to scan                                                                 |
-| `--context=<name>`        | string  | `blueprint`                      | Root `entityRef` slug                                                                |
-| `--system-name=<name>`    | string  | unset                            | Software system name for this repository on a multi-repository product               |
-| `--no-git`                | boolean | off                              | Skip TraceLens git forensics                                                         |
-| `--git`                   | boolean | on for scan                      | Attach git forensics                                                                 |
-| `--git-since=<days>`      | number  | `365`                            | forensics lookback in days                                                           |
-| `--watch`                 | boolean | off                              | Re-run when source files change                                                      |
-| `--watch-debounce=<ms>`   | number  | `500`                            | Debounce before a watch re-run                                                       |
-| `--enrich-only`           | boolean | off                              | Externals-only pass. Same as `enrich`                                                |
-| `--git-only`              | boolean | off                              | Architecture scan without prompts, plus forensics enrich                             |
-| `--publish`               | boolean | off                              | After scan, upload the output tree with `--no-dry-run`                               |
-| `--key-prefix=<path>`     | string  | `OBJECT_STORAGE_KEY_PREFIX`      | Object key prefix inside the bucket                                                  |
-| `--workspace-name=<name>` | string  | `blueprints`                     | Workspace name for `entityRef` resolution when publishing                            |
-| `--validate`              | boolean | off                              | Fail publish when workspace validation fails                                         |
-| `--skip-validation`       | boolean | on                               | Allow publish or compose without a validation gate                                   |
+| Flag                      | Type    | Default                             | Description                                                                          |
+| ------------------------- | ------- | ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `--help`, `-h`            | boolean | off                                 | Show help                                                                            |
+| `--version`, `-V`         | boolean | off                                 | Print version and exit                                                               |
+| `--headless`              | boolean | off                                 | Skip interactive prompts                                                             |
+| `--no-update-check`       | boolean | off                                 | Skip the startup update prompt                                                       |
+| `--output=<dir>`          | string  | `blueprints`                        | Blueprint output folder. Overridden by `ARCHLENS_OUTPUT_DIR` when the flag is absent |
+| `--glob=<pattern>`        | string  | `**/*.{ts,tsx,cs,java,go,py,rs,tf}` | Source files to scan                                                                 |
+| `--context=<name>`        | string  | `blueprint`                         | Root `entityRef` slug                                                                |
+| `--system-name=<name>`    | string  | unset                               | Software system name for this repository on a multi-repository product               |
+| `--no-git`                | boolean | off                                 | Skip TraceLens git forensics                                                         |
+| `--git`                   | boolean | on for scan                         | Attach git forensics                                                                 |
+| `--git-since=<days>`      | number  | `365`                               | forensics lookback in days                                                           |
+| `--watch`                 | boolean | off                                 | Re-run when source files change                                                      |
+| `--watch-debounce=<ms>`   | number  | `500`                               | Debounce before a watch re-run                                                       |
+| `--enrich-only`           | boolean | off                                 | Externals-only pass. Same as `enrich`                                                |
+| `--git-only`              | boolean | off                                 | Architecture scan without prompts, plus forensics enrich                             |
+| `--publish`               | boolean | off                                 | After scan, upload the output tree with `--no-dry-run`                               |
+| `--key-prefix=<path>`     | string  | `OBJECT_STORAGE_KEY_PREFIX`         | Object key prefix inside the bucket                                                  |
+| `--workspace-name=<name>` | string  | `blueprints`                        | Workspace name for `entityRef` resolution when publishing                            |
+| `--validate`              | boolean | off                                 | Fail publish when workspace validation fails                                         |
+| `--skip-validation`       | boolean | on                                  | Allow publish or compose without a validation gate                                   |
 
 ## Commands
 

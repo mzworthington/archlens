@@ -7,6 +7,7 @@ export const TREE_SITTER_WASMS_PACKAGE_LANGUAGES = [
   'go',
   'java',
   'c_sharp',
+  'rust',
 ] as const;
 
 /** Additional grammars vendored outside tree-sitter-wasms (canvas highlighting only). */
@@ -48,6 +49,8 @@ export function extensionToTreeSitterLanguage(filePath: string): TreeSitterWasmL
       return 'java';
     case '.cs':
       return 'c_sharp';
+    case '.rs':
+      return 'rust';
     case '.tf':
     case '.tfvars':
       return 'terraform';

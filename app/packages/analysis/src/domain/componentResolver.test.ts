@@ -49,6 +49,11 @@ describe('componentResolver', () => {
       componentId: 'orders',
       componentName: 'Orders',
     });
+
+    expect(resolveComponentIdentity(file('crates/ticker-protocol/src/trains.rs'))).toEqual({
+      componentId: 'trains',
+      componentName: 'Trains',
+    });
   });
 
   it('returns null for unsupported extensions', () => {

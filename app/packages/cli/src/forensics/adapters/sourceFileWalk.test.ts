@@ -35,6 +35,7 @@ describe('parseForensicsGlobPattern', () => {
   it('falls back to common extensions when pattern has no brace block', () => {
     expect(parseForensicsGlobPattern('/repo', '**/src/**').extensions).toContain('.ts');
     expect(parseForensicsGlobPattern('/repo', '**/src/**').extensions).toContain('.go');
+    expect(parseForensicsGlobPattern('/repo', '**/src/**').extensions).toContain('.rs');
   });
 
   it('parses brace options in linear time even when the pattern never closes', () => {

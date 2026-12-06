@@ -14,6 +14,7 @@ describe('liteScanLimits', () => {
     expect(isLiteScanSourcePath('pkg/store.go')).toBe(true);
     expect(isLiteScanSourcePath('OrderService.java')).toBe(true);
     expect(isLiteScanSourcePath('OrderService.cs')).toBe(true);
+    expect(isLiteScanSourcePath('crates/ticker-protocol/src/lib.rs')).toBe(true);
     expect(isLiteScanSourcePath('index.d.ts')).toBe(false);
     expect(isLiteScanSourcePath('main.tf')).toBe(false);
   });
@@ -28,6 +29,7 @@ describe('liteScanLimits', () => {
   it('treats package manifests and csproj as metadata', () => {
     expect(isLiteScanMetadataPath('package.json')).toBe(true);
     expect(isLiteScanMetadataPath('pnpm-workspace.yaml')).toBe(true);
+    expect(isLiteScanMetadataPath('Cargo.toml')).toBe(true);
     expect(isLiteScanMetadataPath('src/Acme.API.csproj')).toBe(true);
     expect(isLiteScanMetadataPath('README.md')).toBe(false);
   });

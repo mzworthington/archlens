@@ -6,15 +6,15 @@ CLI flags override these keys. Flag types are in the [CLI reference](/reference/
 
 ## Top level
 
-| Key             | Type     | Default                          | Description                                                                |
-| --------------- | -------- | -------------------------------- | -------------------------------------------------------------------------- |
-| `ignore`        | string[] | `[]`                             | Extra ignore globs. Merged with structural ignores and `.gitignore`        |
-| `include`       | string[] | `[]`                             | When non-empty, a path must match at least one glob                        |
-| `systems`       | string[] | `[]`                             | Repository-relative roots. Empty means autodetect workspaces and packages  |
-| `systemName`    | string   | unset                            | Name this repository on the context diagram for a multi-repository product |
-| `rollupModules` | boolean  | `false`                          | Collapse `*-module-*` package names to the prefix before `-module-`        |
-| `glob`          | string   | `**/*.{ts,tsx,cs,java,go,py,tf}` | Source glob. Same default as `--glob`                                      |
-| `context`       | string   | `blueprint`                      | Root `entityRef` slug. Same default as `--context`                         |
+| Key             | Type     | Default                             | Description                                                                |
+| --------------- | -------- | ----------------------------------- | -------------------------------------------------------------------------- |
+| `ignore`        | string[] | `[]`                                | Extra ignore globs. Merged with structural ignores and `.gitignore`        |
+| `include`       | string[] | `[]`                                | When non-empty, a path must match at least one glob                        |
+| `systems`       | string[] | `[]`                                | Repository-relative roots. Empty means autodetect workspaces and packages  |
+| `systemName`    | string   | unset                               | Name this repository on the context diagram for a multi-repository product |
+| `rollupModules` | boolean  | `false`                             | Collapse `*-module-*` package names to the prefix before `-module-`        |
+| `glob`          | string   | `**/*.{ts,tsx,cs,java,go,py,rs,tf}` | Source glob. Same default as `--glob`                                      |
+| `context`       | string   | `blueprint`                         | Root `entityRef` slug. Same default as `--context`                         |
 
 ```json
 {

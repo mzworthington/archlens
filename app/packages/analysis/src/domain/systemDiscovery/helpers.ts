@@ -19,6 +19,7 @@ export const STANDALONE_DENYLIST = new Set([
   'cypress',
   'playwright',
   'blueprints',
+  'target',
   'tmp',
   'temp',
 ]);
@@ -80,6 +81,54 @@ export function parsePnpmWorkspacePackages(yamlText: string): string[] {
   return packages;
 }
 
+export function parseCargoPackageName(cargoTomlText: string): string | null {
+  let inPackage = false;
+  for (const rawLine of cargoTomlText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('[')) {
+      inPackage = /^\[package\]\s*$/.test(line);
+      continue;
+    }
+    if (!inPackage) continue;
+    const match = line.match(/^name\s*=\s*["']([^"']+)["']/);
+    if (match?.[1]) return match[1].trim();
+  }
+  return null;
+}
+
+function parseCargoWorkspaceMembers(cargoTomlText: string): string[] {
+  const members: string[] = [];
+  let inWorkspace = false;
+  let inMembers = false;
+
+  for (const rawLine of cargoTomlText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+
+    if (line.startsWith('[')) {
+      inWorkspace = /^\[workspace\]\s*$/.test(line);
+      inMembers = false;
+      continue;
+    }
+    if (!inWorkspace) continue;
+
+    if (!inMembers && /^members\s*=\s*\[/.test(line)) {
+      inMembers = true;
+    }
+    if (inMembers) {
+      for (const match of line.matchAll(/["']([^"']+)["']/g)) {
+        if (match[1]) members.push(match[1].trim());
+      }
+      if (line.includes(']')) {
+        inMembers = false;
+      }
+    }
+  }
+
+  return members;
+}
+
 export function readWorkspaceGlobs(cwd: string, fs: SystemDiscoveryFs): string[] {
   const pkgPath = fs.getAbsolutePath(cwd, 'package.json');
   if (fs.exists(pkgPath)) {
@@ -93,7 +142,16 @@ export function readWorkspaceGlobs(cwd: string, fs: SystemDiscoveryFs): string[]
   const pnpmPath = fs.getAbsolutePath(cwd, 'pnpm-workspace.yaml');
   if (fs.exists(pnpmPath)) {
     const text = fs.readText(pnpmPath);
-    if (text) return parsePnpmWorkspacePackages(text);
+    if (text) {
+      const fromPnpm = parsePnpmWorkspacePackages(text);
+      if (fromPnpm.length > 0) return fromPnpm;
+    }
+  }
+
+  const cargoPath = fs.getAbsolutePath(cwd, 'Cargo.toml');
+  if (fs.exists(cargoPath)) {
+    const text = fs.readText(cargoPath);
+    if (text) return parseCargoWorkspaceMembers(text);
   }
 
   return [];

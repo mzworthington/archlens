@@ -1,5 +1,9 @@
 import { slugify } from '@archlens/core';
-import { resolveContainerFromPath, type ResolveContainerOptions } from './containerGrouping';
+import {
+  DEFAULT_WORKSPACE_PACKAGE_ROOTS,
+  resolveContainerFromPath,
+  type ResolveContainerOptions,
+} from './containerGrouping';
 
 /** Node.js built-in modules that must not match local source files by basename. */
 const NODE_BUILTIN_MODULES = new Set([
@@ -66,6 +70,10 @@ export function isNodeBuiltinModule(moduleSpecifier: string): boolean {
 export function packageNameFromSpecifier(moduleSpecifier: string): string | null {
   if (isRelativeImport(moduleSpecifier)) return null;
 
+  if (moduleSpecifier.includes('::')) {
+    return moduleSpecifier.split('::')[0] || null;
+  }
+
   if (moduleSpecifier.startsWith('@')) {
     const parts = moduleSpecifier.split('/');
     if (parts.length < 2) return null;
@@ -94,9 +102,7 @@ function packageDirFromSourcePath(
 ): string | null {
   const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
   const workspaceRoots = new Set(
-    (options.workspacePackageRoots ?? ['packages', 'plugins', 'apps', 'libs', 'services']).map(r =>
-      r.toLowerCase()
-    )
+    (options.workspacePackageRoots ?? DEFAULT_WORKSPACE_PACKAGE_ROOTS).map(r => r.toLowerCase())
   );
 
   const workspaceIdx = parts.findIndex(p => workspaceRoots.has(p.toLowerCase()));
@@ -121,11 +127,22 @@ export function buildWorkspacePackageEntryIndex(
 
   for (const relativePath of sourcePaths) {
     const normalized = relativePath.replace(/\\/g, '/');
-    const entryMatch = normalized.match(/\/src\/index\.(t|j)sx?$/);
-    if (!entryMatch) continue;
-
-    const { containerId } = resolveContainerFromPath(normalized, options);
-    index.set(containerId, 'index');
+    if (/\/src\/index\.(t|j)sx?$/.test(normalized)) {
+      const { containerId } = resolveContainerFromPath(normalized, options);
+      index.set(containerId, 'index');
+      continue;
+    }
+    if (/\/src\/lib\.rs$/.test(normalized)) {
+      const { containerId } = resolveContainerFromPath(normalized, options);
+      index.set(containerId, 'lib');
+      continue;
+    }
+    if (/\/src\/main\.rs$/.test(normalized)) {
+      const { containerId } = resolveContainerFromPath(normalized, options);
+      if (!index.has(containerId)) {
+        index.set(containerId, 'main');
+      }
+    }
   }
 
   return index;
@@ -173,6 +190,9 @@ export function buildWorkspacePackageIndex(
 
     const { containerId } = resolveContainerFromPath(`${packageDir}/package.json`, options);
     index.set(packageName, containerId);
+    if (packageName.includes('-')) {
+      index.set(packageName.replace(/-/g, '_'), containerId);
+    }
   }
 
   return index;

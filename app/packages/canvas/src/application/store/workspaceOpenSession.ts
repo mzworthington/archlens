@@ -5,9 +5,31 @@
  * Also tracks whether the user chose a folder workspace this session - deep-link
  * bootstrap must not force demo mode after that choice.
  */
+const FOLDER_PREFERRED_KEY = 'archlens:folder-workspace-preferred';
+
 let workspaceOpenGeneration = 0;
 let folderWorkspacePreferred = false;
 let demoBootstrapClaimed = false;
+
+function persistFolderPreferred(value: boolean): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (value) {
+      window.sessionStorage.setItem(FOLDER_PREFERRED_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(FOLDER_PREFERRED_KEY);
+    }
+  } catch {}
+}
+
+function readPersistedFolderPreferred(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return false;
+    return window.sessionStorage.getItem(FOLDER_PREFERRED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 /** Start a new open attempt; invalidates any in-flight open with a lower generation. */
 export function beginWorkspaceOpen(): number {
@@ -24,6 +46,7 @@ export function isWorkspaceOpenCurrent(generation: number): boolean {
 export function markFolderWorkspacePreferred(): void {
   folderWorkspacePreferred = true;
   demoBootstrapClaimed = true;
+  persistFolderPreferred(true);
 }
 
 /**
@@ -32,15 +55,17 @@ export function markFolderWorkspacePreferred(): void {
  */
 export function clearFolderWorkspacePreferred(): void {
   folderWorkspacePreferred = false;
+  persistFolderPreferred(false);
 }
 
 /** User explicitly opened the bundled demo. */
 export function markDemoWorkspacePreferred(): void {
   folderWorkspacePreferred = false;
+  persistFolderPreferred(false);
 }
 
 export function isFolderWorkspacePreferred(): boolean {
-  return folderWorkspacePreferred;
+  return folderWorkspacePreferred || readPersistedFolderPreferred();
 }
 
 /**
@@ -64,4 +89,5 @@ export function resetWorkspaceOpenSessionForTests(): void {
   workspaceOpenGeneration = 0;
   folderWorkspacePreferred = false;
   demoBootstrapClaimed = false;
+  persistFolderPreferred(false);
 }

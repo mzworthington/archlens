@@ -59,6 +59,14 @@ const COGNITIVE_INCREMENT_TYPES: Record<CyclomaticLanguage, readonly string[]> =
     'case_switch_label',
     'conditional_expression',
   ],
+  rust: [
+    'if_expression',
+    'for_expression',
+    'while_expression',
+    'loop_expression',
+    'match_arm',
+    'try_expression',
+  ],
 };
 
 function cognitiveIncrement(

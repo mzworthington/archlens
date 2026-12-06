@@ -68,6 +68,20 @@ describe('countCyclomaticComplexity', () => {
     expect(countCyclomaticComplexity('c_sharp', nodes)).toBe(9);
   });
 
+  it('counts Rust control flow, match arms, try expressions, and logical operators', () => {
+    const nodes = [
+      { type: 'if_expression' },
+      { type: 'binary_expression', operatorText: '&&' },
+      { type: 'for_expression' },
+      { type: 'while_expression' },
+      { type: 'loop_expression' },
+      { type: 'match_arm' },
+      { type: 'match_arm' },
+      { type: 'try_expression' },
+    ];
+    expect(countCyclomaticComplexity('rust', nodes)).toBe(9);
+  });
+
   it('returns base complexity for empty walks', () => {
     expect(countCyclomaticComplexity('javascript', [])).toBe(1);
   });
@@ -93,5 +107,6 @@ describe('countCyclomaticComplexity', () => {
       'local_function_statement',
       'destructor_declaration',
     ]);
+    expect([...FUNCTION_ROOT_TYPES.rust]).toEqual(['function_item', 'closure_expression']);
   });
 });

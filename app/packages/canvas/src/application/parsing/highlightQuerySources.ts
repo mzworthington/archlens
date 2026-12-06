@@ -9,6 +9,7 @@ import hclHighlights from './queries/hcl.scm?raw';
 import javaHighlights from './queries/java.scm?raw';
 import javascriptHighlights from './queries/javascript.scm?raw';
 import pythonHighlights from './queries/python.scm?raw';
+import rustHighlights from './queries/rust.scm?raw';
 import typescriptHighlights from './queries/typescript.scm?raw';
 
 const JS_FAMILY_HIGHLIGHTS = `${javascriptHighlights}\n${typescriptHighlights}`;
@@ -21,6 +22,7 @@ const HIGHLIGHT_QUERIES: Record<TreeSitterWasmLanguage, string> = {
   go: goHighlights,
   java: javaHighlights,
   c_sharp: csharpHighlights,
+  rust: rustHighlights,
   terraform: hclHighlights,
   hcl: hclHighlights,
 };

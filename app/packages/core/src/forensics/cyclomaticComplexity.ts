@@ -24,6 +24,7 @@ export const FUNCTION_ROOT_TYPES: Record<CyclomaticLanguage, ReadonlySet<string>
     'local_function_statement',
     'destructor_declaration',
   ]),
+  rust: new Set(['function_item', 'closure_expression']),
 };
 
 export interface CyclomaticAstNode {
@@ -78,6 +79,15 @@ const CSHARP_DECISION_TYPES = new Set([
   'case_switch_label',
 ]);
 
+const RUST_DECISION_TYPES = new Set([
+  'if_expression',
+  'while_expression',
+  'for_expression',
+  'loop_expression',
+  'match_arm',
+  'try_expression',
+]);
+
 function isLogicalBinary(node: CyclomaticAstNode): boolean {
   return (
     node.type === 'binary_expression' && (node.operatorText === '&&' || node.operatorText === '||')
@@ -106,6 +116,10 @@ function incrementForLanguage(language: CyclomaticLanguage, node: CyclomaticAstN
       return 0;
     case 'c_sharp':
       if (CSHARP_DECISION_TYPES.has(node.type)) return 1;
+      if (isLogicalBinary(node)) return 1;
+      return 0;
+    case 'rust':
+      if (RUST_DECISION_TYPES.has(node.type)) return 1;
       if (isLogicalBinary(node)) return 1;
       return 0;
     default:

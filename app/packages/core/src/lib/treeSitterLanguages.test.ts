@@ -11,6 +11,7 @@ describe('treeSitterLanguages', () => {
     expect(extensionToTreeSitterLanguage('lib\\service.ts')).toBe('typescript');
     expect(extensionToTreeSitterLanguage('main.py')).toBe('python');
     expect(extensionToTreeSitterLanguage('Program.cs')).toBe('c_sharp');
+    expect(extensionToTreeSitterLanguage('src/lib.rs')).toBe('rust');
     expect(extensionToTreeSitterLanguage('infra/main.tf')).toBe('terraform');
     expect(extensionToTreeSitterLanguage('terraform.tfvars')).toBe('terraform');
     expect(extensionToTreeSitterLanguage('config.hcl')).toBe('hcl');

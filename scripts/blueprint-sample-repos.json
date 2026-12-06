@@ -141,5 +141,39 @@
         }
       ]
     }
+  },
+  {
+    "id": "thameslink-ticker",
+    "repo": "https://github.com/mzworthington/thameslink-ticker",
+    "gitSinceDays": 365,
+    "timeoutMinutes": 60,
+    "contextDeclaration": {
+      "name": "Thameslink Ticker",
+      "description": "Doorway LED matrix commuter ticker backed by a Cloudflare Worker and Rust domain crates.",
+      "personas": [
+        {
+          "id": "commuter",
+          "description": "Check Thameslink delays and weather at a glance",
+          "product": "device"
+        }
+      ],
+      "systems": [{ "entityRef": "thameslink-ticker" }],
+      "externals": [
+        {
+          "id": "rail-data-marketplace",
+          "name": "Rail Data Marketplace",
+          "type": "rest-api",
+          "vendor": "Rail Delivery Group",
+          "description": "Fetch live Thameslink departures"
+        },
+        {
+          "id": "open-meteo",
+          "name": "Open-Meteo",
+          "type": "rest-api",
+          "vendor": "Open-Meteo",
+          "description": "Fetch hourly rain and frost forecasts"
+        }
+      ]
+    }
   }
 ]

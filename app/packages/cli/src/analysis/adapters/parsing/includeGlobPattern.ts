@@ -1,6 +1,16 @@
 import * as path from 'path';
 
-const DEFAULT_SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.py', '.go', '.java', '.cs'];
+const DEFAULT_SOURCE_EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.py',
+  '.go',
+  '.java',
+  '.cs',
+  '.rs',
+];
 
 export function parseIncludeGlobPattern(
   pattern: string,

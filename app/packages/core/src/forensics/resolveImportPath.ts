@@ -11,6 +11,7 @@ const SOURCE_EXTENSIONS = [
   '.go',
   '.java',
   '.cs',
+  '.rs',
 ];
 
 function specifierToRelativePath(specifier: string): string | null {
@@ -59,6 +60,9 @@ export function resolveRelativeImport(
     const indexFile = posixJoin(joined, `index${ext}`);
     if (knownPaths.has(indexFile)) return indexFile;
   }
+
+  const rustModFile = posixJoin(joined, 'mod.rs');
+  if (knownPaths.has(rustModFile)) return rustModFile;
 
   return null;
 }

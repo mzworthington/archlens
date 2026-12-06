@@ -143,4 +143,30 @@ namespace Acme.Orders
     expect(parsed.newExpressions.map(n => n.className)).toContain('OrderRepository');
     expect(parsed.newExpressions.map(n => n.className)).toContain('ServiceBase');
   });
+
+  it('extracts Rust use declarations, pub use re-exports, mod items, structs, and calls', async () => {
+    const parsed = await parse(
+      'crates/ticker-worker/src/lib.rs',
+      `mod auth;
+use ticker_protocol::TickerPayload;
+pub use auth::authorize_bearer;
+
+pub fn build() -> TickerPayload {
+    let sample = AnalyticsSample { status: "ok" };
+    authorize_bearer(None, "secret");
+    TickerPayload::inactive()
+}
+`,
+      'rust'
+    );
+
+    expect(parsed.imports.map(i => i.moduleSpecifier)).toEqual([
+      './auth',
+      'ticker_protocol::TickerPayload',
+    ]);
+    expect(parsed.reExports.map(r => r.moduleSpecifier)).toEqual(['auth::authorize_bearer']);
+    expect(parsed.newExpressions.map(n => n.className)).toContain('AnalyticsSample');
+    expect(parsed.callExpressions).toContain('authorize_bearer');
+    expect(parsed.callExpressions).toContain('TickerPayload::inactive');
+  });
 });

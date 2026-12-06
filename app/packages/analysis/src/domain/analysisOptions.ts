@@ -35,7 +35,7 @@ export const DEFAULT_ANALYSIS_OPTIONS: AnalysisOptions = {
 };
 
 /** Default architecture scan glob when CLI/config do not override. */
-export const DEFAULT_SCAN_GLOB = '**/*.{ts,tsx,cs,java,go,py,tf}';
+export const DEFAULT_SCAN_GLOB = '**/*.{ts,tsx,cs,java,go,py,rs,tf}';
 
 /**
  * IaC paths are discovered by `IacAnalyzer`, not the application AST pass.

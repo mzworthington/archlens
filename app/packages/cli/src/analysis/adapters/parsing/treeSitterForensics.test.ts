@@ -42,6 +42,24 @@ export { y } from '../shared';
 
     expect(extractRelativeImportsFromTree('.py', root).sort()).toEqual(['.local']);
   });
+
+  it('collects relative Rust mod items and self/super use declarations', async () => {
+    const { root } = await parseSource(
+      '.rs',
+      `
+mod trains;
+use self::weather::WeatherInfo;
+use super::display::Rgb8;
+use serde::Serialize;
+`
+    );
+
+    expect(extractRelativeImportsFromTree('.rs', root).sort()).toEqual([
+      '../display',
+      './trains',
+      './weather',
+    ]);
+  });
 });
 
 describe('collectFunctionComplexitySlices', () => {
@@ -59,6 +77,22 @@ const inner = () => {
     );
 
     const slices = collectFunctionComplexitySlices(root, 'typescript');
+    expect(slices).toHaveLength(2);
+    expect(slices.every(slice => slice.length > 0)).toBe(true);
+  });
+
+  it('splits Rust functions into per-function AST slices', async () => {
+    const { root } = await parseSource(
+      '.rs',
+      `
+fn first(x: i32) -> i32 {
+    if x > 0 { x } else { 0 }
+}
+fn second() {}
+`
+    );
+
+    const slices = collectFunctionComplexitySlices(root, 'rust');
     expect(slices).toHaveLength(2);
     expect(slices.every(slice => slice.length > 0)).toBe(true);
   });

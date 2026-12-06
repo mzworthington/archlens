@@ -48,6 +48,28 @@ describe('systemDiscovery', () => {
     ).toEqual(['packages/*', 'plugins/*']);
   });
 
+  it('discovers Cargo workspace roots from Cargo.toml', () => {
+    const fs = memoryFs({
+      texts: {
+        '/repo/Cargo.toml': [
+          '[workspace]',
+          'resolver = "2"',
+          'members = [',
+          '  "crates/ticker-protocol",',
+          '  "crates/ticker-worker",',
+          ']',
+        ].join('\n'),
+        '/repo/infra/package.json': JSON.stringify({ name: 'infra' }),
+      },
+      dirs: {
+        '/repo': ['crates', 'infra', 'target'],
+      },
+    });
+
+    const systems = discoverSystems('/repo', fs, { fallbackId: 'thameslink-ticker' });
+    expect(systems.map(s => s.id).sort()).toEqual(['crates', 'infra', 'thameslink-ticker']);
+  });
+
   it('discovers a product hub plus workspace/standalone spokes', () => {
     const fs = memoryFs({
       texts: {

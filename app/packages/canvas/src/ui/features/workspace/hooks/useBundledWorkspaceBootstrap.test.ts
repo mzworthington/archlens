@@ -2,7 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useBundledWorkspaceBootstrap } from './useBundledWorkspaceBootstrap';
 import { useBlueprintStore } from '../../../../application/store/store';
-import { resetWorkspaceOpenSessionForTests } from '../../../../application/store/workspaceOpenSession';
+import {
+  markFolderWorkspacePreferred,
+  resetWorkspaceOpenSessionForTests,
+} from '../../../../application/store/workspaceOpenSession';
 import { resetEmptyWorkspaceDraftSessionForTests } from '../../../../application/store/states/diagramState/emptyWorkspaceDraft';
 import { persistBlankCanvasSession } from '../../../../application/store/states/ioState/blankCanvasSession';
 
@@ -117,6 +120,21 @@ describe('useBundledWorkspaceBootstrap', () => {
     await waitFor(() => {
       expect(useBlueprintStore.getState().isStartupOpen).toBe(false);
     });
+  });
+
+  it('opens startup chooser instead of sandbox when refreshing a folder workspace URL', async () => {
+    markFolderWorkspacePreferred();
+    mockLocation = '/workspace/thameslink-ticker/crates';
+    mockParams = { '*': 'thameslink-ticker/crates' };
+    const openBundledSample = vi.fn().mockResolvedValue(true);
+    useBlueprintStore.setState({ openBundledSample, isStartupOpen: false });
+
+    renderHook(() => useBundledWorkspaceBootstrap());
+
+    await waitFor(() => {
+      expect(useBlueprintStore.getState().isStartupOpen).toBe(true);
+    });
+    expect(openBundledSample).not.toHaveBeenCalled();
   });
 
   it('does not auto-open sandbox for /workspace/empty-workspace', async () => {

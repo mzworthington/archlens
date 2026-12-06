@@ -157,7 +157,7 @@ export function createBrowserScanStoreActions(set: BlueprintStoreSet, get: IoGet
         if (abortIfSuperseded()) return false;
         if (walked.sourceFileCount === 0 && walked.iacFileCount === 0) {
           throw new Error(
-            'No supported source or IaC files found (try .ts/.tsx/.js/.jsx/.mjs/.cjs/.py/.go/.java/.cs, or Terraform .tf / Pulumi.yaml).'
+            'No supported source or IaC files found (try .ts/.tsx/.js/.jsx/.mjs/.cjs/.py/.go/.java/.cs/.rs, or Terraform .tf / Pulumi.yaml).'
           );
         }
 
