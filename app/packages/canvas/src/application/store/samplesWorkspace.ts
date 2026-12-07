@@ -19,9 +19,25 @@ export const GOLDEN_JOURNEY_CONTAINERS_PATH = 'golden-journey/containers.yaml';
  * samples estate stay in the catalog for Explorer navigation; they are only
  * used here when ArchLens is missing (offline bundled fallback).
  */
-export function selectBundledSampleEntryPath(catalog: readonly WorkspaceCatalogEntry[]): string {
+export function selectBundledSampleEntryPath(
+  catalog: readonly WorkspaceCatalogEntry[],
+  targetEntityRef?: string | null
+): string {
   if (catalog.length === 0) {
     throw new Error('Bundled catalog has no diagrams');
+  }
+  const normalizedTarget = targetEntityRef?.trim();
+  if (normalizedTarget) {
+    const exactMatch =
+      catalog.find(entry => entry.entityRef === normalizedTarget && entry.level === 'context') ??
+      catalog.find(entry => entry.entityRef === normalizedTarget);
+    if (exactMatch) return exactMatch.path;
+
+    const prefixMatch =
+      catalog.find(
+        entry => entry.path.startsWith(`${normalizedTarget}/`) && entry.level === 'context'
+      ) ?? catalog.find(entry => entry.path.startsWith(`${normalizedTarget}/`));
+    if (prefixMatch) return prefixMatch.path;
   }
   const preferred = [
     SAMPLES_CONTEXT_PATH,

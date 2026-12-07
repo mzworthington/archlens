@@ -34,13 +34,13 @@ export const WorkspaceModeToggle: React.FC<WorkspaceModeToggleProps> = ({
         type="button"
         data-testid="workspace-mode-demo"
         aria-pressed={isSampleWorkspace}
-        disabled={disabled || isSampleWorkspace}
+        disabled={disabled}
         onClick={onEnableDemo}
-        title="Bundled demo blueprints - save downloads YAML; drafts live in browser storage"
-        className={`px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider transition focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50 disabled:cursor-default ${
+        title="Browse sample blueprints - save downloads YAML; drafts live in browser storage"
+        className={`px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider transition focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50 disabled:cursor-default cursor-pointer ${
           isSampleWorkspace
-            ? 'bg-amber-950/50 text-amber-200'
-            : 'text-slate-500 hover:bg-slate-900 hover:text-slate-200 cursor-pointer'
+            ? 'bg-amber-950/50 text-amber-200 hover:bg-amber-950/70'
+            : 'text-slate-500 hover:bg-slate-900 hover:text-slate-200'
         }`}
       >
         Demo

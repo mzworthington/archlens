@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { getSchemaEntityRef } from '@archlens/core';
 import { useLocation, useSearch } from 'wouter';
 import { useShallow } from 'zustand/react/shallow';
 import { DiffMenu } from '../components/DiffMenu/DiffMenu';
@@ -6,6 +7,7 @@ import { ImportMermaidDialog } from '../components/ImportMermaidDialog/ImportMer
 import { ChaosSpecDialog } from '../components/ChaosSpecDialog/ChaosSpecDialog';
 import { ChaosSpecPickerDialog } from '../components/ChaosSpecPickerDialog/ChaosSpecPickerDialog';
 import { StartupWorkspaceDialog } from '../components/StartupWorkspaceDialog/StartupWorkspaceDialog';
+import { SamplesDialog } from '../components/SamplesDialog/SamplesDialog';
 import { CompareDialog } from '../components/CompareDialog/CompareDialog';
 import { KeyboardShortcutsDialog } from '../components/KeyboardShortcutsDialog/KeyboardShortcutsDialog';
 import { FeatureFlagsDialog } from '../components/FeatureFlagsDialog/FeatureFlagsDialog';
@@ -58,6 +60,8 @@ export function useWorkspaceDialogs(): React.ReactNode {
     closeChaosSpecPicker,
     isStartupOpen,
     setIsStartupOpen,
+    isSamplesOpen,
+    setIsSamplesOpen,
     isCompareOpen,
     setIsCompareOpen,
     isShortcutsOpen,
@@ -100,6 +104,8 @@ export function useWorkspaceDialogs(): React.ReactNode {
       closeChaosSpecPicker: s.closeChaosSpecPicker,
       isStartupOpen: s.isStartupOpen,
       setIsStartupOpen: s.setIsStartupOpen,
+      isSamplesOpen: s.isSamplesOpen,
+      setIsSamplesOpen: s.setIsSamplesOpen,
       isCompareOpen: s.isCompareOpen,
       setIsCompareOpen: s.setIsCompareOpen,
       isShortcutsOpen: s.isShortcutsOpen,
@@ -139,21 +145,31 @@ export function useWorkspaceDialogs(): React.ReactNode {
     setIsStartupOpen(false);
   }, [search, setIsStartupOpen]);
 
-  const handleOpenSample = useCallback(async () => {
-    const opened = await openBundledSample();
-    if (!opened) return;
+  const handleOpenSample = useCallback(
+    async (targetEntityRef?: string) => {
+      const opened = await openBundledSample(targetEntityRef);
+      if (!opened) return;
 
-    setIsStartupOpen(false);
-    // Canvas on ArchLens with TraceLens Explorer open — Resilience/ChaosLens stays off
-    // until the user toggles it. Schema YAML stays one tab over.
-    useBlueprintStore.setState({
-      isResilienceMode: false,
-      activeLeftPanel: 'traceLens',
-      leftCollapsed: false,
-      isTraceLensPanelOpen: true,
-    });
-    navigateToActiveWorkspaceEntity(setLocation, { sample: true });
-  }, [openBundledSample, setIsStartupOpen, setLocation]);
+      setIsSamplesOpen(false);
+      setIsStartupOpen(false);
+      // Canvas on selected sample with TraceLens Explorer open — Resilience/ChaosLens stays off
+      // until the user toggles it. Schema YAML stays one tab over.
+      useBlueprintStore.setState({
+        isResilienceMode: false,
+        activeLeftPanel: 'traceLens',
+        leftCollapsed: false,
+        isTraceLensPanelOpen: true,
+      });
+      if (targetEntityRef) {
+        const { schema, workspaceName } = useBlueprintStore.getState();
+        const openedRef = getSchemaEntityRef(schema, workspaceName);
+        setLocation(buildWorkspaceEntityHref(openedRef || targetEntityRef), { replace: true });
+        return;
+      }
+      navigateToActiveWorkspaceEntity(setLocation, { sample: true });
+    },
+    [openBundledSample, setIsSamplesOpen, setIsStartupOpen, setLocation]
+  );
 
   const handleOpenDirectory = useCallback(async () => {
     try {
@@ -315,7 +331,7 @@ export function useWorkspaceDialogs(): React.ReactNode {
       {isStartupOpen ? (
         <StartupWorkspaceDialog
           isOpen={isStartupOpen}
-          onOpenSample={() => void handleOpenSample()}
+          onOpenSample={() => setIsSamplesOpen(true)}
           onOpenDirectory={() => void handleOpenDirectory()}
           onBrowserLiteScan={handleBrowserLiteScan}
           onInTabFullScan={handleInTabFullScan}
@@ -331,6 +347,16 @@ export function useWorkspaceDialogs(): React.ReactNode {
           scanProgress={liteScanProgress}
           onCancelScan={cancelBrowserLiteScan}
           onEscape={() => setIsStartupOpen(false)}
+        />
+      ) : null}
+      {isSamplesOpen ? (
+        <SamplesDialog
+          isOpen={isSamplesOpen}
+          onSelectSample={entityRef => void handleOpenSample(entityRef)}
+          onClose={() => setIsSamplesOpen(false)}
+          loadingMessage={
+            typeof isLoading === 'string' ? isLoading : isLoading ? 'Loading...' : null
+          }
         />
       ) : null}
       <NameBlankWorkspaceDialog

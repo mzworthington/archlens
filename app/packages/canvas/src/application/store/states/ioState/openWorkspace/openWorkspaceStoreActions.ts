@@ -94,7 +94,7 @@ export function createOpenWorkspaceStoreActions(set: BlueprintStoreSet, get: IoG
       }
     },
 
-    openBundledSample: async () => {
+    openBundledSample: async (targetEntityRef?: string) => {
       const { workingCopyPort, logger, setNotification, initSchema, setIsLoading } = get();
       const openGeneration = beginWorkspaceOpen();
       setIsLoading(SANDBOX_LOADING_MESSAGE);
@@ -103,7 +103,7 @@ export function createOpenWorkspaceStoreActions(set: BlueprintStoreSet, get: IoG
         if (!isWorkspaceOpenCurrent(openGeneration)) return false;
 
         const catalog = session.catalog;
-        const entryPath = selectBundledSampleEntryPath(catalog);
+        const entryPath = selectBundledSampleEntryPath(catalog, targetEntityRef);
         const opened = await loadWorkspaceFromCatalog({
           catalog,
           entryPath,

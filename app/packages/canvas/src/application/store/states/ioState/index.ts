@@ -63,7 +63,7 @@ export interface IoState {
   saveBlankCanvasToFolder: () => Promise<boolean>;
   loadSchema: () => Promise<boolean>;
   openWorkspaceDirectory: () => Promise<boolean>;
-  openBundledSample: () => Promise<boolean>;
+  openBundledSample: (targetEntityRef?: string) => Promise<boolean>;
   /** Reload the published catalog onto the canvas. Confirmed replaces local drafts. */
   refreshRemoteCatalog: (confirmed?: boolean) => Promise<'refreshed' | 'needs-confirm' | 'failed'>;
   openBrowserLiteScan: (source?: { zipFile?: File }) => Promise<boolean>;

@@ -102,6 +102,30 @@ describe('selectBundledSampleEntryPath', () => {
   it('throws when catalog is empty', () => {
     expect(() => selectBundledSampleEntryPath([])).toThrow(/no diagrams/i);
   });
+
+  it('selects the requested sample entityRef when present in the catalog', () => {
+    expect(
+      selectBundledSampleEntryPath(
+        [
+          {
+            path: SAMPLES_CONTEXT_PATH,
+            name: 'ArchLens',
+            level: 'context',
+            entityRef: SAMPLES_ENTITY_REF,
+            nodeEntityRefs: [],
+          },
+          {
+            path: 'eshop/context.yaml',
+            name: 'E-Shop',
+            level: 'context',
+            entityRef: 'eshop',
+            nodeEntityRefs: [],
+          },
+        ],
+        'eshop'
+      )
+    ).toBe('eshop/context.yaml');
+  });
 });
 
 describe('resolveDemoLandingEntityRef', () => {

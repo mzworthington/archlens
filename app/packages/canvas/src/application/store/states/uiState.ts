@@ -48,6 +48,7 @@ export interface UiState {
   isDiffOpen: boolean;
   isImportMermaidOpen: boolean;
   isStartupOpen: boolean;
+  isSamplesOpen: boolean;
   isCompareOpen: boolean;
   isShortcutsOpen: boolean;
   isFeatureFlagsOpen: boolean;
@@ -89,6 +90,7 @@ export interface UiState {
   setIsDiffOpen: (open: boolean) => void;
   setIsImportMermaidOpen: (open: boolean) => void;
   setIsStartupOpen: (open: boolean) => void;
+  setIsSamplesOpen: (open: boolean) => void;
   setIsCompareOpen: (open: boolean) => void;
   setIsShortcutsOpen: (open: boolean) => void;
   setIsFeatureFlagsOpen: (open: boolean) => void;
@@ -132,6 +134,7 @@ export const createUiState = (
   isDiffOpen: false,
   isImportMermaidOpen: false,
   isStartupOpen: true,
+  isSamplesOpen: false,
   isCompareOpen: false,
   isShortcutsOpen: false,
   isFeatureFlagsOpen: false,
@@ -245,6 +248,8 @@ export const createUiState = (
   setIsImportMermaidOpen: open => set({ isImportMermaidOpen: open }),
   setIsStartupOpen: open =>
     set(state => (state.isStartupOpen === open ? state : { isStartupOpen: open })),
+  setIsSamplesOpen: open =>
+    set(state => (state.isSamplesOpen === open ? state : { isSamplesOpen: open })),
   setIsCompareOpen: open => set({ isCompareOpen: open }),
   setIsShortcutsOpen: open => set({ isShortcutsOpen: open }),
   setIsFeatureFlagsOpen: open => set({ isFeatureFlagsOpen: open }),

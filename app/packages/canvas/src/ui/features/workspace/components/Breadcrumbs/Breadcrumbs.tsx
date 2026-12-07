@@ -1,4 +1,3 @@
-import { getSchemaEntityRef } from '@archlens/core';
 import React from 'react';
 import { ChevronRight, Folder } from 'lucide-react';
 import { useLocation, useSearch } from 'wouter';
@@ -14,7 +13,6 @@ import {
 import { buildWorkspaceEntityHref } from '../../../../../application/store/sandboxWorkspace';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import { navigateToActiveWorkspaceEntity } from '../../hooks/navigateToActiveWorkspaceEntity';
-import { resolveDemoLandingEntityRef } from '../../../../../application/store/samplesWorkspace';
 
 export const Breadcrumbs: React.FC = () => {
   const {
@@ -33,9 +31,9 @@ export const Breadcrumbs: React.FC = () => {
   const [location, setLocation] = useLocation();
   const search = useSearch();
   const isLoading = useBlueprintStore(s => s.isLoading);
-  const openBundledSample = useBlueprintStore(s => s.openBundledSample);
   const openWorkspaceDirectory = useBlueprintStore(s => s.openWorkspaceDirectory);
   const setIsStartupOpen = useBlueprintStore(s => s.setIsStartupOpen);
+  const setIsSamplesOpen = useBlueprintStore(s => s.setIsSamplesOpen);
   const workspaceLink = (entityRef: string) =>
     buildWorkspaceEntityHref(entityRef, { pathname: location, search });
   const segmentList = segments as BreadcrumbSegmentView[];
@@ -44,18 +42,8 @@ export const Breadcrumbs: React.FC = () => {
   const nextLevelLabel = String(getNextLevel(activeLevel) ?? '');
 
   const handleEnableDemo = () => {
-    if (isSampleWorkspace || modeSwitchDisabled) return;
-    void (async () => {
-      const opened = await openBundledSample();
-      if (!opened) return;
-      setIsStartupOpen(false);
-      const { schema, workspaceName, workspaceCatalog } = useBlueprintStore.getState();
-      const entityRef = resolveDemoLandingEntityRef(
-        workspaceCatalog,
-        getSchemaEntityRef(schema, workspaceName)
-      );
-      setLocation(buildWorkspaceEntityHref(entityRef), { replace: true });
-    })();
+    if (modeSwitchDisabled) return;
+    setIsSamplesOpen(true);
   };
 
   const handleEnableFolder = () => {
