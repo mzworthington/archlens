@@ -129,10 +129,61 @@ export const RefactorPlanSlideOver: React.FC<RefactorPlanSlideOverProps> = ({
                 ))}
               </div>
               <p className="text-sm text-slate-300">
-                Aggregate refactor score:{' '}
-                <span className="font-mono text-white">
-                  {Math.round(boundary.aggregateRefactorScore)}
-                </span>
+                Node refactor score:{' '}
+                <span className="font-mono text-white">{Math.round(offender.refactorScore)}</span>
+                {Math.round(boundary.aggregateRefactorScore) !==
+                Math.round(offender.refactorScore) ? (
+                  <span className="ml-2 text-xs text-slate-500">
+                    (boundary {Math.round(boundary.aggregateRefactorScore)})
+                  </span>
+                ) : null}
+              </p>
+              <div
+                className="grid grid-cols-2 gap-2 pt-1 text-[11px] font-mono"
+                data-testid="refactor-heuristics-breakdown"
+              >
+                <div className="rounded-lg border border-accent/10 bg-navy/60 px-2.5 py-1.5">
+                  <span className="text-slate-500">Complexity</span>
+                  <p className="text-slate-200 mt-0.5">
+                    {[
+                      offender.complexity != null ? `cc ${offender.complexity}` : null,
+                      offender.cognitiveComplexity != null
+                        ? `cog ${offender.cognitiveComplexity}`
+                        : null,
+                      offender.complexityPeak != null ? `peak ${offender.complexityPeak}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || '—'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-accent/10 bg-navy/60 px-2.5 py-1.5">
+                  <span className="text-slate-500">Churn</span>
+                  <p className="text-slate-200 mt-0.5">
+                    {offender.churn ?? 0}
+                    {offender.churn30 != null ? ` (30d: ${offender.churn30})` : ''}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-accent/10 bg-navy/60 px-2.5 py-1.5">
+                  <span className="text-slate-500">Fan-in / deps</span>
+                  <p className="text-slate-200 mt-0.5">
+                    {offender.fanInCount ?? 0} in · {offender.dependencyCount} total
+                  </p>
+                </div>
+                <div className="rounded-lg border border-accent/10 bg-navy/60 px-2.5 py-1.5">
+                  <span className="text-slate-500">Ownership &amp; coupling</span>
+                  <p className="text-slate-200 mt-0.5">
+                    {offender.topAuthorPercent != null
+                      ? `${Math.round(offender.topAuthorPercent * 100)}% top`
+                      : '—'}
+                    {(offender.hiddenCouplingCount ?? 0) > 0
+                      ? ` · ${offender.hiddenCouplingCount} hidden`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Scored from max(cc, cognitive, peak) × churn, weighted by distributed ownership,
+                incoming fan-in, 30d recency, and bus-factor risk.
               </p>
               <p className="text-xs text-slate-500">
                 {boundary.members.length} member{boundary.members.length === 1 ? '' : 's'} in this

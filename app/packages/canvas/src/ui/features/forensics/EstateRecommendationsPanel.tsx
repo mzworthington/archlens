@@ -81,7 +81,10 @@ export const EstateRecommendationsPanel: React.FC<Props> = ({
   const { canExport, copying, downloading, handleCopy, handleDownload } =
     useAdviceLensExport(report);
 
-  const recommendations = useMemo(() => items.map(item => item.recommendation), [items]);
+  const recommendations = useMemo(
+    () => items.filter(item => !item.isFallback).map(item => item.recommendation),
+    [items]
+  );
 
   const visible = useMemo(() => {
     return filterEstateRecommendations(recommendations, {

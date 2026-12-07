@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { isResilienceSimulationDiagramLevel } from '@archlens/core/recommendations';
 import { EstateRecommendationsPanel } from '../forensics/EstateRecommendationsPanel';
 import { RefactorPlanSlideOver } from '../forensics/RefactorPlanSlideOver';
 import { WorkspaceSourceCodeDialog } from '../workspace/components/SourceCodeDialog/WorkspaceSourceCodeDialog';
@@ -136,19 +137,26 @@ export const TraceLensPanel: React.FC = () => {
                 </div>
               ) : (
                 <div className="space-y-2" data-testid="offender-list">
-                  <div className="hidden md:grid grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_5.5rem] gap-3 px-3 pb-2 font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  <div
+                    className={`hidden md:grid ${
+                      scope === 'containers'
+                        ? 'grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_5.5rem]'
+                        : 'grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)]'
+                    } gap-3 px-3 pb-2 font-mono text-[10px] uppercase tracking-wider text-slate-500`}
+                  >
                     <span>#</span>
-                    <span>Recommendation</span>
+                    <span>Entity</span>
                     <span>Diagram</span>
                     <span>Priority</span>
                     <span className="text-right">Signals</span>
-                    <span className="text-right">Chaos</span>
+                    {scope === 'containers' ? <span className="text-right">Chaos</span> : null}
                   </div>
                   {offenders.map((item, index) => (
                     <EstateRankedRow
                       key={`${item.recommendation.id}:${index}`}
                       item={item}
                       rank={index + 1}
+                      showChaosColumn={scope === 'containers'}
                       onOpen={openEstateItem}
                       onSimulate={simulateOffenderFailure}
                       onAction={action => void handleRecommendationAction(action)}
@@ -179,7 +187,11 @@ export const TraceLensPanel: React.FC = () => {
               ? 'Needs at least two coupled files in the boundary to create a draft refactor group.'
               : undefined
           }
-          onSimulateFailure={simulateActivePlanFailure}
+          onSimulateFailure={
+            isResilienceSimulationDiagramLevel(activePlan.offender.schemaLevel)
+              ? simulateActivePlanFailure
+              : undefined
+          }
         />
       ) : null}
       <WorkspaceSourceCodeDialog />

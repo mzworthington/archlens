@@ -42,7 +42,22 @@ export function toRankedOffender(
   const dependencyCount = system.schema.dependencies.filter(
     dependency => dependency.from === node.entityRef || dependency.to === node.entityRef
   ).length;
-  const refactorScore = computeRefactorScore(forensics);
+  const fanInCount = system.schema.dependencies.filter(
+    dependency => dependency.to === node.entityRef
+  ).length;
+  const importedPaths = new Set((forensics.importedFiles ?? []).map(file => file.path));
+  const hiddenCouplingCount = (forensics.coupledFiles ?? []).filter(
+    coupled =>
+      !importedPaths.has(coupled.path) && (coupled.score >= 0.4 || coupled.sharedCommits >= 2)
+  ).length;
+  const effectiveComplexity = Math.max(
+    forensics.complexity ?? 0,
+    forensics.cognitiveComplexity ?? 0,
+    forensics.complexityPeak ?? 0
+  );
+  const isBusFactorRisk =
+    (forensics.topAuthorPercent ?? 0) >= 0.8 && effectiveComplexity >= 10 && fanInCount >= 2;
+  const refactorScore = computeRefactorScore(forensics, { fanInCount });
   const chaosScores = resolveChaosScores(
     forensics,
     refactorScore,
@@ -60,6 +75,8 @@ export function toRankedOffender(
     hotspotScore: forensics.hotspotScore ?? 0,
     refactorScore,
     complexity: forensics.complexity,
+    cognitiveComplexity: forensics.cognitiveComplexity,
+    complexityPeak: forensics.complexityPeak,
     churn: forensics.churn,
     churn30: forensics.churn30,
     churn365: forensics.churn365,
@@ -72,6 +89,9 @@ export function toRankedOffender(
     concern: evaluateForensicsConcern(forensics),
     sinceDays: forensics.sinceDays,
     dependencyCount,
+    fanInCount,
+    hiddenCouplingCount,
+    isBusFactorRisk,
     churnByWeek: forensics.churnByWeek,
     hotspotScoreByWeek: forensics.hotspotScoreByWeek,
     ...chaosScores,

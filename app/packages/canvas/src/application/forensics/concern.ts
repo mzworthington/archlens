@@ -30,6 +30,8 @@ export type RankedOffender = {
   hotspotScore: number;
   refactorScore: number;
   complexity?: number;
+  cognitiveComplexity?: number;
+  complexityPeak?: number;
   churn?: number;
   churn30?: number;
   churn365?: number;
@@ -43,6 +45,12 @@ export type RankedOffender = {
   sinceDays?: number;
   /** Incident edge count - structural context only, not a forensics signal. */
   dependencyCount: number;
+  /** Incoming caller count (dependencies targeting this node). */
+  fanInCount?: number;
+  /** Coupled files in git history with no direct import edge. */
+  hiddenCouplingCount?: number;
+  /** High single-author concentration on a complex, depended-on hub. */
+  isBusFactorRisk?: boolean;
   /** ChaosLens blast exposure when simulation is active. */
   blastRadius?: number;
   /** hotspotScore × blastRadius when both are available. */

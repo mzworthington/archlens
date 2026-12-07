@@ -19,14 +19,18 @@ On component nodes, joined by `properties.filepath`.
 | Field                                | Meaning                                                                   |
 | ------------------------------------ | ------------------------------------------------------------------------- |
 | `complexity`                         | Cyclomatic complexity from the AST                                        |
+| `cognitiveComplexity`                | Cognitive complexity from the AST                                         |
+| `complexityPeak`                     | Highest per-function Cyclomatic complexity in the module                  |
 | `loc` and `sloc`                     | Lines, and source lines, of code                                          |
 | `churn`                              | Edits in the lookback window                                              |
+| `churn30` and `churn365`             | Recent 30-day and 365-day edit counts for acceleration detection          |
 | `authorCount` and `topAuthorPercent` | How concentrated ownership is                                             |
 | `authors`                            | Per-author commit counts in the lookback window                           |
 | `hotspotScore`                       | Relative risk from complexity times churn                                 |
 | `hotspotScoreByWeek`                 | Weekly relative hotspot score, oldest week first                          |
 | `classifications`                    | For example `hotspot` and `knowledge-silo`                                |
 | `coupledFiles`                       | Temporally coupled peers. Each row has a score and a shared-commit count. |
+| `importedFiles`                      | Direct AST import peers used to distinguish hidden temporal coupling      |
 | `sinceDays`                          | Lookback window used for this run                                         |
 
 Containers and context systems get rollups: `fileCount`, `hotspotCount`, `knowledgeSiloCount`, max and sum metrics, and the same `sinceDays`.
@@ -78,10 +82,36 @@ On the estate list and in Explorer, then TraceLens, the sparkline next to a hots
 
 The **Trend dashboard** on a selected node shows the hotspot score sparkline first, then weekly commit churn, then the author and complexity histograms.
 
-| Tab            | Content                                                                                                                                                                                                                                                                                                                             |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **TraceLens**  | Ranked **Worst offenders**, as components or containers, filtered by hotspots, silos, or refactor. Click a row for a **refactor plan** slide-over. The slide-over shows the boundary, the ownership, and the rationale. **Open on Canvas** turns on guided navigation. That navigation uses coupling focus and boundary highlights. |
-| **AdviceLens** | Estate-wide recommendations. See [AdviceLens](./advicelens.md).                                                                                                                                                                                                                                                                     |
+| Tab            | Content                                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **TraceLens**  | Ranked **Worst offenders**, as components or containers, filtered by hotspots, silos, or refactor. Click a row for a **refactor plan** slide-over. The slide-over shows the boundary, the heuristics breakdown, the ownership, and the rationale. **Open on Canvas** turns on guided navigation. That navigation uses coupling focus and boundary highlights. |
+| **AdviceLens** | Estate-wide recommendations. See [AdviceLens](./advicelens.md).                                                                                                                                                                                                                                                                                               |
+
+### Heuristics and scoring
+
+TraceLens defaults to **`PROD`**, which excludes `isTest` nodes, and deduplicates nodes by `entityRef` across diagrams, skipping `external: true` proxy nodes for entities owned elsewhere in the workspace.
+
+**Refactor score** via `computeRefactorScore`:
+
+```text
+refactorScore = effectiveComplexity × churn × ownershipBoost × fanInBoost × recencyBoost × busFactorBoost
+```
+
+| Factor                | Formula / Rule                                                                         | Purpose                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `effectiveComplexity` | `max(complexity, cognitiveComplexity, complexityPeak)`                                 | Surfaces deeply nested or peak-complex modules, not only flat switches   |
+| `ownershipBoost`      | `1 + (1 - topAuthorPercent)`, 1x baseline for solo code, and up to 2x when distributed | Boosts multi-author coordination risk without zeroing solo-authored code |
+| `fanInBoost`          | `1 + min(1, fanInCount × 0.15)`                                                        | Prioritizes hubs with many incoming callers                              |
+| `recencyBoost`        | `1.5x` if 30-day annualized churn ≥ 2× baseline, `1.2x` if ≥ 1.2×, `0.75x` if 0        | Keeps active hotspots above stale legacy churn                           |
+| `busFactorBoost`      | `1.25x` when `topAuthorPercent ≥ 0.8`, `effectiveComplexity ≥ 10`, `fanIn ≥ 2`         | Flags single-owner critical hubs                                         |
+
+**Signal badges:**
+
+- **`HOT`:** classified as `hotspot` due to high complexity × churn.
+- **`SILO`:** classified as `knowledge-silo` due to concentrated authorship.
+- **`BUS FACTOR`:** single-author concentration of 80% or more on a hub with complexity of 10 or more and at least 2 incoming callers.
+- **`COUPLED`:** files in `coupledFiles` with `score >= 0.4` or `sharedCommits >= 2` that have no direct edge in `importedFiles`, indicating hidden temporal coupling.
+- **`HEATING`:** filter for nodes whose 30-day churn rate is accelerating at 2× or more of the annualized baseline.
 
 ### On the Canvas
 
@@ -97,7 +127,7 @@ Concern badges on nodes:
 The heatmap is off by default.
 
 1. Open Explorer, then the **TraceLens** tab, then **Workspace display**, and toggle **Risk Heatmap**.
-2. Nodes tint by `hotspotScore`. Redder means higher. The MiniMap uses the same scale.
+2. Nodes tint by `hotspotScore`. Redder means higher. The minimap uses the same scale.
 3. The YAML stays unchanged. Heat is display-only.
 
 While ChaosLens is active, from the bottom toolbar **Resilience** button, the TraceLens risk heatmap stays hidden so blast-radius heat can use the same visual channel. See [ChaosLens](./chaoslens.md).

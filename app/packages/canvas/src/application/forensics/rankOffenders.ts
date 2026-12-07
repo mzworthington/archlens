@@ -25,8 +25,31 @@ export type {
   RankedOffender,
 };
 
+const LEVEL_PRIORITY: Record<C4Level, number> = {
+  code: 4,
+  component: 3,
+  container: 2,
+  context: 1,
+};
+
+function preferOffender(existing: RankedOffender, candidate: RankedOffender): RankedOffender {
+  const existingLevel = LEVEL_PRIORITY[existing.schemaLevel] ?? 0;
+  const candidateLevel = LEVEL_PRIORITY[candidate.schemaLevel] ?? 0;
+  if (candidateLevel !== existingLevel) {
+    return candidateLevel > existingLevel ? candidate : existing;
+  }
+  if (candidate.refactorScore !== existing.refactorScore) {
+    return candidate.refactorScore > existing.refactorScore ? candidate : existing;
+  }
+  if (candidate.hotspotScore !== existing.hotspotScore) {
+    return candidate.hotspotScore > existing.hotspotScore ? candidate : existing;
+  }
+  return candidate.dependencyCount > existing.dependencyCount ? candidate : existing;
+}
+
 /**
- * Collect and rank nodes with forensics across loaded blueprint systems.
+ * Collect and rank nodes with forensics across loaded blueprint systems,
+ * deduplicated by `entityRef` (ignoring external-in-context proxies for owned nodes).
  */
 export function rankForensicsOffenders(
   systems: readonly LoadedSystemRef[],
@@ -35,18 +58,30 @@ export function rankForensicsOffenders(
   chaosContext?: Map<string, ChaosRefactorContext>,
   testFilter: OffenderTestFilter = 'all'
 ): RankedOffender[] {
-  const collected: RankedOffender[] = [];
+  const nonExternalEntityRefs = new Set<string>();
+  for (const system of systems) {
+    for (const node of system.schema.nodes) {
+      if (node.external !== true && node.entityRef) {
+        nonExternalEntityRefs.add(node.entityRef);
+      }
+    }
+  }
+
+  const byEntityRef = new Map<string, RankedOffender>();
 
   for (const system of systems) {
     if (!matchesOffenderScope(system.schema.level, scope)) continue;
     for (const node of system.schema.nodes) {
+      if (node.external === true && nonExternalEntityRefs.has(node.entityRef)) continue;
       if (!hasUsefulForensics(node)) continue;
       if (!matchesOffenderTestFilter(node, testFilter)) continue;
-      collected.push(toRankedOffender(node, system, chaosContext));
+      const offender = toRankedOffender(node, system, chaosContext);
+      const existing = byEntityRef.get(offender.entityRef);
+      byEntityRef.set(offender.entityRef, existing ? preferOffender(existing, offender) : offender);
     }
   }
 
-  return collected
+  return [...byEntityRef.values()]
     .filter(offender => matchesOffenderSignalFilter(offender, filter))
     .sort((a, b) => compareOffenders(a, b, filter));
 }

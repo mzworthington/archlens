@@ -25,6 +25,16 @@ const SAFEGUARD_TARGET_ROLES: ReadonlySet<NodeRole> = new Set([
   'serverless',
 ]);
 
+/** Roles that represent a network or process boundary where caller circuit breakers apply. */
+const CIRCUIT_BREAKER_DEPENDENCY_ROLES: ReadonlySet<NodeRole> = new Set([
+  'user-facing',
+  'sync-service',
+  'async-worker',
+  'message-infrastructure',
+  'data-store',
+  'serverless',
+]);
+
 /** Legacy / provisioned IaC resource nodes - not safeguard targets (declarations may be). */
 function isIacProvisionedOrLegacyImport(node: SystemNode): boolean {
   if (isProvisionedInfrastructureNode(node)) return true;
@@ -48,6 +58,7 @@ function findNode(schema: SystemSchema, entityRef: EntityRef): SystemNode | unde
 export function isResilienceAdviceTarget(schema: SystemSchema, entityRef: EntityRef): boolean {
   const node = findNode(schema, entityRef);
   if (!node) return false;
+  if (node.external) return false;
   if (isHumanActorNode(node)) return false;
   if (isThirdPartyNode(node)) return false;
   if (isIacProvisionedOrLegacyImport(node)) return false;
@@ -69,6 +80,23 @@ export function isThirdPartyDependency(
 ): boolean {
   const node = findNode(schema, dependencyEntityRef);
   return node != null && isThirdPartyNode(node);
+}
+
+/**
+ * Whether a dependency target represents a network or external boundary where
+ * caller-side circuit breaking is meaningful (excludes in-process structural
+ * modules/containers unless external/third-party).
+ */
+export function isCircuitBreakerDependencyTarget(
+  schema: SystemSchema,
+  dependencyEntityRef: EntityRef
+): boolean {
+  const node = findNode(schema, dependencyEntityRef);
+  if (!node) return false;
+  if (isHumanActorNode(node)) return false;
+  if (isThirdPartyNode(node) || node.external) return true;
+  if (isIacProvisionedOrLegacyImport(node)) return false;
+  return CIRCUIT_BREAKER_DEPENDENCY_ROLES.has(nodeRole(node.type));
 }
 
 export interface AdviceApplicability {

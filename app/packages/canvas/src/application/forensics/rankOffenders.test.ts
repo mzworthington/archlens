@@ -106,7 +106,7 @@ describe('rankForensicsOffenders', () => {
     expect(rankForensicsOffenders(systems, 'components', 'silos')[0].entityRef).toBe('a/silo');
   });
 
-  it('ranks refactor candidates by complexity × churn × (1 - ownership)', () => {
+  it('ranks refactor candidates by complexity × churn with distributed-ownership boost', () => {
     const systems = [
       {
         path: 'c.yaml',
@@ -120,7 +120,7 @@ describe('rankForensicsOffenders', () => {
               hotspotScore: 0.1,
               complexity: 5,
               churn: 2,
-              topAuthorPercent: 0.9,
+              topAuthorPercent: 1,
             },
           },
           {
@@ -140,8 +140,8 @@ describe('rankForensicsOffenders', () => {
 
     const ranked = rankForensicsOffenders(systems, 'components', 'refactor');
     expect(ranked.map(r => r.entityRef)).toEqual(['a/high', 'a/low']);
-    expect(ranked[0].refactorScore).toBe(100);
-    expect(ranked[1].refactorScore).toBeCloseTo(1);
+    expect(ranked[0].refactorScore).toBe(300);
+    expect(ranked[1].refactorScore).toBe(10);
   });
 
   it('boosts refactor ranking when ChaosLens shows critical-path exposure', () => {
@@ -419,5 +419,59 @@ describe('loadedSystemsHaveForensics', () => {
         },
       ])
     ).toBe(false);
+  });
+
+  it('deduplicates repeated entityRefs and skips external-in-context proxies for owned nodes', () => {
+    const systems = [
+      {
+        path: 'containers.yaml',
+        name: 'App Containers',
+        schema: containerSchema([
+          {
+            entityRef: 'app/core',
+            name: 'Core',
+            type: 'container',
+            forensics: { hotspotScore: 0.7, complexity: 25, churn: 10 },
+          },
+        ]),
+      },
+      {
+        path: 'adapters-components.yaml',
+        name: 'Adapters',
+        schema: componentSchema([
+          {
+            entityRef: 'app/adapters/repo',
+            name: 'Repo',
+            type: 'component',
+            forensics: { hotspotScore: 0.5, complexity: 12, churn: 4 },
+          },
+          {
+            entityRef: 'app/core',
+            name: 'Core (proxy)',
+            type: 'container',
+            external: true,
+            forensics: { hotspotScore: 0.7, complexity: 25, churn: 10 },
+          },
+        ]),
+      },
+      {
+        path: 'features-components.yaml',
+        name: 'Features',
+        schema: componentSchema([
+          {
+            entityRef: 'app/adapters/repo',
+            name: 'Repo',
+            type: 'component',
+            forensics: { hotspotScore: 0.5, complexity: 12, churn: 4 },
+          },
+        ]),
+      },
+    ];
+
+    const componentRanked = rankForensicsOffenders(systems, 'components', 'all');
+    expect(componentRanked.map(r => r.entityRef)).toEqual(['app/adapters/repo']);
+
+    const containerRanked = rankForensicsOffenders(systems, 'containers', 'all');
+    expect(containerRanked.map(r => r.entityRef)).toEqual(['app/core']);
   });
 });

@@ -1,12 +1,19 @@
 import { compareByPriorityDesc, type Recommendation } from '../models/recommendations';
 import type { EntityRef, SystemNode, SystemSchema } from '../models/schema';
+import { isAvailabilityPropagatingDependency } from '../taxonomy/dependencySemantics';
 import { detectSpofCallSites, pubSubBrokersForPublisher, pubSubPeersOnBroker } from './graph';
 import { INTEGRITY_PEER_FACTOR } from './integrityRadius';
 import { resolveNodeResilience } from './nodeResilience';
-import { isResilienceAdviceTarget, isThirdPartyDependency } from './resilienceAdviceEligibility';
+import {
+  isCircuitBreakerDependencyTarget,
+  isEstateResilienceDiagramLevel,
+  isResilienceAdviceTarget,
+  isThirdPartyDependency,
+} from './resilienceAdviceEligibility';
 
 const HIGH_BLAST_THRESHOLD = 0.7;
 const INTEGRITY_ONLY_AVAILABILITY_THRESHOLD = 0.3;
+const MAX_CARD_TARGETS = 5;
 
 export interface BuildResilienceRecommendationsInput {
   schema: SystemSchema;
@@ -52,9 +59,12 @@ function mergeUniqueRecommendations(lists: readonly Recommendation[][]): Recomme
 
 function recommendCircuitBreakers(ctx: ResilienceRecommendationContext): Recommendation[] {
   const { schema, heat, nodeById } = ctx;
+  if (!isEstateResilienceDiagramLevel(schema.level)) return [];
+
   const recommendations: Recommendation[] = [];
 
   for (const { dependencyEntityRef, callerEntityRefs } of detectSpofCallSites(schema)) {
+    if (!isCircuitBreakerDependencyTarget(schema, dependencyEntityRef)) continue;
     const dependencyName = nodeName(schema, dependencyEntityRef);
     const dependencyBlast = heat.get(dependencyEntityRef) ?? 0;
     const thirdPartyDependency = isThirdPartyDependency(schema, dependencyEntityRef);
@@ -140,22 +150,47 @@ function recommendKeepSafeguards(ctx: ResilienceRecommendationContext): Recommen
   return recommendations;
 }
 
+function hasOutboundNetworkDependency(schema: SystemSchema, callerEntityRef: EntityRef): boolean {
+  return schema.dependencies.some(
+    dep =>
+      dep.from === callerEntityRef &&
+      isAvailabilityPropagatingDependency(dep.type) &&
+      isCircuitBreakerDependencyTarget(schema, dep.to)
+  );
+}
+
+function capTargetList(
+  schema: SystemSchema,
+  entityRefs: readonly EntityRef[]
+): { displayed: EntityRef[]; summaryText: string } {
+  const displayed = entityRefs.slice(0, MAX_CARD_TARGETS);
+  const remaining = entityRefs.length - displayed.length;
+  const names = displayed.map(id => nodeName(schema, id));
+  const summaryText = remaining > 0 ? `${names.join(', ')} (+${remaining} more)` : names.join(', ');
+  return { displayed, summaryText };
+}
+
 function hotBlastEntityRefs(ctx: ResilienceRecommendationContext): EntityRef[] {
   return filterEligible(
     ctx.schema,
     [...ctx.heat.entries()]
-      .filter(([, intensity]) => intensity >= HIGH_BLAST_THRESHOLD)
+      .filter(
+        ([entityRef, intensity]) =>
+          intensity >= HIGH_BLAST_THRESHOLD && hasOutboundNetworkDependency(ctx.schema, entityRef)
+      )
+      .sort((a, b) => b[1] - a[1])
       .map(([entityRef]) => entityRef)
   );
 }
 
 function recommendTimeoutsFallbacks(ctx: ResilienceRecommendationContext): Recommendation[] {
+  if (!isEstateResilienceDiagramLevel(ctx.schema.level)) return [];
   const hotNodes = hotBlastEntityRefs(ctx);
   if (hotNodes.length === 0) return [];
 
   const { schema, heat } = ctx;
   const primary = hotNodes[0];
-  const names = hotNodes.map(id => nodeName(schema, id));
+  const { displayed, summaryText } = capTargetList(schema, hotNodes);
 
   return [
     {
@@ -165,7 +200,7 @@ function recommendTimeoutsFallbacks(ctx: ResilienceRecommendationContext): Recom
       targetEntityRef: primary,
       targetName: nodeName(schema, primary),
       title: 'Review timeouts and fallbacks',
-      detail: `High-impact services: ${names.join(', ')}. Review outbound timeouts and fallbacks in application code.`,
+      detail: `High-impact services: ${summaryText}. Review outbound timeouts and fallbacks in application code.`,
       priority: 85,
       evidence: {
         simulation: {
@@ -173,7 +208,7 @@ function recommendTimeoutsFallbacks(ctx: ResilienceRecommendationContext): Recom
           onCriticalPath: true,
         },
       },
-      actions: hotNodes.map(entityRef => ({
+      actions: displayed.map(entityRef => ({
         kind: 'review-timeouts',
         label: `Review timeouts on ${nodeName(schema, entityRef)}`,
         targetEntityRef: entityRef,

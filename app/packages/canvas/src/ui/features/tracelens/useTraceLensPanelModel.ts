@@ -75,7 +75,7 @@ export function useTraceLensPanelModel() {
   const scopeEntityRef = urlState.entityRef ?? null;
   const [scope, setScope] = useState<OffenderScope>('components');
   const [filter, setFilter] = useState<OffenderSignalFilter>('all');
-  const [testFilter, setTestFilter] = useState<OffenderTestFilter>('all');
+  const [testFilter, setTestFilter] = useState<OffenderTestFilter>('prod');
   const [searchQuery, setSearchQuery] = useState('');
   const traceLensView: TraceLensView = adviceLensActive ? 'recommendations' : 'offenders';
   const [activePlan, setActivePlan] = useState<ActivePlan>(null);

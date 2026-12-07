@@ -79,6 +79,81 @@ describe('buildResilienceRecommendations', () => {
 
     expect(recommendations.some(r => r.kind === 'add-circuit-breaker')).toBe(false);
   });
+
+  it('skips circuit-breaker recommendations for in-process structural container/module targets', () => {
+    const monorepoContainerSchema: SystemSchema = {
+      name: 'Monorepo',
+      version: '1.0.0',
+      level: 'container',
+      entityRef: 'app',
+      nodes: [
+        { entityRef: 'app/web', name: 'Web App', type: 'web-app' },
+        { entityRef: 'app/worker', name: 'Worker', type: 'background-worker' },
+        { entityRef: 'app/shared', name: 'Shared Core', type: 'container' },
+      ],
+      dependencies: [
+        { from: 'app/web', to: 'app/shared', type: 'direct-call' },
+        { from: 'app/worker', to: 'app/shared', type: 'direct-call' },
+      ],
+    };
+
+    const recommendations = buildResilienceRecommendations({
+      schema: monorepoContainerSchema,
+      spofs: ['app/shared'],
+      heat: new Map([['app/shared', 0.8]]),
+      propagationStoppedAt: [],
+      integrityHeat: new Map(),
+      faultNodeIds: [],
+    });
+
+    expect(recommendations.some(r => r.kind === 'add-circuit-breaker')).toBe(false);
+  });
+
+  it('caps timeout/fallback recommendation actions and skips nodes without outbound network dependencies', () => {
+    const manyServicesSchema: SystemSchema = {
+      name: 'Estate',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [
+        { entityRef: 'app/db', name: 'Shared DB', type: 'database' },
+        ...Array.from({ length: 7 }, (_, i) => ({
+          entityRef: `app/svc-${i + 1}`,
+          name: `Service ${i + 1}`,
+          type: 'microservice' as const,
+        })),
+        { entityRef: 'app/local-only', name: 'Local Only', type: 'microservice' },
+        { entityRef: 'app/local-mod', name: 'Local Module', type: 'container' },
+      ],
+      dependencies: [
+        ...Array.from({ length: 7 }, (_, i) => ({
+          from: `app/svc-${i + 1}`,
+          to: 'app/db',
+          type: 'read-write' as const,
+        })),
+        { from: 'app/local-only', to: 'app/local-mod', type: 'direct-call' },
+      ],
+    };
+
+    const heat = new Map<string, number>([
+      ['app/local-only', 0.99],
+      ...Array.from({ length: 7 }, (_, i) => [`app/svc-${i + 1}`, 0.9 - i * 0.02] as const),
+    ]);
+
+    const recommendations = buildResilienceRecommendations({
+      schema: manyServicesSchema,
+      spofs: [],
+      heat,
+      propagationStoppedAt: [],
+      integrityHeat: new Map(),
+      faultNodeIds: [],
+    });
+
+    const timeoutRec = recommendations.find(r => r.kind === 'review-timeouts-fallbacks');
+    expect(timeoutRec).toBeDefined();
+    expect(timeoutRec!.actions).toHaveLength(5);
+    expect(timeoutRec!.detail).toContain('(+2 more)');
+    expect(timeoutRec!.actions.some(a => a.targetEntityRef === 'app/local-only')).toBe(false);
+  });
 });
 
 describe('buildRecommendations', () => {

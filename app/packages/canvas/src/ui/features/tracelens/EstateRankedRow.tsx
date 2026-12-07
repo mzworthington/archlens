@@ -1,3 +1,4 @@
+import { isResilienceSimulationDiagramLevel } from '@archlens/core/recommendations';
 import { classifyHotspotScoreTrend, formatHotspotScoreTrend } from '@archlens/core/forensics';
 import type {
   EstateRecommendation,
@@ -34,12 +35,14 @@ function rowBorder(level: ConcernLevel): string {
 export function EstateRankedRow({
   item,
   rank,
+  showChaosColumn = true,
   onOpen,
   onSimulate,
   onAction,
 }: {
   item: RankedEstateItem;
   rank: number;
+  showChaosColumn?: boolean;
   onOpen: (item: RankedEstateItem) => void;
   onSimulate: (offender: RankedOffender) => void;
   onAction: (action: EstateRecommendation['actions'][number], item: RankedEstateItem) => void;
@@ -58,6 +61,8 @@ export function EstateRankedRow({
     recommendation.kind.startsWith('refactor-') ? 'REFACTOR' : null,
     offender?.classifications.includes('hotspot') ? 'HOT' : null,
     offender?.classifications.includes('knowledge-silo') ? 'SILO' : null,
+    offender?.isBusFactorRisk ? 'BUS FACTOR' : null,
+    offender && (offender.hiddenCouplingCount ?? 0) > 0 ? 'COUPLED' : null,
     offender?.isResilienceSpof ? 'SPOF' : null,
     offender?.onResilienceCriticalPath ? 'BLAST' : null,
     item.isFallback ? 'FORENSICS' : null,
@@ -67,9 +72,14 @@ export function EstateRankedRow({
       ? classifyHotspotScoreTrend(offender.hotspotScoreByWeek)
       : null;
 
+  const canSimulate = Boolean(offender && isResilienceSimulationDiagramLevel(offender.schemaLevel));
+  const gridCols = showChaosColumn
+    ? 'grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_5.5rem]'
+    : 'grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)]';
+
   return (
     <div
-      className={`w-full grid grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_5.5rem] gap-3 items-center rounded-xl border bg-navy/60 px-3 py-3 transition-colors ${rowBorder(concernLevel)}`}
+      className={`w-full grid ${gridCols} gap-3 items-center rounded-xl border bg-navy/60 px-3 py-3 transition-colors ${rowBorder(concernLevel)}`}
       data-testid={`estate-row-${recommendation.id}`}
     >
       <button
@@ -80,9 +90,23 @@ export function EstateRankedRow({
       >
         <span className="font-mono text-xs text-slate-500 tabular-nums">#{rank}</span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-white">{recommendation.title}</p>
+          <p className="truncate text-sm font-semibold text-white">
+            {offender?.name ?? recommendation.targetName}
+          </p>
           <p className="truncate font-mono text-[10px] text-slate-500">
-            {recommendation.targetName} · {recommendation.kind}
+            {offender
+              ? [
+                  offender.parentLabel,
+                  offender.type,
+                  offender.complexity != null ? `cc ${offender.complexity}` : null,
+                  offender.cognitiveComplexity != null
+                    ? `cog ${offender.cognitiveComplexity}`
+                    : null,
+                  offender.churn != null ? `churn ${offender.churn}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : `${recommendation.title} · ${recommendation.kind}`}
           </p>
           {offender?.chaosRiskLabel ? (
             <p
@@ -144,7 +168,11 @@ export function EstateRankedRow({
           ))}
           <span className="font-mono text-[10px] text-slate-500 truncate">
             {[
+              offender && (offender.fanInCount ?? 0) > 0 ? `fan-in ${offender.fanInCount}` : null,
               offender && offender.dependencyCount > 0 ? `deps ${offender.dependencyCount}` : null,
+              offender && (offender.hiddenCouplingCount ?? 0) > 0
+                ? `coupled ${offender.hiddenCouplingCount}`
+                : null,
               recommendation.evidence.compositeRiskScore != null
                 ? `risk ${recommendation.evidence.compositeRiskScore.toFixed(2)}`
                 : null,
@@ -154,7 +182,7 @@ export function EstateRankedRow({
           </span>
         </div>
       </button>
-      {offender ? (
+      {canSimulate && offender ? (
         <button
           type="button"
           onClick={event => {
@@ -167,9 +195,9 @@ export function EstateRankedRow({
         >
           Simulate
         </button>
-      ) : (
+      ) : showChaosColumn ? (
         <span className="justify-self-end" />
-      )}
+      ) : null}
       {recommendation.actions.length > 0 ? (
         <div className="col-span-full flex flex-wrap gap-2 pt-1">
           {recommendation.actions.slice(0, 2).map(action => (

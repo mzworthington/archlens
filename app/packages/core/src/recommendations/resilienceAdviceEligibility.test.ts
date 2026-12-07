@@ -111,6 +111,27 @@ describe('isResilienceAdviceTarget', () => {
     expect(isThirdPartyDependency(contextSchema, 'shop/gateway')).toBe(true);
     expect(isThirdPartyDependency(contextSchema, 'shop/api')).toBe(false);
   });
+
+  it('excludes external proxy nodes even when their node type is an application role', () => {
+    const schemaWithProxy: SystemSchema = {
+      name: 'Analysis Service Components',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [
+        { entityRef: 'archlens/analysis', name: 'Analysis', type: 'microservice' },
+        {
+          entityRef: 'archlens/iac',
+          name: 'Iac (External)',
+          type: 'microservice',
+          external: true,
+        },
+      ],
+      dependencies: [],
+    };
+
+    expect(isResilienceAdviceTarget(schemaWithProxy, 'archlens/analysis')).toBe(true);
+    expect(isResilienceAdviceTarget(schemaWithProxy, 'archlens/iac')).toBe(false);
+  });
 });
 
 describe('resolveAdviceApplicability', () => {

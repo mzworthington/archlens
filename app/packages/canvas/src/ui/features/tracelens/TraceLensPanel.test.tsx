@@ -228,7 +228,7 @@ describe('TraceLensPanel', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /Search offenders/i }), {
       target: { value: 'DB Layer' },
     });
-    expect(screen.getByText(/DB Layer ·/)).toBeInTheDocument();
+    expect(screen.getByText('DB Layer')).toBeInTheDocument();
     expect(screen.queryByTestId('simulate-failure-app/canvas/ok')).not.toBeInTheDocument();
   });
 
