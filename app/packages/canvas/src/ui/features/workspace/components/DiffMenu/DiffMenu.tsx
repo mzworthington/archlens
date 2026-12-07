@@ -12,8 +12,15 @@ interface DiffMenuProps {
 
 export const DiffMenu: React.FC<DiffMenuProps> = ({ isOpen, onClose }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const { diff, loading, hasChanges, handleRevert, handleCommit, previewCollabVsDisk } =
-    useDiffMenu(isOpen, onClose);
+  const {
+    diff,
+    loading,
+    hasChanges,
+    traceLensRisk,
+    handleRevert,
+    handleCommit,
+    previewCollabVsDisk,
+  } = useDiffMenu(isOpen, onClose);
   useModalFocusTrap(isOpen, dialogRef, onClose);
 
   return (
@@ -78,6 +85,40 @@ export const DiffMenu: React.FC<DiffMenuProps> = ({ isOpen, onClose }) => {
                 ) : (
                   diff && (
                     <>
+                      {traceLensRisk && traceLensRisk.changedRiskNodes.length > 0 ? (
+                        <div
+                          className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3.5 space-y-2"
+                          data-testid="diff-tracelens-risk"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                              TraceLens risk in changed nodes
+                            </span>
+                            <span className="font-mono text-[10px] text-amber-200/80">
+                              {traceLensRisk.hotspotCount} hotspot · {traceLensRisk.busFactorCount}{' '}
+                              bus factor · {traceLensRisk.hiddenCouplingCount} hidden coupling
+                            </span>
+                          </div>
+                          <ul className="space-y-1">
+                            {traceLensRisk.changedRiskNodes.slice(0, 5).map(node => (
+                              <li
+                                key={node.entityRef}
+                                className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-200"
+                              >
+                                <span className="truncate">{node.name}</span>
+                                <span className="shrink-0 text-amber-200/90">
+                                  score {Math.round(node.refactorScore)}
+                                  {node.isHotspot ? ' · HOT' : ''}
+                                  {node.isBusFactorRisk ? ' · BUS FACTOR' : ''}
+                                  {node.hiddenCouplingCount > 0
+                                    ? ` · COUPLED(${node.hiddenCouplingCount})`
+                                    : ''}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
                       <DiffNodesSection diff={diff} />
                       <DiffDepsSection diff={diff} />
                     </>

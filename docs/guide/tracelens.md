@@ -82,10 +82,16 @@ On the estate list and in Explorer, then TraceLens, the sparkline next to a hots
 
 The **Trend dashboard** on a selected node shows the hotspot score sparkline first, then weekly commit churn, then the author and complexity histograms.
 
-| Tab            | Content                                                                                                                                                                                                                                                                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **TraceLens**  | Ranked **Worst offenders**, as components or containers, filtered by hotspots, silos, or refactor. Click a row for a **refactor plan** slide-over. The slide-over shows the boundary, the heuristics breakdown, the ownership, and the rationale. **Open on Canvas** turns on guided navigation. That navigation uses coupling focus and boundary highlights. |
-| **AdviceLens** | Estate-wide recommendations. See [AdviceLens](./advicelens.md).                                                                                                                                                                                                                                                                                               |
+| Tab            | Content                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **TraceLens**  | Ranked **Worst offenders**, as components or containers, filtered by hotspots, heating, silos, bus factor, coupled, or refactor, and sorted by priority, refactor score, 30-day churn, fan-in, or hidden coupling. Click a row for a **refactor plan** slide-over showing the boundary, heuristics breakdown, incoming callers, clickable coupled files, ownership, and a **Copy refactor brief** action. |
+| **AdviceLens** | Estate-wide recommendations at `/workspace?lens=advicelens`. See [AdviceLens](./advicelens.md).                                                                                                                                                                                                                                                                                                           |
+
+### Precomputed index and shareable views
+
+- **Fast estate loading:** CLI scans, bundled samples, and remote catalog publishes emit `tracelens-index.json` alongside blueprint YAML files so TraceLens loads scoped estates in a single request and falls back to batched YAML loading when no index exists.
+- **Shareable URLs:** scope, filter, code-scope, and sort selections persist in query parameters such as `?lens=tracelens&scope=containers&filter=bus-factor&sort=fan-in`.
+- **Diff risk summary:** both `archlens diff`—including `--format=markdown` for pull-request comments—and the Canvas **Diff** drawer surface TraceLens `HOT`, `BUS FACTOR`, and `COUPLED` signals on added or modified nodes.
 
 ### Heuristics and scoring
 

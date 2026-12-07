@@ -10,6 +10,7 @@ import {
 } from './argvFlags';
 import type {
   DiffCliPlan,
+  DiffOutputFormat,
   PublishCliPlan,
   ResilienceCliPlan,
   ValidateCliPlan,
@@ -33,6 +34,14 @@ export function parseValidateArgv(argv: string[]): ValidateCliPlan {
   };
 }
 
+function parseDiffOutputFormat(argv: string[]): DiffOutputFormat {
+  const formatFlag = flagValue(argv, '--format')?.toLowerCase();
+  if (formatFlag === 'markdown' || formatFlag === 'md' || argv.includes('--markdown')) {
+    return 'markdown';
+  }
+  return parseOutputFormat(argv);
+}
+
 export function parseDiffArgv(argv: string[]): DiffCliPlan {
   const rest = argv[0] === 'diff' ? argv.slice(1) : argv;
   const positional = positionalArgs(rest);
@@ -41,7 +50,7 @@ export function parseDiffArgv(argv: string[]): DiffCliPlan {
   return {
     baselinePath,
     currentPath,
-    format: parseOutputFormat(rest),
+    format: parseDiffOutputFormat(rest),
   };
 }
 

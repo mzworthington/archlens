@@ -56,6 +56,11 @@ describe('parseDiffArgv', () => {
     expect(plan.baselinePath).toBe('old');
     expect(plan.currentPath).toBe('new');
   });
+
+  it('parses markdown format flags', () => {
+    expect(parseDiffArgv(['diff', '--format=markdown']).format).toBe('markdown');
+    expect(parseDiffArgv(['diff', '--markdown']).format).toBe('markdown');
+  });
 });
 
 describe('parseArchlensCommand', () => {

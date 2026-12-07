@@ -313,4 +313,56 @@ describe('DiffMenu Component', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(mockOnClose).toHaveBeenCalled();
   });
+
+  it('displays TraceLens risk summary for modified or added nodes with forensics', async () => {
+    useBlueprintStore.setState({
+      loadedSystems: [
+        {
+          path: 'blueprints/cli.yaml',
+          name: 'CLI System',
+          schema: {
+            name: 'CLI System',
+            version: '1.0.0',
+            level: 'container' as const,
+            nodes: [
+              {
+                entityRef: 'cli/hub',
+                name: 'Hub',
+                type: 'microservice' as const,
+                forensics: {
+                  hotspotScore: 0.8,
+                  complexity: 16,
+                  churn: 10,
+                  topAuthorPercent: 1,
+                  classifications: ['hotspot'],
+                },
+              },
+              { entityRef: 'cli/a', name: 'A', type: 'web-app' as const },
+              { entityRef: 'cli/b', name: 'B', type: 'web-app' as const },
+            ],
+            dependencies: [
+              { from: 'cli/a', to: 'cli/hub', type: 'direct-call' as const },
+              { from: 'cli/b', to: 'cli/hub', type: 'direct-call' as const },
+            ],
+          },
+        },
+      ],
+    });
+
+    computeSchemaDiff.mockResolvedValueOnce({
+      nodes: {
+        added: [{ entityRef: 'cli/hub', id: 'hub', name: 'Hub', type: 'microservice' }],
+        modified: [],
+        deleted: [],
+      },
+      dependencies: { added: [], deleted: [] },
+    });
+
+    render(<DiffMenu isOpen={true} onClose={mockOnClose} />);
+
+    const riskBanner = await screen.findByTestId('diff-tracelens-risk');
+    expect(riskBanner).toHaveTextContent('1 hotspot');
+    expect(riskBanner).toHaveTextContent('1 bus factor');
+    expect(riskBanner).toHaveTextContent('Hub');
+  });
 });

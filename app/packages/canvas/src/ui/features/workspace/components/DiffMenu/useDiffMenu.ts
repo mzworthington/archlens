@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { summarizeDiffTraceLensRisk } from '@archlens/core';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import type { SchemaDiff } from '../../../../../core';
 import {
@@ -120,5 +121,22 @@ export function useDiffMenu(isOpen: boolean, onClose: () => void) {
     isWorkspaceOpen: Boolean(isWorkspaceOpen),
   });
 
-  return { diff, loading, hasChanges, handleRevert, handleCommit, previewCollabVsDisk };
+  const traceLensRisk = useMemo(() => {
+    if (!diff || !hasChanges) return null;
+    const system = loadedSystems.find(s => s.path === currentFilePath);
+    if (!system) return null;
+    return summarizeDiffTraceLensRisk([{ relativePath: system.path, schema: system.schema }], {
+      files: [{ relativePath: system.path, status: 'modified', diff }],
+    });
+  }, [currentFilePath, diff, hasChanges, loadedSystems]);
+
+  return {
+    diff,
+    loading,
+    hasChanges,
+    traceLensRisk,
+    handleRevert,
+    handleCommit,
+    previewCollabVsDisk,
+  };
 }

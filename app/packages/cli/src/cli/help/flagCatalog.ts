@@ -67,10 +67,12 @@ export interface ValidateCliPlan {
   sinceCommit?: string;
 }
 
+export type DiffOutputFormat = OutputFormat | 'markdown';
+
 export interface DiffCliPlan {
   baselinePath: string;
   currentPath: string;
-  format: OutputFormat;
+  format: DiffOutputFormat;
 }
 
 export interface ResilienceCliPlan {
