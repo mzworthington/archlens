@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { isResilienceSimulationDiagramLevel } from '@archlens/core/recommendations';
 import { EstateRecommendationsPanel } from '../forensics/EstateRecommendationsPanel';
 import { RefactorPlanSlideOver } from '../forensics/RefactorPlanSlideOver';
@@ -14,6 +14,8 @@ import { useTraceLensActions } from './useTraceLensActions';
 import { useTraceLensPanelModel } from './useTraceLensPanelModel';
 import { TRACE_LENS_HERO } from '../../content/productOutcomes';
 
+const OFFENDERS_PAGE_SIZE = 50;
+
 export const TraceLensPanel: React.FC = () => {
   const model = useTraceLensPanelModel();
   const actions = useTraceLensActions(model);
@@ -27,6 +29,8 @@ export const TraceLensPanel: React.FC = () => {
     setFilter,
     testFilter,
     setTestFilter,
+    sortKey,
+    setSortKey,
     searchQuery,
     setSearchQuery,
     traceLensView,
@@ -39,6 +43,7 @@ export const TraceLensPanel: React.FC = () => {
     estateRanking,
     offenders,
     scopeOptions,
+    scopeLoadProgress,
     lookback,
     resolveSourceProvenance,
     setEntityScope,
@@ -59,6 +64,17 @@ export const TraceLensPanel: React.FC = () => {
     () => summarizeWorkspaceForensics(loadedSystems, { scopeEntityRef }),
     [loadedSystems, scopeEntityRef]
   );
+
+  const [visibleCount, setVisibleCount] = useState(OFFENDERS_PAGE_SIZE);
+  useEffect(() => {
+    setVisibleCount(OFFENDERS_PAGE_SIZE);
+  }, [scopeEntityRef, scope, filter, testFilter, sortKey, searchQuery]);
+
+  const visibleOffenders = useMemo(
+    () => offenders.slice(0, visibleCount),
+    [offenders, visibleCount]
+  );
+  const remainingOffenders = Math.max(0, offenders.length - visibleOffenders.length);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto blueprint-grid text-slate-100">
@@ -109,10 +125,23 @@ export const TraceLensPanel: React.FC = () => {
                 onFilterChange={setFilter}
                 testFilter={testFilter}
                 onTestFilterChange={setTestFilter}
+                sortKey={sortKey}
+                onSortKeyChange={setSortKey}
                 searchQuery={searchQuery}
                 onSearchQueryChange={setSearchQuery}
                 offenderCount={offenders.length}
               />
+
+              {scopeLoadProgress?.isLoading ? (
+                <div
+                  className="mb-4 flex items-center gap-2 rounded-xl border border-accent/20 bg-navy/80 px-3.5 py-2 text-xs font-mono text-accent"
+                  data-testid="tracelens-scope-loading"
+                >
+                  <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
+                  Loading scoped diagrams… ({scopeLoadProgress.loaded.toLocaleString()} /{' '}
+                  {scopeLoadProgress.total.toLocaleString()})
+                </div>
+              ) : null}
 
               {offenders.length === 0 ? (
                 <div className="rounded-xl border border-accent/10 bg-navy/80 px-5 py-10 text-center">
@@ -151,7 +180,7 @@ export const TraceLensPanel: React.FC = () => {
                     <span className="text-right">Signals</span>
                     {scope === 'containers' ? <span className="text-right">Chaos</span> : null}
                   </div>
-                  {offenders.map((item, index) => (
+                  {visibleOffenders.map((item, index) => (
                     <EstateRankedRow
                       key={`${item.recommendation.id}:${index}`}
                       item={item}
@@ -162,6 +191,19 @@ export const TraceLensPanel: React.FC = () => {
                       onAction={action => void handleRecommendationAction(action)}
                     />
                   ))}
+                  {remainingOffenders > 0 ? (
+                    <div className="pt-2 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount(count => count + OFFENDERS_PAGE_SIZE)}
+                        className="cursor-pointer rounded-xl border border-accent/25 bg-navy/80 px-4 py-2 text-xs font-mono uppercase tracking-wider text-accent hover:border-accent/50 transition-colors"
+                        data-testid="show-more-offenders"
+                      >
+                        Show {Math.min(OFFENDERS_PAGE_SIZE, remainingOffenders)} more (
+                        {remainingOffenders} remaining)
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               )}
             </>
@@ -177,6 +219,7 @@ export const TraceLensPanel: React.FC = () => {
           suggestions={activePlan.suggestions}
           recommendations={activePlan.recommendations}
           coupledFiles={activePlan.coupledFiles}
+          callers={activePlan.callers}
           resolveSourceProvenance={resolveSourceProvenance}
           onClose={clearActivePlan}
           onOpenCanvas={openPlanOnCanvas}

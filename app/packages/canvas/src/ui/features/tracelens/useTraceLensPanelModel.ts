@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { useShallow } from 'zustand/react/shallow';
 import { buildChaosRiskContextMap } from '@archlens/core/forensics';
@@ -6,6 +6,7 @@ import { useBlueprintStore } from '../../../application/store/store';
 import {
   filterRankedEstateItems,
   rankEstateItems,
+  sortRankedEstateItems,
 } from '../../../application/recommendations/buildEstateRecommendations';
 import { buildRefactorPlanForOffender } from '../../../application/forensics/build/buildRefactorPlan';
 import {
@@ -15,6 +16,7 @@ import {
   loadedSystemsHaveForensics,
   type OffenderScope,
   type OffenderSignalFilter,
+  type OffenderSortKey,
   type OffenderTestFilter,
   type RankedOffender,
 } from '../../../application/forensics/rankOffenders';
@@ -73,9 +75,83 @@ export function useTraceLensPanelModel() {
     ? parseAdviceLensUrl(location, search)
     : parseTraceLensUrl(location, search);
   const scopeEntityRef = urlState.entityRef ?? null;
-  const [scope, setScope] = useState<OffenderScope>('components');
-  const [filter, setFilter] = useState<OffenderSignalFilter>('all');
-  const [testFilter, setTestFilter] = useState<OffenderTestFilter>('prod');
+  const traceLensUrlState = adviceLensActive ? undefined : parseTraceLensUrl(location, search);
+  const [scope, setScopeState] = useState<OffenderScope>(
+    () => traceLensUrlState?.scope ?? 'components'
+  );
+  const manualScopeRef = useRef(Boolean(traceLensUrlState?.scope));
+  const [filter, setFilterState] = useState<OffenderSignalFilter>(
+    () => traceLensUrlState?.filter ?? 'all'
+  );
+  const [testFilter, setTestFilterState] = useState<OffenderTestFilter>(
+    () => traceLensUrlState?.testFilter ?? 'prod'
+  );
+  const [sortKey, setSortKeyState] = useState<OffenderSortKey>(
+    () => traceLensUrlState?.sortKey ?? 'default'
+  );
+
+  const syncFilterUrl = useCallback(
+    (next: {
+      scope?: OffenderScope;
+      filter?: OffenderSignalFilter;
+      testFilter?: OffenderTestFilter;
+      sortKey?: OffenderSortKey;
+    }) => {
+      if (adviceLensActive) return;
+      setLocation(
+        buildTraceLensUrl(scopeEntityRef, {
+          planEntityRef: urlState.planEntityRef,
+          showSource: urlState.showSource,
+          scope: next.scope ?? scope,
+          filter: next.filter ?? filter,
+          testFilter: next.testFilter ?? testFilter,
+          sortKey: next.sortKey ?? sortKey,
+        }),
+        { replace: true }
+      );
+    },
+    [
+      adviceLensActive,
+      filter,
+      scope,
+      scopeEntityRef,
+      setLocation,
+      sortKey,
+      testFilter,
+      urlState.planEntityRef,
+      urlState.showSource,
+    ]
+  );
+
+  const setScope = useCallback(
+    (nextScope: OffenderScope) => {
+      manualScopeRef.current = true;
+      setScopeState(nextScope);
+      syncFilterUrl({ scope: nextScope });
+    },
+    [syncFilterUrl]
+  );
+  const setFilter = useCallback(
+    (nextFilter: OffenderSignalFilter) => {
+      setFilterState(nextFilter);
+      syncFilterUrl({ filter: nextFilter });
+    },
+    [syncFilterUrl]
+  );
+  const setTestFilter = useCallback(
+    (nextTestFilter: OffenderTestFilter) => {
+      setTestFilterState(nextTestFilter);
+      syncFilterUrl({ testFilter: nextTestFilter });
+    },
+    [syncFilterUrl]
+  );
+  const setSortKey = useCallback(
+    (nextSortKey: OffenderSortKey) => {
+      setSortKeyState(nextSortKey);
+      syncFilterUrl({ sortKey: nextSortKey });
+    },
+    [syncFilterUrl]
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const traceLensView: TraceLensView = adviceLensActive ? 'recommendations' : 'offenders';
   const [activePlan, setActivePlan] = useState<ActivePlan>(null);
@@ -127,15 +203,27 @@ export function useTraceLensPanelModel() {
 
   const estateItems = useMemo(
     () =>
-      filterRankedEstateItems(estateRanking.items, {
-        scope,
-        scopeEntityRef,
-        systems: rankingSystems,
-        filter,
-        testFilter,
-        query: searchQuery,
-      }),
-    [estateRanking.items, scope, scopeEntityRef, rankingSystems, filter, testFilter, searchQuery]
+      sortRankedEstateItems(
+        filterRankedEstateItems(estateRanking.items, {
+          scope,
+          scopeEntityRef,
+          systems: rankingSystems,
+          filter,
+          testFilter,
+          query: searchQuery,
+        }),
+        sortKey
+      ),
+    [
+      estateRanking.items,
+      scope,
+      scopeEntityRef,
+      rankingSystems,
+      filter,
+      testFilter,
+      searchQuery,
+      sortKey,
+    ]
   );
 
   const scopeOptions = useMemo(
@@ -143,14 +231,29 @@ export function useTraceLensPanelModel() {
     [rankingSystems, workspaceCatalog, ranked]
   );
 
+  useEffect(() => {
+    if (manualScopeRef.current || loadedSystems.length === 0) return;
+    const hasComponentDiagrams = loadedSystems.some(
+      system => system.schema.level === 'component' || system.schema.level === 'code'
+    );
+    const hasContainerDiagrams = loadedSystems.some(
+      system => system.schema.level === 'container' || system.schema.level === 'context'
+    );
+    if (!hasComponentDiagrams && hasContainerDiagrams) {
+      setScopeState('containers');
+    } else if (hasComponentDiagrams && !scopeEntityRef) {
+      setScopeState('components');
+    }
+  }, [loadedSystems, scopeEntityRef]);
+
   useTraceLensScopeFromUrl({
     scopeEntityRef,
     workspaceCatalog,
     loadedSystems,
-    setScope,
+    setScope: setScopeState,
   });
 
-  useTraceLensScopeLoad({
+  const scopeLoadProgress = useTraceLensScopeLoad({
     scopeEntityRef,
     hasScope,
     isWorkspaceOpen,
@@ -228,6 +331,8 @@ export function useTraceLensPanelModel() {
     setFilter,
     testFilter,
     setTestFilter,
+    sortKey,
+    setSortKey,
     searchQuery,
     setSearchQuery,
     traceLensView,
@@ -241,6 +346,7 @@ export function useTraceLensPanelModel() {
     estateRanking,
     offenders,
     scopeOptions,
+    scopeLoadProgress,
     refactorPlanOptions,
     lookback,
     resolveSourceProvenance,

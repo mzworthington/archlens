@@ -4,6 +4,7 @@ import {
   computeEffectiveRefactorScore,
   computeRefactorScore,
   describeChaosRiskContext,
+  isHiddenTemporalCoupling,
   type ChaosRefactorContext,
 } from '@archlens/core/forensics';
 import { evaluateForensicsConcern, type LoadedSystemRef, type RankedOffender } from './concern';
@@ -46,9 +47,8 @@ export function toRankedOffender(
     dependency => dependency.to === node.entityRef
   ).length;
   const importedPaths = new Set((forensics.importedFiles ?? []).map(file => file.path));
-  const hiddenCouplingCount = (forensics.coupledFiles ?? []).filter(
-    coupled =>
-      !importedPaths.has(coupled.path) && (coupled.score >= 0.4 || coupled.sharedCommits >= 2)
+  const hiddenCouplingCount = (forensics.coupledFiles ?? []).filter(coupled =>
+    isHiddenTemporalCoupling(coupled, importedPaths)
   ).length;
   const effectiveComplexity = Math.max(
     forensics.complexity ?? 0,

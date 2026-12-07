@@ -27,6 +27,159 @@ export type EnsureSystemLoadedDeps = {
 /** In-flight loads keyed by path so concurrent navigations coalesce. */
 const inflightLoads = new Map<string, Promise<boolean>>();
 
+const BATCH_FETCH_CONCURRENCY = 24;
+
+function resolveSystemName(
+  schema: SystemSchema,
+  catalogEntry: WorkspaceCatalogEntry | undefined,
+  path: string
+): string {
+  return (
+    schema.name ||
+    catalogEntry?.name ||
+    path
+      .split('/')
+      .pop()!
+      .replace(/\.ya?ml$/, '')
+  );
+}
+
+function buildContextStubIfNeeded(
+  path: string,
+  catalogEntry: WorkspaceCatalogEntry | undefined,
+  workspaceCatalog: readonly WorkspaceCatalogEntry[],
+  existingPaths: ReadonlySet<string>
+): { path: string; schema: SystemSchema } | null {
+  const contextEntry =
+    (catalogEntry?.parentEntityRef
+      ? workspaceCatalog.find(
+          e => e.level === 'context' && e.entityRef === catalogEntry.parentEntityRef
+        )
+      : undefined) ||
+    workspaceCatalog.find(
+      e => e.level === 'context' && path.startsWith(`${e.path.split('/')[0]}/`)
+    ) ||
+    workspaceCatalog.find(e => e.level === 'context');
+
+  if (!contextEntry || existingPaths.has(contextEntry.path) || path === contextEntry.path) {
+    return null;
+  }
+
+  return {
+    path: contextEntry.path,
+    schema: {
+      name: contextEntry.name,
+      version: systemSchemaPublicUrl(),
+      level: 'context',
+      entityRef: contextEntry.entityRef,
+      nodes: contextEntry.nodeEntityRefs.map(entityRef => ({
+        entityRef,
+        type: 'software-system',
+        name: entityRef,
+      })),
+      dependencies: [],
+    },
+  };
+}
+
+/**
+ * Fetch, parse, resolve, and commit a batch of workspace files in one store update.
+ * Avoids O(N^2) entity-ref resolution and per-file re-renders on large scopes.
+ */
+export async function ensureSystemsLoadedBatch(
+  paths: readonly string[],
+  deps: EnsureSystemLoadedDeps,
+  isCancelled?: () => boolean
+): Promise<number> {
+  const { get, set, logger, workspacePort, workingCopyPort } = deps;
+  const alreadyLoaded = new Set(get().loadedSystems.map(s => s.path));
+  const pendingPaths = paths.filter(path => !alreadyLoaded.has(path));
+  if (pendingPaths.length === 0) return 0;
+
+  const parsed: Array<{ path: string; name: string; schema: SystemSchema }> = [];
+  let nextIndex = 0;
+
+  const worker = async () => {
+    while (nextIndex < pendingPaths.length) {
+      if (isCancelled?.()) return;
+      const path = pendingPaths[nextIndex];
+      nextIndex += 1;
+      if (!path) continue;
+
+      try {
+        const catalogEntry = get().workspaceCatalog.find(e => e.path === path);
+        const content = await workspacePort.readFile(path);
+        const schema = parseSchemaFromYaml(content);
+        parsed.push({
+          path,
+          name: resolveSystemName(schema, catalogEntry, path),
+          schema,
+        });
+      } catch (err) {
+        logger.error('Failed to lazy-load workspace system', err, { path });
+      }
+    }
+  };
+
+  const workerCount = Math.min(BATCH_FETCH_CONCURRENCY, pendingPaths.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  if (isCancelled?.() || parsed.length === 0) return 0;
+
+  const { loadedSystems, workspaceCatalog, workspaceName } = get();
+  const filesForResolve: Array<{ path: string; schema: SystemSchema }> = [
+    ...loadedSystems.map(s => ({ path: s.path, schema: s.schema })),
+    ...parsed.map(p => ({ path: p.path, schema: p.schema })),
+  ];
+  const existingPaths = new Set(filesForResolve.map(f => f.path));
+
+  for (const item of parsed) {
+    const catalogEntry = workspaceCatalog.find(e => e.path === item.path);
+    const stub = buildContextStubIfNeeded(item.path, catalogEntry, workspaceCatalog, existingPaths);
+    if (stub) {
+      filesForResolve.unshift(stub);
+      existingPaths.add(stub.path);
+    }
+  }
+
+  const resolved = resolveWorkspaceEntityRefs(filesForResolve, workspaceName);
+  const candidates: LoadedSystem[] = parsed.map(item => ({
+    path: item.path,
+    name: item.name,
+    schema: resolved.schemas[item.path] || item.schema,
+  }));
+
+  const { systems } = await applyDiskFirstDraftResolution(
+    candidates,
+    resolved,
+    workingCopyPort,
+    logger
+  );
+  if (isCancelled?.() || systems.length === 0) return 0;
+
+  const nextLoaded = [...get().loadedSystems];
+  const loadedPathSet = new Set(nextLoaded.map(s => s.path));
+  let added = 0;
+  for (const system of systems) {
+    if (!loadedPathSet.has(system.path)) {
+      nextLoaded.push(system);
+      loadedPathSet.add(system.path);
+      added += 1;
+    }
+  }
+
+  const nextNodeRefMap = { ...get().nodeRefMap, ...resolved.nodeRefMap };
+  for (const system of systems) {
+    nextNodeRefMap[system.path] = resolved.nodeRefMap[system.path] || {};
+  }
+
+  set({
+    loadedSystems: nextLoaded,
+    nodeRefMap: nextNodeRefMap,
+  });
+  logger.info('Batch-loaded workspace systems', { count: added });
+  return added;
+}
+
 /**
  * Parse, resolve and draft-reconcile a single workspace file into `loadedSystems`.
  * No-ops when already cached. Returns false if the file cannot be loaded.

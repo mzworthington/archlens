@@ -474,4 +474,58 @@ describe('loadedSystemsHaveForensics', () => {
     const containerRanked = rankForensicsOffenders(systems, 'containers', 'all');
     expect(containerRanked.map(r => r.entityRef)).toEqual(['app/core']);
   });
+
+  it('computes fanInCount, hiddenCouplingCount, and isBusFactorRisk and filters by bus-factor and coupled', () => {
+    const systems = [
+      {
+        path: 'c.yaml',
+        name: 'c',
+        schema: {
+          ...componentSchema([
+            {
+              entityRef: 'a/caller-1',
+              name: 'Caller 1',
+              type: 'component',
+              forensics: { hotspotScore: 0.1, complexity: 2, churn: 1 },
+            },
+            {
+              entityRef: 'a/caller-2',
+              name: 'Caller 2',
+              type: 'component',
+              forensics: { hotspotScore: 0.1, complexity: 2, churn: 1 },
+            },
+            {
+              entityRef: 'a/hub',
+              name: 'Solo Hub',
+              type: 'component',
+              forensics: {
+                hotspotScore: 0.4,
+                complexity: 14,
+                churn: 6,
+                topAuthorPercent: 0.9,
+                coupledFiles: [
+                  { path: 'src/imported.ts', score: 0.7, sharedCommits: 4 },
+                  { path: 'src/hidden-peer.ts', score: 0.65, sharedCommits: 3 },
+                ],
+                importedFiles: [{ path: 'src/imported.ts', kind: 'direct' }],
+              },
+            },
+          ]),
+          dependencies: [
+            { from: 'a/caller-1', to: 'a/hub', type: 'direct-call' as const },
+            { from: 'a/caller-2', to: 'a/hub', type: 'direct-call' as const },
+          ],
+        },
+      },
+    ];
+
+    const busFactor = rankForensicsOffenders(systems, 'components', 'bus-factor');
+    expect(busFactor.map(r => r.entityRef)).toEqual(['a/hub']);
+    expect(busFactor[0]!.fanInCount).toBe(2);
+    expect(busFactor[0]!.isBusFactorRisk).toBe(true);
+    expect(busFactor[0]!.hiddenCouplingCount).toBe(1);
+
+    const coupled = rankForensicsOffenders(systems, 'components', 'coupled');
+    expect(coupled.map(r => r.entityRef)).toEqual(['a/hub']);
+  });
 });

@@ -64,6 +64,10 @@ export function matchesOffenderSignalFilter(
       return isHeatingOffender(offender);
     case 'silos':
       return isSiloOffender(offender);
+    case 'bus-factor':
+      return offender.isBusFactorRisk === true;
+    case 'coupled':
+      return (offender.hiddenCouplingCount ?? 0) > 0;
   }
 }
 

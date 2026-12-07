@@ -1,5 +1,5 @@
-import React from 'react';
-import { Code, ShieldAlert } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, Code, Copy, ShieldAlert } from 'lucide-react';
 import type { SourceProvenance } from '@archlens/core';
 import type { CoupledFileForensics } from '@archlens/core';
 import type {
@@ -8,6 +8,10 @@ import type {
   RefactorSuggestion,
 } from '@archlens/core/forensics';
 import type { Recommendation } from '@archlens/core/recommendations';
+import {
+  formatRefactorBriefMarkdown,
+  type RefactorCallerRef,
+} from '../../../application/forensics/build/buildRefactorPlan';
 import { RecommendationsList } from '../recommendations/RecommendationsList';
 import type { RankedOffender } from '../../../application/forensics/rankOffenders';
 import { useBlueprintStore } from '../../../application/store/store';
@@ -44,7 +48,8 @@ export interface RefactorPlanSlideOverProps {
   ownership?: OwnershipBreakdown;
   suggestions?: RefactorSuggestion[];
   recommendations?: Recommendation[];
-  coupledFiles?: CoupledFileForensics[];
+  coupledFiles?: Array<CoupledFileForensics & { isHidden?: boolean }>;
+  callers?: readonly RefactorCallerRef[];
   resolveSourceProvenance?: (entityRef: string) => SourceProvenance | undefined;
   onClose: () => void;
   onOpenCanvas: () => void;
@@ -61,6 +66,7 @@ export const RefactorPlanSlideOver: React.FC<RefactorPlanSlideOverProps> = ({
   suggestions = [],
   recommendations = [],
   coupledFiles = [],
+  callers = [],
   resolveSourceProvenance,
   onClose,
   onOpenCanvas,
@@ -70,7 +76,12 @@ export const RefactorPlanSlideOver: React.FC<RefactorPlanSlideOverProps> = ({
   applyAsDraftHint,
 }) => {
   const openSourceCodeDialog = useBlueprintStore(state => state.openSourceCodeDialog);
+  const [copiedBrief, setCopiedBrief] = useState(false);
   const offenderFilepath = boundary.members.find(m => m.entityRef === offender.entityRef)?.filepath;
+  const recommendationTitles = new Set(recommendations.map(rec => rec.title.trim().toLowerCase()));
+  const uniqueSuggestions = suggestions.filter(
+    suggestion => !recommendationTitles.has(suggestion.title.trim().toLowerCase())
+  );
 
   const scrollToSection = (sectionId: string) => {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -78,6 +89,22 @@ export const RefactorPlanSlideOver: React.FC<RefactorPlanSlideOverProps> = ({
 
   const openSource = (filepath: string, entityRef: string) => {
     openSourceCodeDialog(filepath, resolveSourceProvenance?.(entityRef));
+  };
+
+  const handleCopyBrief = () => {
+    const markdown = formatRefactorBriefMarkdown({
+      offender,
+      boundary,
+      ownership,
+      suggestions: uniqueSuggestions,
+      coupledFiles,
+      callers,
+      recommendations,
+    });
+    void navigator.clipboard?.writeText(markdown).then(() => {
+      setCopiedBrief(true);
+      window.setTimeout(() => setCopiedBrief(false), 2000);
+    });
   };
 
   return (
@@ -226,13 +253,13 @@ export const RefactorPlanSlideOver: React.FC<RefactorPlanSlideOverProps> = ({
             </section>
           ) : null}
 
-          {suggestions.length > 0 ? (
+          {uniqueSuggestions.length > 0 ? (
             <section>
               <h3 className="font-mono text-[10px] uppercase tracking-wider text-slate-500 mb-2">
                 Suggested actions
               </h3>
               <ul className="space-y-2" data-testid="refactor-suggestions">
-                {suggestions.map(suggestion => (
+                {uniqueSuggestions.map(suggestion => (
                   <li
                     key={suggestion.kind}
                     className="rounded-lg border border-violet-900/40 bg-violet-950/20 px-3 py-2.5"
@@ -263,6 +290,30 @@ export const RefactorPlanSlideOver: React.FC<RefactorPlanSlideOverProps> = ({
                   </li>
                 ))}
               </ul>
+            </section>
+          ) : null}
+
+          {callers.length > 0 ? (
+            <section>
+              <h3 className="font-mono text-[10px] uppercase tracking-wider text-slate-500 mb-2">
+                Incoming callers ({callers.length})
+              </h3>
+              <div className="flex flex-wrap gap-1.5" data-testid="refactor-callers">
+                {callers.slice(0, 8).map(caller => (
+                  <span
+                    key={caller.entityRef}
+                    className="rounded-lg border border-slate-800 bg-slate-950/60 px-2 py-1 text-[11px] font-mono text-slate-300"
+                    title={caller.entityRef}
+                  >
+                    {caller.name}
+                  </span>
+                ))}
+                {callers.length > 8 ? (
+                  <span className="px-1.5 py-1 text-[11px] font-mono text-slate-500">
+                    +{callers.length - 8} more
+                  </span>
+                ) : null}
+              </div>
             </section>
           ) : null}
 
@@ -338,22 +389,51 @@ export const RefactorPlanSlideOver: React.FC<RefactorPlanSlideOverProps> = ({
               </h3>
               <div className="space-y-1.5" data-testid="refactor-coupled-files">
                 {coupledFiles.slice(0, 8).map(coupled => (
-                  <div
+                  <button
                     key={coupled.path}
-                    className="text-[11px] font-mono text-slate-400 bg-slate-950/40 rounded-lg px-2.5 py-1 border border-slate-900 truncate"
-                    title={`${coupled.path} - coupling score ${coupled.score.toFixed(2)}`}
+                    type="button"
+                    onClick={() => openSource(coupled.path, offender.entityRef)}
+                    className="w-full flex items-center justify-between gap-2 text-[11px] font-mono text-slate-300 hover:text-accent bg-slate-950/40 hover:bg-slate-900/60 rounded-lg px-2.5 py-1.5 border border-slate-900 hover:border-accent/30 transition-colors text-left"
+                    title={`View ${coupled.path} - coupling score ${coupled.score.toFixed(2)}${coupled.isHidden ? ' (no direct import)' : ''}`}
+                    data-testid={`coupled-file-${coupled.path}`}
                   >
-                    {coupled.path}{' '}
-                    <span className="text-slate-500">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <Code className="w-3 h-3 shrink-0 text-accent/70" />
+                      <span className="truncate">{coupled.path}</span>
+                    </span>
+                    <span className="shrink-0 flex items-center gap-1.5 text-slate-500">
+                      {coupled.isHidden ? (
+                        <span className="rounded border border-amber-800/50 bg-amber-950/40 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-300">
+                          Hidden
+                        </span>
+                      ) : null}
                       {coupled.score.toFixed(2)} · {coupled.sharedCommits}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </section>
           ) : null}
 
           <div className="flex flex-col gap-2 pt-2">
+            <button
+              type="button"
+              onClick={handleCopyBrief}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950/60 text-slate-200 hover:border-accent/40 hover:text-white px-4 py-2 text-xs font-mono uppercase tracking-wider transition-colors"
+              data-testid="copy-refactor-brief"
+            >
+              {copiedBrief ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  Copied refactor brief
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy refactor brief
+                </>
+              )}
+            </button>
             {onSimulateFailure ? (
               <button
                 type="button"

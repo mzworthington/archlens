@@ -647,4 +647,178 @@ describe('TraceLensPanel', () => {
     expect(screen.queryByText(/Re-scan with git/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/structure-only/i)).not.toBeInTheDocument();
   });
+
+  it('auto-defaults to Containers when only container diagrams are loaded and shows Simulate only there', () => {
+    useBlueprintStore.setState({
+      isWorkspaceOpen: true,
+      loadedSystems: [
+        {
+          path: 'shop/containers.yaml',
+          name: 'Shop Containers',
+          schema: {
+            name: 'Shop Containers',
+            version: '1.0.0',
+            level: 'container',
+            entityRef: 'shop',
+            dependencies: [],
+            nodes: [
+              {
+                entityRef: 'shop/api',
+                name: 'Shop API',
+                type: 'microservice',
+                forensics: {
+                  hotspotScore: 0.8,
+                  complexity: 20,
+                  churn: 10,
+                  classifications: ['hotspot'],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const { hook } = memoryLocation({ path: '/workspace?lens=tracelens' });
+    render(
+      <Router hook={hook}>
+        <TraceLensPanel />
+      </Router>
+    );
+
+    expect(screen.getByText('Shop API')).toBeInTheDocument();
+    expect(screen.getByTestId('simulate-failure-shop/api')).toBeInTheDocument();
+  });
+
+  it('filters by Bus factor and Coupled pills and shows Hidden badge without duplicate owner cards in slide-over', () => {
+    useBlueprintStore.setState({
+      isWorkspaceOpen: true,
+      loadedSystems: [
+        {
+          path: 'app/components.yaml',
+          name: 'App Components',
+          schema: {
+            name: 'App Components',
+            version: '1.0.0',
+            level: 'component',
+            entityRef: 'app',
+            dependencies: [
+              { from: 'app/c1', to: 'app/hub', type: 'direct-call' },
+              { from: 'app/c2', to: 'app/hub', type: 'direct-call' },
+            ],
+            nodes: [
+              {
+                entityRef: 'app/c1',
+                name: 'Caller 1',
+                type: 'component',
+                forensics: { hotspotScore: 0.1, complexity: 2, churn: 1 },
+              },
+              {
+                entityRef: 'app/c2',
+                name: 'Caller 2',
+                type: 'component',
+                forensics: { hotspotScore: 0.1, complexity: 2, churn: 1 },
+              },
+              {
+                entityRef: 'app/hub',
+                name: 'Solo Hub',
+                type: 'component',
+                properties: { filepath: 'src/hub.ts' },
+                forensics: {
+                  hotspotScore: 0.4,
+                  complexity: 15,
+                  churn: 8,
+                  topAuthorPercent: 1,
+                  authorCount: 1,
+                  authors: [{ email: 'solo@example.com', commits: 8 }],
+                  classifications: ['knowledge-silo'],
+                  coupledFiles: [
+                    { path: 'src/imported.ts', score: 0.9, sharedCommits: 6 },
+                    { path: 'src/hidden-peer.ts', score: 0.7, sharedCommits: 4 },
+                  ],
+                  importedFiles: [{ path: 'src/imported.ts', kind: 'direct' }],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const { hook } = memoryLocation({ path: '/workspace?lens=tracelens' });
+    render(
+      <Router hook={hook}>
+        <TraceLensPanel />
+      </Router>
+    );
+
+    expect(screen.queryByTestId('simulate-failure-app/hub')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Bus factor$/i }));
+    expect(screen.getByText('Solo Hub')).toBeInTheDocument();
+    expect(screen.queryByText('Caller 1')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Coupled$/i }));
+    expect(screen.getByText('Solo Hub')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Solo Hub'));
+    expect(screen.getByTestId('refactor-plan-slide-over')).toBeInTheDocument();
+    expect(screen.getByTestId('refactor-heuristics-breakdown')).toBeInTheDocument();
+    expect(screen.getByTestId('refactor-callers')).toHaveTextContent('Caller 1');
+    expect(screen.getByTestId('refactor-callers')).toHaveTextContent('Caller 2');
+    expect(screen.getByTestId('refactor-coupled-files')).toHaveTextContent('Hidden');
+    expect(screen.getByTestId('copy-refactor-brief')).toBeInTheDocument();
+    expect(screen.queryByTestId('simulate-failure-from-tracelens')).not.toBeInTheDocument();
+    expect(screen.getByTestId('refactor-recommendations')).toHaveTextContent('Add a second owner');
+    expect(screen.queryByTestId('refactor-suggestions')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('coupled-file-src/hidden-peer.ts'));
+    expect(useBlueprintStore.getState().isSourceCodeOpen).toBe(true);
+    expect(useBlueprintStore.getState().sourceCodeFilepath).toBe('src/hidden-peer.ts');
+  });
+
+  it('paginates offender rows at 50 per page and loads more on click', () => {
+    useBlueprintStore.setState({
+      isWorkspaceOpen: true,
+      loadedSystems: [
+        {
+          path: 'many/components.yaml',
+          name: 'Many Components',
+          schema: {
+            name: 'Many Components',
+            version: '1.0.0',
+            level: 'component',
+            entityRef: 'many',
+            dependencies: [],
+            nodes: Array.from({ length: 55 }, (_, i) => ({
+              entityRef: `many/n-${i + 1}`,
+              name: `Node ${String(i + 1).padStart(2, '0')}`,
+              type: 'component' as const,
+              forensics: {
+                hotspotScore: 0.5,
+                complexity: 10,
+                churn: 5,
+                classifications: ['hotspot' as const],
+              },
+            })),
+          },
+        },
+      ],
+    });
+
+    const { hook } = memoryLocation({ path: '/workspace?lens=tracelens' });
+    render(
+      <Router hook={hook}>
+        <TraceLensPanel />
+      </Router>
+    );
+
+    expect(screen.getAllByText(/^Node \d+$/).length).toBe(50);
+    const showMore = screen.getByTestId('show-more-offenders');
+    expect(showMore).toHaveTextContent('5 remaining');
+
+    fireEvent.click(showMore);
+    expect(screen.getAllByText(/^Node \d+$/).length).toBe(55);
+    expect(screen.queryByTestId('show-more-offenders')).not.toBeInTheDocument();
+  });
 });

@@ -8,8 +8,10 @@ export interface ForensicsConcern {
 }
 
 export type OffenderScope = 'components' | 'containers';
-export type OffenderSignalFilter = 'all' | 'hotspots' | 'silos' | 'refactor' | 'heating';
+export type OffenderSignalFilter =
+  'all' | 'hotspots' | 'silos' | 'refactor' | 'heating' | 'bus-factor' | 'coupled';
 export type OffenderTestFilter = 'all' | 'prod' | 'test';
+export type OffenderSortKey = 'default' | 'refactor' | 'churn30' | 'fan-in' | 'coupled';
 
 export type LoadedSystemRef = {
   path: string;

@@ -12,5 +12,6 @@ export { estateRankScore } from './estateRankScore';
 export {
   filterEstateRecommendations,
   filterRankedEstateItems,
+  sortRankedEstateItems,
 } from './filterEstateRecommendations';
 export { rankEstateItems } from './rankEstateItems';

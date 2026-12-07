@@ -5,6 +5,7 @@ import type {
   LoadedSystemRef,
   OffenderScope,
   OffenderSignalFilter,
+  OffenderSortKey,
   OffenderTestFilter,
   RankedOffender,
 } from './concern';
@@ -21,6 +22,7 @@ export type {
   LoadedSystemRef,
   OffenderScope,
   OffenderSignalFilter,
+  OffenderSortKey,
   OffenderTestFilter,
   RankedOffender,
 };

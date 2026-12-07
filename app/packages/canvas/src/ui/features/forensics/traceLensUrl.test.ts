@@ -18,6 +18,16 @@ describe('traceLensUrl', () => {
         showSource: true,
       })
     ).toBe('/workspace/app/canvas?lens=tracelens&plan=app%2Fcanvas%2Fdb&source=1');
+    expect(
+      buildTraceLensUrl('app/canvas', {
+        scope: 'containers',
+        filter: 'bus-factor',
+        testFilter: 'all',
+        sortKey: 'fan-in',
+      })
+    ).toBe(
+      '/workspace/app/canvas?lens=tracelens&scope=containers&filter=bus-factor&code=all&sort=fan-in'
+    );
   });
 
   it('parses workspace lens URLs', () => {
@@ -36,6 +46,19 @@ describe('traceLensUrl', () => {
     expect(parseTraceLensUrl('/workspace/app/canvas/db', 'lens=tracelens&source=1')).toEqual({
       entityRef: 'app/canvas/db',
       showSource: true,
+    });
+    expect(
+      parseTraceLensUrl(
+        '/workspace/app/canvas',
+        'lens=tracelens&scope=containers&filter=coupled&code=test&sort=churn30'
+      )
+    ).toEqual({
+      entityRef: 'app/canvas',
+      showSource: false,
+      scope: 'containers',
+      filter: 'coupled',
+      testFilter: 'test',
+      sortKey: 'churn30',
     });
   });
 

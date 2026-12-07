@@ -6,6 +6,7 @@ import {
   filterEstateRecommendations,
   filterRankedEstateItems,
   rankEstateItems,
+  sortRankedEstateItems,
 } from './buildEstateRecommendations';
 
 function stressSchema(): SystemSchema {
@@ -194,5 +195,46 @@ describe('buildEstateRecommendations', () => {
     });
     expect(containerScoped.length).toBeGreaterThan(0);
     expect(containerScoped.some(item => item.offender?.entityRef === 'shop/api')).toBe(true);
+  });
+
+  it('sorts estate items by 30d churn, fan-in, and hidden coupling', () => {
+    const systems = [
+      {
+        path: 'app-components.yaml',
+        name: 'App',
+        schema: {
+          name: 'App',
+          version: '1.0.0',
+          level: 'component' as const,
+          entityRef: 'app',
+          nodes: [
+            {
+              entityRef: 'app/a',
+              name: 'A',
+              type: 'component' as const,
+              forensics: { complexity: 5, churn: 10, churn30: 8, hotspotScore: 0.2 },
+            },
+            {
+              entityRef: 'app/b',
+              name: 'B',
+              type: 'component' as const,
+              forensics: {
+                complexity: 5,
+                churn: 10,
+                churn30: 1,
+                hotspotScore: 0.2,
+                coupledFiles: [{ path: 'src/x.ts', score: 0.8, sharedCommits: 4 }],
+              },
+            },
+          ],
+          dependencies: [{ from: 'app/a', to: 'app/b', type: 'direct-call' as const }],
+        },
+      },
+    ];
+
+    const { items } = rankEstateItems(systems);
+    expect(sortRankedEstateItems(items, 'churn30')[0]!.offender?.entityRef).toBe('app/a');
+    expect(sortRankedEstateItems(items, 'fan-in')[0]!.offender?.entityRef).toBe('app/b');
+    expect(sortRankedEstateItems(items, 'coupled')[0]!.offender?.entityRef).toBe('app/b');
   });
 });

@@ -1,3 +1,4 @@
+import type { CoupledFileForensics } from '../models/schema';
 import type { CoupledPair, GitCommit } from './gitHistory';
 
 export interface TemporalCouplingOptions {
@@ -87,4 +88,33 @@ export function computeTemporalCoupling(
   }
 
   return pairs.sort((x, y) => y.score - x.score || x.a.localeCompare(y.a));
+}
+
+const HIDDEN_COUPLING_MIN_SCORE = 0.4;
+const HIDDEN_COUPLING_MIN_COMMITS = 2;
+
+export function isHiddenTemporalCoupling(
+  coupled: Pick<CoupledFileForensics, 'path' | 'score' | 'sharedCommits'>,
+  importedPaths: ReadonlySet<string>
+): boolean {
+  if (importedPaths.has(coupled.path)) return false;
+  return (
+    coupled.score >= HIDDEN_COUPLING_MIN_SCORE ||
+    coupled.sharedCommits >= HIDDEN_COUPLING_MIN_COMMITS
+  );
+}
+
+export function annotateAndSortCoupledFiles(
+  coupledFiles: readonly CoupledFileForensics[],
+  importedPaths: ReadonlySet<string>
+): Array<CoupledFileForensics & { isHidden: boolean }> {
+  return coupledFiles
+    .map(coupled => ({
+      ...coupled,
+      isHidden: isHiddenTemporalCoupling(coupled, importedPaths),
+    }))
+    .sort((a, b) => {
+      if (a.isHidden !== b.isHidden) return a.isHidden ? -1 : 1;
+      return b.score - a.score;
+    });
 }

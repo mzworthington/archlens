@@ -6,6 +6,7 @@ import {
   type LoadedSystemRef,
   type OffenderScope,
   type OffenderSignalFilter,
+  type OffenderSortKey,
   type OffenderTestFilter,
   type RankedOffender,
 } from '../forensics/rankOffenders';
@@ -59,6 +60,8 @@ function matchesOffenderFilter(offender: RankedOffender, filter: OffenderSignalF
   }
   if (filter === 'refactor') return offender.refactorScore > 0;
   if (filter === 'heating') return isHeatingOffender(offender);
+  if (filter === 'bus-factor') return offender.isBusFactorRisk === true;
+  if (filter === 'coupled') return (offender.hiddenCouplingCount ?? 0) > 0;
   return (
     offender.classifications.includes('knowledge-silo') || (offender.knowledgeSiloCount ?? 0) > 0
   );
@@ -168,6 +171,35 @@ export function filterRankedEstateItems(
     }
 
     return matchesEstateQuery(item, normalizedQuery);
+  });
+}
+
+function sortMetricForKey(item: RankedEstateItem, sortKey: OffenderSortKey): number {
+  const offender = item.offender;
+  if (!offender) return item.recommendation.priority;
+  switch (sortKey) {
+    case 'refactor':
+      return offender.effectiveRefactorScore ?? offender.refactorScore;
+    case 'churn30':
+      return offender.churn30 ?? 0;
+    case 'fan-in':
+      return offender.fanInCount ?? 0;
+    case 'coupled':
+      return offender.hiddenCouplingCount ?? 0;
+    default:
+      return item.recommendation.priority;
+  }
+}
+
+export function sortRankedEstateItems(
+  items: readonly RankedEstateItem[],
+  sortKey: OffenderSortKey
+): RankedEstateItem[] {
+  if (sortKey === 'default') return [...items];
+  return [...items].sort((left, right) => {
+    const diff = sortMetricForKey(right, sortKey) - sortMetricForKey(left, sortKey);
+    if (diff !== 0) return diff;
+    return right.recommendation.priority - left.recommendation.priority;
   });
 }
 

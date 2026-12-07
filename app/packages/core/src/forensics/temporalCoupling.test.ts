@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeTemporalCoupling, couplingScore } from './temporalCoupling';
+import {
+  annotateAndSortCoupledFiles,
+  computeTemporalCoupling,
+  couplingScore,
+  isHiddenTemporalCoupling,
+} from './temporalCoupling';
 import type { GitCommit } from './gitHistory';
 
 describe('couplingScore', () => {
@@ -80,5 +85,31 @@ describe('computeTemporalCoupling', () => {
     });
     expect(capped).toEqual([]);
     expect(uncapped).toContainEqual({ a: 'a.ts', b: 'b.ts', score: 1, sharedCommits: 6 });
+  });
+
+  it('identifies and prioritizes hidden temporal coupling without direct imports', () => {
+    const imported = new Set(['src/direct.ts']);
+
+    expect(
+      isHiddenTemporalCoupling({ path: 'src/direct.ts', score: 0.9, sharedCommits: 5 }, imported)
+    ).toBe(false);
+    expect(
+      isHiddenTemporalCoupling({ path: 'src/hidden.ts', score: 0.45, sharedCommits: 1 }, imported)
+    ).toBe(true);
+    expect(
+      isHiddenTemporalCoupling({ path: 'src/weak.ts', score: 0.2, sharedCommits: 1 }, imported)
+    ).toBe(false);
+
+    const sorted = annotateAndSortCoupledFiles(
+      [
+        { path: 'src/direct.ts', score: 0.9, sharedCommits: 5 },
+        { path: 'src/hidden.ts', score: 0.5, sharedCommits: 3 },
+      ],
+      imported
+    );
+    expect(sorted.map(entry => ({ path: entry.path, isHidden: entry.isHidden }))).toEqual([
+      { path: 'src/hidden.ts', isHidden: true },
+      { path: 'src/direct.ts', isHidden: false },
+    ]);
   });
 });

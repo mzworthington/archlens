@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildRefactorPlanForOffender, collectRefactorBoundaryNodes } from './buildRefactorPlan';
+import {
+  buildRefactorPlanForOffender,
+  collectCallerRefs,
+  collectRefactorBoundaryNodes,
+  formatRefactorBriefMarkdown,
+} from './buildRefactorPlan';
 import type { RankedOffender, LoadedSystemRef } from '../rankOffenders';
 
 describe('buildRefactorPlan', () => {
@@ -97,5 +102,68 @@ describe('buildRefactorPlan', () => {
     expect(plan.ownership?.authors).toHaveLength(1);
     expect(plan.coupledFiles).toHaveLength(1);
     expect(plan.suggestions.length).toBeGreaterThan(0);
+  });
+
+  it('collects incoming callers and formats a Markdown refactor brief', () => {
+    const systems = [
+      {
+        path: 'components.yaml',
+        name: 'App',
+        schema: {
+          name: 'App',
+          version: '1.0.0',
+          level: 'component',
+          nodes: [
+            { entityRef: 'app/hub', name: 'Hub', type: 'component' },
+            { entityRef: 'app/caller', name: 'Caller', type: 'component' },
+          ],
+          dependencies: [{ from: 'app/caller', to: 'app/hub', type: 'direct-call' }],
+        },
+      },
+    ] as LoadedSystemRef[];
+
+    const callers = collectCallerRefs('app/hub', systems);
+    expect(callers).toEqual([{ entityRef: 'app/caller', name: 'Caller' }]);
+
+    const brief = formatRefactorBriefMarkdown({
+      offender: {
+        entityRef: 'app/hub',
+        name: 'Hub',
+        type: 'component',
+        parentLabel: 'App',
+        schemaPath: 'components.yaml',
+        schemaLevel: 'component',
+        diagramEntityRef: 'app',
+        hotspotScore: 0.7,
+        refactorScore: 240,
+        complexity: 15,
+        churn: 8,
+        churn30: 3,
+        fanInCount: 1,
+        dependencyCount: 1,
+        topAuthorPercent: 1,
+        isBusFactorRisk: true,
+        classifications: ['hotspot'],
+        concern: { level: 'danger', reasons: ['Hotspot'] },
+      },
+      boundary: {
+        id: 'app/hub',
+        seedEntityRef: 'app/hub',
+        seedName: 'Hub',
+        memberEntityRefs: ['app/hub'],
+        memberFilepaths: [],
+        members: [],
+        aggregateRefactorScore: 240,
+        signals: ['hotspot'],
+        spansContainers: false,
+        rationale: ['High complexity and churn.'],
+      },
+      callers,
+      coupledFiles: [{ path: 'src/hidden.ts', score: 0.7, sharedCommits: 3, isHidden: true }],
+    });
+
+    expect(brief).toContain('# Refactor brief: Hub');
+    expect(brief).toContain('Caller (`app/caller`)');
+    expect(brief).toContain('`src/hidden.ts` (0.70 · 3 shared · HIDDEN)');
   });
 });

@@ -1,6 +1,7 @@
 import type {
   OffenderScope,
   OffenderSignalFilter,
+  OffenderSortKey,
   OffenderTestFilter,
 } from '../../../application/forensics/rankOffenders';
 import type { buildTraceLensScopeOptions } from '../../../application/forensics/build/buildTraceLensScopeOptions';
@@ -21,6 +22,8 @@ export function TraceLensFilters({
   onFilterChange,
   testFilter,
   onTestFilterChange,
+  sortKey,
+  onSortKeyChange,
   searchQuery,
   onSearchQueryChange,
   offenderCount,
@@ -35,6 +38,8 @@ export function TraceLensFilters({
   onFilterChange: (filter: OffenderSignalFilter) => void;
   testFilter: OffenderTestFilter;
   onTestFilterChange: (testFilter: OffenderTestFilter) => void;
+  sortKey: OffenderSortKey;
+  onSortKeyChange: (sortKey: OffenderSortKey) => void;
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   offenderCount: number;
@@ -63,6 +68,8 @@ export function TraceLensFilters({
           { id: 'hotspots', label: 'Hotspots' },
           { id: 'heating', label: 'Heating' },
           { id: 'silos', label: 'Silos' },
+          { id: 'bus-factor', label: 'Bus factor' },
+          { id: 'coupled', label: 'Coupled' },
           { id: 'refactor', label: 'Refactor' },
         ]}
       />
@@ -75,7 +82,19 @@ export function TraceLensFilters({
           { id: 'test', label: 'Tests' },
         ]}
       />
-      <div className="w-full sm:w-auto sm:ml-auto flex items-center gap-3">
+      <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap items-center gap-3">
+        <select
+          aria-label="Sort offenders"
+          value={sortKey}
+          onChange={event => onSortKeyChange(event.target.value as OffenderSortKey)}
+          className="rounded-lg border border-accent/15 bg-navy/80 px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:border-accent/40 focus:outline-none"
+        >
+          <option value="default">Sort: Priority</option>
+          <option value="refactor">Sort: Refactor score</option>
+          <option value="churn30">Sort: 30d churn</option>
+          <option value="fan-in">Sort: Fan-in</option>
+          <option value="coupled">Sort: Hidden coupling</option>
+        </select>
         <ForensicsSearchbar value={searchQuery} onChange={onSearchQueryChange} />
         <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500 whitespace-nowrap">
           {offenderCount} ranked
