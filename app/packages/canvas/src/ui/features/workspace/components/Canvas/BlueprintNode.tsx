@@ -6,6 +6,7 @@ import type { NodeType } from '@archlens/core';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import type { ComponentNodeData } from '../../../../../application/store/store';
 import { evaluateForensicsConcern } from '../../../../../application/forensics/concern';
+import { isDependencyFocusMode } from '../../../../../application/forensics/dependencyViewMode';
 import { navigateToWorkspaceEntity } from '../../../../../application/navigation/navigateToWorkspaceEntity';
 import { nodeTypeConfigs } from './blueprintNodeTypeConfigs';
 import { BlueprintNodeBadges } from './BlueprintNodeBadges';
@@ -30,11 +31,16 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
 
   const [, setLocation] = useLocation();
   const selectNode = useBlueprintStore(state => state.selectNode);
+  const selectedNodeId = useBlueprintStore(state => state.selectedNodeId);
   const createChildZoom = useBlueprintStore(state => state.createChildZoom);
   const materializeCouplingGhost = useBlueprintStore(state => state.materializeCouplingGhost);
   const workspaceCatalog = useBlueprintStore(state => state.workspaceCatalog);
   const loadedSystems = useBlueprintStore(state => state.loadedSystems);
   const openSourceCodeDialog = useBlueprintStore(state => state.openSourceCodeDialog);
+  const dependencyViewMode = useBlueprintStore(state => state.dependencyViewMode);
+  const setDependencyViewMode = useBlueprintStore(state => state.setDependencyViewMode);
+  const setShowUpstreamExternals = useBlueprintStore(state => state.setShowUpstreamExternals);
+  const setShowDownstreamExternals = useBlueprintStore(state => state.setShowDownstreamExternals);
   const diagramSource = useBlueprintStore(state => state.schema.source);
   const liteCanvas = useBlueprintStore(state => state.liteCanvas);
   const entityRef = data.entityRef;
@@ -56,6 +62,26 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
         setLocation,
       });
     });
+  };
+
+  const isNodeSelected = selectedNodeId !== null ? selectedNodeId === id : Boolean(selected);
+  const isDependencyFocusActive = isDependencyFocusMode(dependencyViewMode);
+  const isFocusedOnThisNode = isNodeSelected && isDependencyFocusActive;
+
+  const toggleNodeDependencies = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isFocusedOnThisNode) {
+      setDependencyViewMode('full');
+      setShowUpstreamExternals(false);
+      setShowDownstreamExternals(false);
+      return;
+    }
+    if (!isNodeSelected) {
+      selectNode(id);
+    }
+    if (!isDependencyFocusActive) {
+      setDependencyViewMode('focus-externals');
+    }
   };
 
   // Keep edge endpoints attached after lite-canvas chrome height changes.
@@ -163,8 +189,11 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
               diagramSource={diagramSource}
               isExternal={data.external}
               isCouplingGhost={data.couplingGhost}
+              hiddenExternalGhost={data.hiddenExternalGhost}
+              isDependencyFocused={isFocusedOnThisNode}
               couplingGhostPosition={data.couplingGhostPosition}
               onViewSource={openSourceCodeDialog}
+              onToggleDependencies={toggleNodeDependencies}
               onMaterializeGhost={materializeCouplingGhost}
               onZoom={zoomToChild}
               onCreateZoom={createZoom}

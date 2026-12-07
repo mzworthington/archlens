@@ -1,6 +1,6 @@
 import React from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { Code, ZoomIn } from 'lucide-react';
+import { Code, GitBranch, ZoomIn } from 'lucide-react';
 import {
   externalNodeBadgeLabel,
   type ExternalNodeKind,
@@ -104,8 +104,11 @@ type HeaderChromeProps = {
   diagramSource?: SourceProvenance;
   isExternal?: boolean;
   isCouplingGhost?: boolean;
+  hiddenExternalGhost?: boolean;
+  isDependencyFocused?: boolean;
   couplingGhostPosition?: { x: number; y: number };
   onViewSource: (filepath: string, source?: SourceProvenance) => void;
+  onToggleDependencies: (e: React.MouseEvent) => void;
   onMaterializeGhost: (args: {
     entityRef?: string;
     filepath: string;
@@ -128,8 +131,11 @@ export const BlueprintNodeHeaderChrome: React.FC<HeaderChromeProps> = ({
   diagramSource,
   isExternal,
   isCouplingGhost,
+  hiddenExternalGhost,
+  isDependencyFocused = false,
   couplingGhostPosition,
   onViewSource,
+  onToggleDependencies,
   onMaterializeGhost,
   onZoom,
   onCreateZoom,
@@ -200,6 +206,33 @@ export const BlueprintNodeHeaderChrome: React.FC<HeaderChromeProps> = ({
             externalsCount={childExternalsCount}
             className="flex items-center gap-1 bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 active:bg-cyan-500/30 text-cyan-300 px-1.5 py-0.5 rounded text-[8px] font-bold tracking-wider uppercase transition cursor-pointer z-10 shrink-0"
           />
+        ) : null}
+
+        {!isCouplingGhost && !hiddenExternalGhost ? (
+          <button
+            type="button"
+            onClick={onToggleDependencies}
+            aria-pressed={isDependencyFocused}
+            className={`flex items-center gap-1 border px-1.5 py-0.5 rounded text-[8px] font-bold tracking-wider uppercase transition cursor-pointer z-10 shrink-0 ${
+              isDependencyFocused
+                ? 'bg-brand-500/25 border-brand-400/70 hover:bg-brand-500/35 active:bg-brand-500/40 text-brand-200'
+                : 'bg-brand-500/10 border-brand-500/30 hover:bg-brand-500/20 active:bg-brand-500/30 text-brand-400'
+            }`}
+            title={
+              isDependencyFocused
+                ? 'Show all dependencies on the canvas'
+                : 'Show only dependencies for this node'
+            }
+            aria-label={
+              isDependencyFocused
+                ? `Show all dependencies from ${name}`
+                : `Show only dependencies for ${name}`
+            }
+            data-testid="toggle-node-dependencies-button"
+          >
+            <GitBranch className="w-2.5 h-2.5" />
+            <span>{isDependencyFocused ? 'All deps' : 'Deps'}</span>
+          </button>
         ) : null}
 
         {zoomButton}

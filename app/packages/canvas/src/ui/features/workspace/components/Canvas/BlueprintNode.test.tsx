@@ -57,6 +57,9 @@ describe('BlueprintNode Component', () => {
     });
     useBlueprintStore.setState({
       selectedNodeId: null,
+      dependencyViewMode: 'full',
+      showUpstreamExternals: false,
+      showDownstreamExternals: false,
       liteCanvas: false,
       collabRoomActive: false,
       collabComments: [],
@@ -707,5 +710,63 @@ describe('BlueprintNode Component', () => {
 
     expect(screen.queryByRole('button', { name: /view source code/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('zoom-in-button')).toBeInTheDocument();
+  });
+
+  it('toggles dependency focus and externals on and off from an unselected node', () => {
+    render(<BlueprintNode {...defaultProps} selected={false} />);
+
+    const button = screen.getByTestId('toggle-node-dependencies-button');
+    expect(button).toHaveTextContent('Deps');
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(button);
+
+    expect(useBlueprintStore.getState().selectedNodeId).toBe('test-node-1');
+    expect(useBlueprintStore.getState().dependencyViewMode).toBe('focus-externals');
+    expect(useBlueprintStore.getState().showUpstreamExternals).toBe(true);
+    expect(useBlueprintStore.getState().showDownstreamExternals).toBe(true);
+    expect(button).toHaveTextContent('All deps');
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(button);
+
+    expect(useBlueprintStore.getState().dependencyViewMode).toBe('full');
+    expect(useBlueprintStore.getState().showUpstreamExternals).toBe(false);
+    expect(useBlueprintStore.getState().showDownstreamExternals).toBe(false);
+    expect(button).toHaveTextContent('Deps');
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('clears dependency focus and externals when All deps button is clicked on the focused node', () => {
+    useBlueprintStore.setState({
+      selectedNodeId: 'test-node-1',
+      dependencyViewMode: 'focus-externals',
+      showUpstreamExternals: true,
+      showDownstreamExternals: true,
+    });
+
+    render(<BlueprintNode {...defaultProps} selected={true} />);
+
+    const button = screen.getByTestId('toggle-node-dependencies-button');
+    expect(button).toHaveTextContent('All deps');
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(button);
+
+    expect(useBlueprintStore.getState().dependencyViewMode).toBe('full');
+    expect(useBlueprintStore.getState().showUpstreamExternals).toBe(false);
+    expect(useBlueprintStore.getState().showDownstreamExternals).toBe(false);
+  });
+
+  it('hides the Deps button on ghost nodes', () => {
+    const { rerender } = render(
+      <BlueprintNode {...defaultProps} data={{ ...defaultProps.data, couplingGhost: true }} />
+    );
+    expect(screen.queryByTestId('toggle-node-dependencies-button')).not.toBeInTheDocument();
+
+    rerender(
+      <BlueprintNode {...defaultProps} data={{ ...defaultProps.data, hiddenExternalGhost: true }} />
+    );
+    expect(screen.queryByTestId('toggle-node-dependencies-button')).not.toBeInTheDocument();
   });
 });
