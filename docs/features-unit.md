@@ -282,6 +282,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ adds an outbound HTTP edge when a C# file calls HttpClient and nothing else
 - ✅ keeps project references and in-tree usings without inventing an HTTP edge
 - ✅ includes the HTTP call when a failure simulation faults that call
+- ✅ adds an external HTTP node for Python outbound HTTP calls
 
 ### iacAnalyzer
 
@@ -412,6 +413,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ links Python modules via absolute and relative imports
 - ✅ links containers when src-layout imports keep a package prefix the scan root omitted
+- ✅ emits fileLevelDependencies for Python drill-down joins and importedNames submodules
 
 ##### modulePathFromPythonFile
 
@@ -790,6 +792,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ toggles child externals overlay on the canvas when Externals button is clicked
 - ✅ shows a Code button when the node has a filepath and opens the source modal
 - ✅ hides the Code button when the node can zoom into a child diagram
+- ✅ toggles dependency focus and externals on and off from an unselected node
+- ✅ clears dependency focus and externals when All deps button is clicked on the focused node
+- ✅ hides the Deps button on ghost nodes
 
 ### blueprintNodeHeatStyle
 
@@ -2622,6 +2627,15 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ starts a ZIP scan from the upload control and opens the scanned map
 - ✅ is hidden off the golden-journey sample
 
+### SamplesDialog
+
+#### SamplesDialog
+
+- ✅ renders nothing when closed
+- ✅ renders all configured samples with descriptions and tech stacks
+- ✅ calls onSelectSample with the sample entityRef when a card is clicked
+- ✅ calls onClose when the close button is clicked
+
 ### sampleWorkspaceLoader
 
 #### loadSampleWorkspaceSession
@@ -2704,6 +2718,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ falls back to golden-journey when ArchLens is absent
 - ✅ falls back to context then first entry
 - ✅ throws when catalog is empty
+- ✅ selects the requested sample entityRef when present in the catalog
 
 ### SelectedDependencySection
 

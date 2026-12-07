@@ -18,7 +18,7 @@ function formatGitHubRepoName(repoUrl?: string): string | null {
   if (!repoUrl) return null;
   try {
     const parsed = new URL(repoUrl);
-    if (!parsed.hostname.endsWith('github.com')) return null;
+    if (parsed.hostname !== 'github.com' && !parsed.hostname.endsWith('.github.com')) return null;
     const slug = parsed.pathname.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '');
     return slug || null;
   } catch {

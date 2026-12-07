@@ -37,6 +37,9 @@ export async function continueWithSample(page: Page) {
   }
 
   await page.getByTestId('workspace-open-sample').click();
+  const samplesDialog = page.getByTestId('samples-dialog');
+  await expect(samplesDialog).toBeVisible({ timeout: 15_000 });
+  await samplesDialog.getByTestId('sample-card-archlens').click();
   await expect(page).toHaveURL(DEMO_LANDING_URL, {
     timeout: 120_000,
   });
