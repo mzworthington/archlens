@@ -21,8 +21,9 @@ overrides:
   # GHSA-6pq8-jhm2-2vcw: comma arrayFormat throws through qs 6.16.0.
   qs: '>=6.16.1'
   # GHSA-3g3m-2fjr-6pw4 & ignore braceExpandMax: keep glob >= 14.0.6.
-  # Scoped so rimraf 3 can keep glob 7.
-  "glob@>=9.0.0 <14.0.6": '>=14.0.6'
+  # Override chrome-launcher >= 1.2.2 so @lhci/cli drops rimraf 3 / glob 7.
+  chrome-launcher: '>=1.2.2'
+  glob: '>=14.0.6'
   # GHSA-g3hv-75wg-m249 & mergeRows / escape / cache: keep minimatch >= 11.0.8.
   'minimatch@10': '>=11.0.8'
   'minimatch@>=11.0.0 <11.0.8': '>=11.0.8'
