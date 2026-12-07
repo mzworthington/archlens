@@ -27,6 +27,22 @@ function hasSignal(
   return signals.includes(signal);
 }
 
+function summarizeImportClusters(seedForensics: NodeForensics | undefined): string[] {
+  const imported = seedForensics?.importedFiles ?? [];
+  if (imported.length < 2) return [];
+  const counts = new Map<string, number>();
+  for (const entry of imported) {
+    const parts = entry.path.replace(/^\.\//, '').split('/');
+    const cluster = parts.length > 1 ? parts.slice(0, 2).join('/') : parts[0]!;
+    counts.set(cluster, (counts.get(cluster) ?? 0) + 1);
+  }
+  if (counts.size < 2) return [];
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([cluster, count]) => `${cluster} (${count})`);
+}
+
 function pushSuggestion(list: RefactorSuggestion[], suggestion: RefactorSuggestion): void {
   if (list.some(s => s.kind === suggestion.kind)) return;
   list.push(suggestion);
@@ -101,6 +117,37 @@ export function buildRefactorSuggestions(
         'Multiple authors touch these files - agree on extraction boundaries and review order before refactoring.',
       relatedSections: ['ownership', 'boundary-members'],
       priority: 70,
+    });
+  }
+
+  const peak = seedForensics?.complexityPeak ?? 0;
+  const cognitive = seedForensics?.cognitiveComplexity ?? 0;
+  const fnCount = seedForensics?.functionCount ?? 0;
+  if ((peak >= 8 && fnCount >= 4) || cognitive >= 15) {
+    const metrics = [
+      peak >= 8 ? `peak cc ${peak}` : null,
+      cognitive >= 15 ? `cognitive ${cognitive}` : null,
+      fnCount > 0 ? `${fnCount} functions` : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    pushSuggestion(suggestions, {
+      kind: 'extract-complex-functions',
+      title: 'Extract peak-complexity functions',
+      detail: `Break out the highest-branching functions (${metrics}) into focused helpers before splitting the module.`,
+      relatedSections: ['boundary-members'],
+      priority: 78,
+    });
+  }
+
+  const importClusters = summarizeImportClusters(seedForensics);
+  if (importClusters.length >= 2) {
+    pushSuggestion(suggestions, {
+      kind: 'split-by-import-cluster',
+      title: 'Split along import clusters',
+      detail: `Imports cluster into ${importClusters.join(', ')} - separate responsibilities along those seams.`,
+      relatedSections: ['boundary-members', 'coupled-files'],
+      priority: 76,
     });
   }
 

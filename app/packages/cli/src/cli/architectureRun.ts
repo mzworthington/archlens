@@ -11,6 +11,7 @@ import { isCancellationError } from '@archlens/analysis/cancellation';
 import { DEFAULT_SCAN_GLOB } from '@archlens/analysis/options';
 import { assessArchitectureHealth } from '@archlens/core';
 import { loadBlueprintTree } from './blueprintLoader';
+import { writeTraceLensIndexFile } from './writeTraceLensIndex';
 import {
   loadAnalysisConfig,
   mergeAnalysisOptions,
@@ -284,6 +285,8 @@ export async function executeArchitectureRun(
         );
       }
     }
+
+    await writeTraceLensIndexFile(absoluteOutputDir, fileSystem);
 
     finishArchitectureSuccess(formatSuccessOutro(absoluteOutputDir), {
       headlessUi,

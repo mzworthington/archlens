@@ -1,4 +1,8 @@
-import { parseWorkspaceCatalogJson, type WorkspaceCatalogEntry } from '@archlens/core';
+import {
+  parseWorkspaceCatalogJson,
+  TRACELENS_INDEX_PATH,
+  type WorkspaceCatalogEntry,
+} from '@archlens/core';
 import type { WorkspacePort } from '../../core';
 import {
   BUNDLED_WORKSPACE_NAME,
@@ -55,11 +59,13 @@ async function allowedBlueprintPaths(): Promise<Set<string>> {
 
 async function fetchBlueprintContent(relativePath: string): Promise<string> {
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\.\//, '');
-  const allowed = await allowedBlueprintPaths();
-  if (!allowed.has(normalized)) {
-    throw new Error(
-      `Bundled workspace only contains blueprint YAML files (missing: ${normalized})`
-    );
+  if (normalized !== TRACELENS_INDEX_PATH) {
+    const allowed = await allowedBlueprintPaths();
+    if (!allowed.has(normalized)) {
+      throw new Error(
+        `Bundled workspace only contains blueprint YAML files (missing: ${normalized})`
+      );
+    }
   }
 
   const response = await fetchResponseWithRetry(bundledAssetUrl(normalized));

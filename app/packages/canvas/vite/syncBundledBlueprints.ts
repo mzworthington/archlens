@@ -2,6 +2,11 @@ import path from 'node:path';
 import fs from 'node:fs';
 import type { Plugin } from 'vite';
 import { buildWorkspaceCatalogFromYamlFiles } from '../../core/src/lib/buildWorkspaceCatalogFromYaml';
+import {
+  buildTraceLensIndexFromYamlFiles,
+  serializeTraceLensIndex,
+  TRACELENS_INDEX_PATH,
+} from '../../core/src/lib/traceLensIndex';
 import { bundledBlueprintsDest, bundledWorkspaceName, repoSamples } from './paths';
 
 /** Merge overlays (e.g. context-overlay.yaml) are not standalone SystemSchema docs. */
@@ -63,6 +68,11 @@ function writeBundledWorkspaceCatalog(manifestPaths: string[]): void {
   fs.writeFileSync(
     path.join(bundledBlueprintsDest, 'catalog.json'),
     `${JSON.stringify(catalog, null, 2)}\n`
+  );
+  const traceLensIndex = buildTraceLensIndexFromYamlFiles(files, bundledWorkspaceName);
+  fs.writeFileSync(
+    path.join(bundledBlueprintsDest, TRACELENS_INDEX_PATH),
+    serializeTraceLensIndex(traceLensIndex)
   );
 }
 

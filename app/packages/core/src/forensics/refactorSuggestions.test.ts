@@ -79,4 +79,26 @@ describe('buildRefactorSuggestions', () => {
       expect(suggestions[i - 1].priority).toBeGreaterThanOrEqual(suggestions[i].priority);
     }
   });
+
+  it('adds function-complexity and import-cluster split hints for single-file hotspots', () => {
+    const suggestions = buildRefactorSuggestions(boundary({ signals: ['hotspot'] }), {
+      seedForensics: {
+        complexity: 18,
+        complexityPeak: 14,
+        cognitiveComplexity: 26,
+        functionCount: 8,
+        importedFiles: [
+          { path: 'src/domain/order.ts', kind: 'direct' },
+          { path: 'src/domain/item.ts', kind: 'direct' },
+          { path: 'src/adapters/db.ts', kind: 'direct' },
+        ],
+      },
+    });
+
+    const fnHint = suggestions.find(s => s.kind === 'extract-complex-functions');
+    const clusterHint = suggestions.find(s => s.kind === 'split-by-import-cluster');
+    expect(fnHint?.detail).toContain('peak cc 14');
+    expect(clusterHint?.detail).toContain('src/domain (2)');
+    expect(clusterHint?.detail).toContain('src/adapters (1)');
+  });
 });

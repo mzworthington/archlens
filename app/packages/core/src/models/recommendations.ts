@@ -5,7 +5,9 @@ export type RefactorSuggestionKind =
   | 'split-by-container'
   | 'define-api-boundary'
   | 'add-second-owner'
-  | 'coordinate-ownership';
+  | 'coordinate-ownership'
+  | 'extract-complex-functions'
+  | 'split-by-import-cluster';
 
 export type RecommendationSource = 'chaoslens' | 'tracelens';
 

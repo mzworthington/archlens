@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceCatalogEntry } from '@archlens/core';
 import { resolveDiagramPathsForEntityScope } from '../../../application/forensics/resolveTraceLensScopeDiagrams';
-import { ensureSystemsLoadedBatch } from '../../../application/store/states/ioState/ensureSystemLoaded';
+import {
+  ensureSystemsLoadedBatch,
+  loadTraceLensIndexSystems,
+} from '../../../application/store/states/ioState/ensureSystemLoaded';
 import { useBlueprintStore } from '../../../application/store/store';
 
 type LoadedSystem = { path: string };
@@ -54,16 +57,29 @@ export function useTraceLensScopeLoad({
 
     void (async () => {
       try {
+        const state = useBlueprintStore.getState();
+        const deps = {
+          workspacePort: state.workspacePort,
+          workingCopyPort: state.workingCopyPort,
+          logger: state.logger,
+          get: () => useBlueprintStore.getState(),
+          set: (partial: Parameters<typeof useBlueprintStore.setState>[0]) =>
+            useBlueprintStore.setState(partial),
+        };
+
+        const loadedFromIndex = await loadTraceLensIndexSystems(paths, deps, () => cancelled);
+        if (loadedFromIndex || cancelled) return;
+
         for (let i = 0; i < paths.length; i += SCOPE_LOAD_BATCH_SIZE) {
           if (cancelled) return;
           const chunk = paths.slice(i, i + SCOPE_LOAD_BATCH_SIZE);
-          const state = useBlueprintStore.getState();
+          const currentState = useBlueprintStore.getState();
           await ensureSystemsLoadedBatch(
             chunk,
             {
-              workspacePort: state.workspacePort,
-              workingCopyPort: state.workingCopyPort,
-              logger: state.logger,
+              workspacePort: currentState.workspacePort,
+              workingCopyPort: currentState.workingCopyPort,
+              logger: currentState.logger,
               get: () => useBlueprintStore.getState(),
               set: partial => useBlueprintStore.setState(partial),
             },

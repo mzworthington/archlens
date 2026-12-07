@@ -1,5 +1,9 @@
 import path from 'node:path';
-import { compareBlueprintTrees, blueprintTreeDiffHasChanges } from '@archlens/core';
+import {
+  compareBlueprintTrees,
+  blueprintTreeDiffHasChanges,
+  summarizeDiffTraceLensRisk,
+} from '@archlens/core';
 import { NodeFileSystemAdapter } from '../analysis/adapters/nodeFileSystem';
 import { ConsoleLogger } from '../analysis/adapters/consoleLogger';
 import type { DiffCliPlan } from './parseArchlensArgv';
@@ -31,11 +35,16 @@ export async function executeDiffRun(plan: DiffCliPlan): Promise<void> {
     process.exit(1);
   }
 
+  const currentFiles = current.files.map(file => ({
+    relativePath: file.relativePath,
+    schema: file.schema,
+  }));
   const treeDiff = compareBlueprintTrees(
     baseline.files.map(file => ({ relativePath: file.relativePath, schema: file.schema })),
-    current.files.map(file => ({ relativePath: file.relativePath, schema: file.schema }))
+    currentFiles
   );
+  const traceLensRisk = summarizeDiffTraceLensRisk(currentFiles, treeDiff);
 
-  process.stdout.write(formatBlueprintTreeDiff(treeDiff, plan.format));
+  process.stdout.write(formatBlueprintTreeDiff(treeDiff, plan.format, traceLensRisk));
   process.exit(blueprintTreeDiffHasChanges(treeDiff) ? 1 : 0);
 }

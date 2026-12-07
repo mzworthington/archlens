@@ -1,11 +1,16 @@
 import pc from 'picocolors';
-import type { BlueprintTreeDiff } from '@archlens/core';
+import type { BlueprintTreeDiff, DiffTraceLensRiskSummary } from '@archlens/core';
 import { blueprintTreeDiffHasChanges } from '@archlens/core';
 import type { OutputFormat } from './formatValidationResult';
 
-export function formatBlueprintTreeDiff(treeDiff: BlueprintTreeDiff, format: OutputFormat): string {
+export function formatBlueprintTreeDiff(
+  treeDiff: BlueprintTreeDiff,
+  format: OutputFormat,
+  traceLensRisk?: DiffTraceLensRiskSummary
+): string {
   if (format === 'json') {
-    return `${JSON.stringify(treeDiff, null, 2)}\n`;
+    const payload = traceLensRisk ? { ...treeDiff, traceLensRisk } : treeDiff;
+    return `${JSON.stringify(payload, null, 2)}\n`;
   }
 
   if (!blueprintTreeDiffHasChanges(treeDiff)) {
@@ -38,6 +43,27 @@ export function formatBlueprintTreeDiff(treeDiff: BlueprintTreeDiff, format: Out
     }
     for (const dep of file.diff.dependencies.deleted) {
       lines.push(`    ${pc.red('-')} dep ${dep.fromRef} -> ${dep.toRef} (${dep.type})`);
+    }
+  }
+
+  if (traceLensRisk && traceLensRisk.changedRiskNodes.length > 0) {
+    lines.push('');
+    lines.push(
+      pc.cyan(
+        `TraceLens risk in changed nodes (${traceLensRisk.hotspotCount} hotspot, ${traceLensRisk.busFactorCount} bus-factor, ${traceLensRisk.hiddenCouplingCount} hidden coupling):`
+      )
+    );
+    for (const node of traceLensRisk.changedRiskNodes.slice(0, 10)) {
+      const tags = [
+        node.isHotspot ? 'HOT' : null,
+        node.isBusFactorRisk ? 'BUS FACTOR' : null,
+        node.hiddenCouplingCount > 0 ? `COUPLED(${node.hiddenCouplingCount})` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      lines.push(
+        `  ${node.name} (${node.entityRef}) — score ${Math.round(node.refactorScore)}${tags ? ` [${tags}]` : ''}`
+      );
     }
   }
 

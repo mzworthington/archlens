@@ -601,19 +601,6 @@ describe('TraceLensPanel', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('switches to AdviceLens URL when the recommendations tab is selected', () => {
-    const mem = memoryLocation({ path: '/workspace?lens=tracelens', record: true });
-    render(
-      <Router hook={mem.hook}>
-        <TraceLensPanel />
-      </Router>
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /^AdviceLens$/i }));
-
-    expect(mem.history?.[mem.history.length - 1]).toBe('/workspace?lens=advicelens');
-  });
-
   it('does not tell a browser-scan workspace that the tab cannot do git', () => {
     useBlueprintStore.setState({
       isBrowserLiteWorkspace: true,

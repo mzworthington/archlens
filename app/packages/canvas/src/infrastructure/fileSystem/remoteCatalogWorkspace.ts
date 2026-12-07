@@ -2,6 +2,7 @@ import {
   parseRemoteCatalogLatestPointer,
   parseWorkspaceCatalogJson,
   remoteCatalogLatestManifestKey,
+  TRACELENS_INDEX_PATH,
   type RemoteCatalogLatestPointer,
   type WorkspaceCatalogEntry,
 } from '@archlens/core';
@@ -119,9 +120,11 @@ export function createRemoteCatalogWorkspaceAdapter(
   async function fetchBlueprintContent(relativePath: string): Promise<string> {
     const normalized = relativePath.replace(/\\/g, '/').replace(/^\.\//, '');
     const resolved = await resolveRemoteCatalog(options);
-    const allowed = new Set(resolved.catalog.map(entry => entry.path));
-    if (!allowed.has(normalized)) {
-      throw new Error(`Remote catalog does not contain blueprint path: ${normalized}`);
+    if (normalized !== TRACELENS_INDEX_PATH) {
+      const allowed = new Set(resolved.catalog.map(entry => entry.path));
+      if (!allowed.has(normalized)) {
+        throw new Error(`Remote catalog does not contain blueprint path: ${normalized}`);
+      }
     }
 
     const storage = createHttpObjectStorage({

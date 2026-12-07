@@ -78,6 +78,7 @@ describe('Feature: Remote catalog snapshot contract (ADR-0010)', () => {
         'snapshots/abc123def456/golden-journey/containers.yaml',
         'snapshots/abc123def456/golden-journey/context.yaml',
         'snapshots/abc123def456/manifest.json',
+        'snapshots/abc123def456/tracelens-index.json',
       ]);
       expect(keys.every(key => plan.objects.find(object => object.key === key)!.bytes > 0)).toBe(
         true

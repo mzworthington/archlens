@@ -11,6 +11,7 @@ import { collectFileMetrics } from '../forensics/collectFileMetrics';
 import { attachForensicsToSchema, normalizeFilePath } from '@archlens/analysis/forensics';
 import { listBlueprintSchemaPaths } from '@archlens/analysis/writers';
 import type { ArchlensCliPlan } from './parseArchlensArgv';
+import { writeTraceLensIndexFile } from './writeTraceLensIndex';
 
 function isComponentSchemaPath(schemaPath: string): boolean {
   return schemaPath.includes('-components.yaml') || schemaPath.endsWith('/components.yaml');
@@ -93,6 +94,8 @@ export async function executeForensicsEnrichRun(plan: ArchlensCliPlan): Promise<
     await fileSystem.writeSchema(entry.path, serializeSchemaToYaml(enriched));
     updated++;
   }
+
+  await writeTraceLensIndexFile(rootDir, fileSystem);
 
   logger.info(
     `✅ Refreshed TraceLens metrics on ${updated} schema(s) (${forensicsByPath.size} file metrics).`

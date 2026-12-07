@@ -1,15 +1,17 @@
 import type { SystemSchema } from '@archlens/core';
 import {
   parseSchemaFromYaml,
+  parseTraceLensIndexJson,
   resolveWorkspaceEntityRefs,
   systemSchemaPublicUrl,
+  TRACELENS_INDEX_PATH,
   type WorkspaceCatalogEntry,
 } from '@archlens/core';
 import type { WorkingCopyPort, WorkspacePort, LoggerPort } from '../../../../core';
 import { applyDiskFirstDraftResolution } from './openWorkspace';
 import type { BlueprintStoreSet } from '../../store';
 
-type LoadedSystem = { path: string; name: string; schema: SystemSchema };
+type LoadedSystem = { path: string; name: string; schema: SystemSchema; isIndexSummary?: boolean };
 
 export type EnsureSystemLoadedDeps = {
   workspacePort: WorkspacePort;
@@ -80,6 +82,46 @@ function buildContextStubIfNeeded(
       dependencies: [],
     },
   };
+}
+
+/**
+ * Try loading scoped diagrams from a single precomputed `tracelens-index.json`
+ * file instead of fetching N individual YAMLs. Returns false when no index exists.
+ */
+export async function loadTraceLensIndexSystems(
+  paths: readonly string[],
+  deps: EnsureSystemLoadedDeps,
+  isCancelled?: () => boolean
+): Promise<boolean> {
+  const { get, set, logger, workspacePort } = deps;
+  try {
+    const raw = await workspacePort.readFile(TRACELENS_INDEX_PATH);
+    if (isCancelled?.()) return true;
+    const index = parseTraceLensIndexJson(JSON.parse(raw));
+    if (!index) return false;
+
+    const targetPaths = new Set(paths);
+    const existingPaths = new Set(get().loadedSystems.map(s => s.path));
+    const additions: LoadedSystem[] = [];
+
+    for (const diagram of index.diagrams) {
+      if (!targetPaths.has(diagram.path) || existingPaths.has(diagram.path)) continue;
+      additions.push({
+        path: diagram.path,
+        name: diagram.name,
+        schema: diagram.schema,
+        isIndexSummary: true,
+      });
+    }
+
+    if (additions.length > 0) {
+      set({ loadedSystems: [...get().loadedSystems, ...additions] });
+      logger.info('Loaded TraceLens index diagrams', { count: additions.length });
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -189,7 +231,7 @@ export async function ensureSystemLoaded(
   deps: EnsureSystemLoadedDeps
 ): Promise<boolean> {
   const { get, set, logger, workspacePort, workingCopyPort } = deps;
-  if (get().loadedSystems.some(s => s.path === path)) {
+  if (get().loadedSystems.some(s => s.path === path && !s.isIndexSummary)) {
     return true;
   }
 
@@ -262,7 +304,10 @@ export async function ensureSystemLoaded(
       if (!loaded) return false;
 
       const nextLoaded = [...get().loadedSystems];
-      if (!nextLoaded.some(s => s.path === path)) {
+      const existingIndex = nextLoaded.findIndex(s => s.path === path);
+      if (existingIndex >= 0) {
+        nextLoaded[existingIndex] = loaded;
+      } else {
         nextLoaded.push(loaded);
       }
 

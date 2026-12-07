@@ -1,5 +1,11 @@
 import type { WorkspaceCatalogEntry } from './workspaceCatalog';
 import { buildWorkspaceCatalogFromYamlFiles } from './buildWorkspaceCatalogFromYaml';
+import {
+  buildTraceLensIndexFromYamlFiles,
+  serializeTraceLensIndex,
+  TRACELENS_INDEX_PATH,
+  type TraceLensIndex,
+} from './traceLensIndex';
 import { posixNormalize } from './posixPath';
 export const REMOTE_CATALOG_CATALOG_PATH = 'catalog.json';
 
@@ -51,6 +57,7 @@ export type RemoteCatalogSnapshotPlan = {
   snapshotManifest: RemoteCatalogSnapshotManifest;
   latestPointer: RemoteCatalogLatestPointer;
   catalog: WorkspaceCatalogEntry[];
+  traceLensIndex: TraceLensIndex;
   yamlObjects: RemoteCatalogYamlObject[];
   objects: RemoteCatalogSnapshotObject[];
 };
@@ -191,6 +198,8 @@ export function buildRemoteCatalogSnapshotPlan(
   const publishedAt = input.publishedAt ?? new Date().toISOString();
   const snapshotPrefix = remoteCatalogSnapshotPrefix(revisionId);
   const catalogJson = serializeWorkspaceCatalog(catalog);
+  const traceLensIndex = buildTraceLensIndexFromYamlFiles(yamlObjects, input.workspaceName);
+  const traceLensIndexJson = serializeTraceLensIndex(traceLensIndex);
 
   const snapshotManifest: RemoteCatalogSnapshotManifest = {
     revision: revisionId,
@@ -212,6 +221,10 @@ export function buildRemoteCatalogSnapshotPlan(
       key: `${snapshotPrefix}${REMOTE_CATALOG_CATALOG_PATH}`,
       bytes: byteLengthUtf8(catalogJson),
     },
+    {
+      key: `${snapshotPrefix}${TRACELENS_INDEX_PATH}`,
+      bytes: byteLengthUtf8(traceLensIndexJson),
+    },
     ...yamlObjects.map(object => ({
       key: `${snapshotPrefix}${object.path}`,
       bytes: byteLengthUtf8(object.content),
@@ -232,6 +245,7 @@ export function buildRemoteCatalogSnapshotPlan(
     snapshotManifest,
     latestPointer,
     catalog,
+    traceLensIndex,
     yamlObjects,
     objects,
   };
@@ -249,6 +263,7 @@ export function materializeRemoteCatalogSnapshotBodies(
   plan: RemoteCatalogSnapshotPlan
 ): RemoteCatalogUploadObject[] {
   const catalogJson = serializeWorkspaceCatalog(plan.catalog);
+  const traceLensIndexJson = serializeTraceLensIndex(plan.traceLensIndex);
   const snapshotManifestJson = jsonManifestBody(plan.snapshotManifest);
   const latestPointerJson = jsonManifestBody(plan.latestPointer);
 
@@ -256,6 +271,12 @@ export function materializeRemoteCatalogSnapshotBodies(
     {
       key: `${plan.snapshotPrefix}${REMOTE_CATALOG_CATALOG_PATH}`,
       body: catalogJson,
+      contentType: 'application/json',
+      cacheControl: REMOTE_CATALOG_SNAPSHOT_CACHE_CONTROL,
+    },
+    {
+      key: `${plan.snapshotPrefix}${TRACELENS_INDEX_PATH}`,
+      body: traceLensIndexJson,
       contentType: 'application/json',
       cacheControl: REMOTE_CATALOG_SNAPSHOT_CACHE_CONTROL,
     },
