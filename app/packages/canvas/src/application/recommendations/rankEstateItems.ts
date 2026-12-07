@@ -26,8 +26,15 @@ export function rankEstateItems(
   report: EstateRecommendationsReport;
 } {
   const report = buildEstateRecommendations(systems, options);
-  const offenders = rankForensicsOffenders(systems, 'components', 'all');
-  const offenderByRef = new Map(offenders.map(offender => [offender.entityRef, offender]));
+  const componentOffenders = rankForensicsOffenders(systems, 'components', 'all');
+  const containerOffenders = rankForensicsOffenders(systems, 'containers', 'all');
+  const offenderByRef = new Map<string, (typeof componentOffenders)[number]>();
+  for (const offender of [...componentOffenders, ...containerOffenders]) {
+    if (!offenderByRef.has(offender.entityRef)) {
+      offenderByRef.set(offender.entityRef, offender);
+    }
+  }
+  const offenders = [...offenderByRef.values()];
   const entitiesWithRecommendations = new Set(
     report.recommendations.map(recommendation => recommendation.targetEntityRef)
   );

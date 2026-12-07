@@ -4,6 +4,7 @@ import {
   buildEstateRecommendations,
   estateRankScore,
   filterEstateRecommendations,
+  filterRankedEstateItems,
   rankEstateItems,
 } from './buildEstateRecommendations';
 
@@ -153,5 +154,45 @@ describe('buildEstateRecommendations', () => {
       .map(item => item.recommendation.id);
 
     expect(rankedResilienceOrder).toEqual(resilienceOrder);
+  });
+
+  it('excludes container-level recommendations from components scope and includes container offenders in containers scope', () => {
+    const systems = [
+      {
+        path: 'shop-containers.yaml',
+        name: 'Shop containers',
+        schema: {
+          ...stressSchema(),
+          nodes: [
+            {
+              entityRef: 'shop/api',
+              name: 'API',
+              type: 'rest-api' as const,
+              forensics: { loc: 500, sloc: 400, complexity: 12, churn: 20, knowledgeSiloCount: 1 },
+            },
+            ...stressSchema().nodes.slice(1),
+          ],
+        },
+      },
+    ];
+
+    const { items } = rankEstateItems(systems);
+
+    const componentScoped = filterRankedEstateItems(items, {
+      scope: 'components',
+      systems,
+      filter: 'all',
+      testFilter: 'all',
+    });
+    expect(componentScoped).toEqual([]);
+
+    const containerScoped = filterRankedEstateItems(items, {
+      scope: 'containers',
+      systems,
+      filter: 'all',
+      testFilter: 'all',
+    });
+    expect(containerScoped.length).toBeGreaterThan(0);
+    expect(containerScoped.some(item => item.offender?.entityRef === 'shop/api')).toBe(true);
   });
 });

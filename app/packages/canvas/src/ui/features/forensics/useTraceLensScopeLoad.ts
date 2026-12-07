@@ -6,6 +6,8 @@ import { useBlueprintStore } from '../../../application/store/store';
 
 type LoadedSystem = { path: string };
 
+const SCOPE_LOAD_CONCURRENCY = 16;
+
 /**
  * Priority-load diagrams referenced by a TraceLens scope deep link so rankings
  * appear for the scoped entity without switching the active canvas diagram.
@@ -15,7 +17,7 @@ export function useTraceLensScopeLoad({
   hasScope,
   isWorkspaceOpen,
   workspaceCatalog,
-  loadedSystems,
+  loadedSystems: _loadedSystems,
 }: {
   scopeEntityRef: string | null;
   hasScope: boolean;
@@ -26,33 +28,40 @@ export function useTraceLensScopeLoad({
   useEffect(() => {
     if (!scopeEntityRef || !hasScope || !isWorkspaceOpen) return;
 
+    const currentLoaded = useBlueprintStore.getState().loadedSystems;
     const paths = resolveDiagramPathsForEntityScope(scopeEntityRef, workspaceCatalog).filter(
-      path => !loadedSystems.some(system => system.path === path)
+      path => !currentLoaded.some(system => system.path === path)
     );
 
     if (paths.length === 0) return;
 
     let cancelled = false;
+    let nextIndex = 0;
 
     void (async () => {
-      const state = useBlueprintStore.getState();
-      const { logger, workspacePort, workingCopyPort } = state;
+      const worker = async () => {
+        while (!cancelled && nextIndex < paths.length) {
+          const path = paths[nextIndex];
+          nextIndex += 1;
+          if (!path) continue;
 
-      for (const path of paths) {
-        if (cancelled) return;
+          const state = useBlueprintStore.getState();
+          await ensureSystemLoaded(path, {
+            workspacePort: state.workspacePort,
+            workingCopyPort: state.workingCopyPort,
+            logger: state.logger,
+            get: () => useBlueprintStore.getState(),
+            set: partial => useBlueprintStore.setState(partial),
+          });
+        }
+      };
 
-        await ensureSystemLoaded(path, {
-          workspacePort,
-          workingCopyPort,
-          logger,
-          get: () => useBlueprintStore.getState(),
-          set: partial => useBlueprintStore.setState(partial),
-        });
-      }
+      const workerCount = Math.min(SCOPE_LOAD_CONCURRENCY, paths.length);
+      await Promise.all(Array.from({ length: workerCount }, () => worker()));
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [scopeEntityRef, hasScope, isWorkspaceOpen, workspaceCatalog, loadedSystems]);
+  }, [scopeEntityRef, hasScope, isWorkspaceOpen, workspaceCatalog]);
 }

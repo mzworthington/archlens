@@ -43,6 +43,18 @@ function collectDiagramPathsForEntityRef(
   const childDiagram = resolveChildDiagramEntry(catalog, entityRef);
   if (childDiagram) paths.add(childDiagram.path);
 
+  const subtreePrefix = `${entityRef}/`;
+  for (const entry of catalog) {
+    if (
+      entry.entityRef === entityRef ||
+      entry.entityRef.startsWith(subtreePrefix) ||
+      entry.parentEntityRef === entityRef ||
+      entry.parentEntityRef?.startsWith(subtreePrefix)
+    ) {
+      paths.add(entry.path);
+    }
+  }
+
   const parentPrefix = entityRef.includes('/')
     ? entityRef.split('/').slice(0, -1).join('/')
     : undefined;

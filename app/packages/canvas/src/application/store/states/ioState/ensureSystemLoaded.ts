@@ -56,7 +56,7 @@ export async function ensureSystemLoaded(
           .pop()!
           .replace(/\.ya?ml$/, '');
 
-      const { loadedSystems, workspaceCatalog, workspaceName, nodeRefMap } = get();
+      const { loadedSystems, workspaceCatalog, workspaceName } = get();
       const filesForResolve: Array<{ path: string; schema: SystemSchema }> = [
         ...loadedSystems.map(s => ({ path: s.path, schema: s.schema })),
         { path, schema },
@@ -116,7 +116,7 @@ export async function ensureSystemLoaded(
       set({
         loadedSystems: nextLoaded,
         nodeRefMap: {
-          ...nodeRefMap,
+          ...get().nodeRefMap,
           ...resolved.nodeRefMap,
           [path]: resolved.nodeRefMap[path] || {},
         },

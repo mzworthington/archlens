@@ -149,6 +149,7 @@ export function filterRankedEstateItems(
   }
 ): RankedEstateItem[] {
   const normalizedQuery = query?.trim().toLowerCase() ?? '';
+  const diagramLevelByPath = new Map(systems.map(system => [system.path, system.schema.level]));
 
   return items.filter(item => {
     const offender = item.offender;
@@ -156,8 +157,10 @@ export function filterRankedEstateItems(
       if (!matchesScope(offender.schemaLevel, scope)) return false;
       if (!matchesOffenderFilter(offender, filter)) return false;
       if (!matchesTestFilter(systems, offender.entityRef, testFilter)) return false;
-    } else if (!matchesRecommendationFilter(item, filter)) {
-      return false;
+    } else {
+      const diagramLevel = diagramLevelByPath.get(item.recommendation.diagramPath);
+      if (diagramLevel && !matchesScope(diagramLevel, scope)) return false;
+      if (!matchesRecommendationFilter(item, filter)) return false;
     }
 
     if (scopeEntityRef && !matchesEntityScopeFilter(item, scopeEntityRef, systems)) {
