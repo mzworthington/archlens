@@ -405,4 +405,34 @@ describe('systemDiscovery', () => {
     expect(nodes.some(n => n.entityRef === 'demo/infrastructure')).toBe(false);
     expect(nodes.some(n => n.entityRef === 'demo/backstage')).toBe(true);
   });
+
+  it('normalizeContextGrouping nests sibling software-system nodes under a declared product hub', () => {
+    const nodes = normalizeContextGrouping([
+      {
+        entityRef: 'gpio-build-monitor',
+        type: 'software-system',
+        name: 'Gpio Build Monitor',
+      },
+      {
+        entityRef: 'gpio-build-monitor/system',
+        type: 'software-system',
+        name: 'Gpio Build Monitor',
+        properties: { productId: 'gpio-build-monitor' },
+      },
+      {
+        entityRef: 'gpio-build-monitor/cloudflare',
+        type: 'software-system',
+        name: 'Cloudflare System',
+        properties: { productId: 'gpio-build-monitor' },
+      },
+    ]);
+
+    expect(nodes.find(n => n.entityRef === 'gpio-build-monitor')?.type).toBe('group');
+    expect(nodes.find(n => n.entityRef === 'gpio-build-monitor/system')?.parentEntityRef).toBe(
+      'gpio-build-monitor'
+    );
+    expect(nodes.find(n => n.entityRef === 'gpio-build-monitor/cloudflare')?.parentEntityRef).toBe(
+      'gpio-build-monitor'
+    );
+  });
 });

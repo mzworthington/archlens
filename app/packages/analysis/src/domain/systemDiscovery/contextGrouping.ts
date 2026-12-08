@@ -31,12 +31,23 @@ function isIacFolderGroupNode(node: SystemNode, hubRef: string | undefined): boo
  * Handles incremental merges when prior scans left orphan folder frames in context.yaml.
  */
 export function normalizeContextGrouping(nodes: SystemNode[]): SystemNode[] {
+  const productCounts = new Map<string, number>();
+  for (const node of nodes) {
+    const productId = String(node.properties?.productId || '');
+    if (productId) {
+      productCounts.set(productId, (productCounts.get(productId) ?? 0) + 1);
+    }
+  }
+
   const hubByProduct = new Map<string, string>();
   for (const node of nodes) {
     if (node.type === 'person' || node.parentEntityRef) continue;
-    const productId = String(node.properties?.productId || '');
+    const explicitProductId = String(node.properties?.productId || '');
+    const leaf = entityRefLeaf(node.entityRef);
+    const hasMultipleSiblings = (productCounts.get(leaf) ?? 0) >= 2;
+    const productId = explicitProductId || (hasMultipleSiblings ? leaf : '');
     if (!productId) continue;
-    if (entityRefLeaf(node.entityRef) === productId) {
+    if (leaf === productId) {
       hubByProduct.set(productId, node.entityRef);
     }
   }
@@ -61,10 +72,18 @@ export function normalizeContextGrouping(nodes: SystemNode[]): SystemNode[] {
   let result = nodes
     .filter(n => !folderGroupRefs.has(n.entityRef))
     .map(node => {
+      const productId = String(node.properties?.productId || '');
+      const hubRef = hubByProduct.get(productId);
       if (node.parentEntityRef && folderGroupRefs.has(node.parentEntityRef)) {
-        const productId = String(node.properties?.productId || '');
-        const hubRef = hubByProduct.get(productId);
         if (hubRef) return { ...node, parentEntityRef: hubRef };
+      }
+      if (
+        hubRef &&
+        !node.parentEntityRef &&
+        node.entityRef !== hubRef &&
+        node.type === 'software-system'
+      ) {
+        return { ...node, parentEntityRef: hubRef };
       }
       return node;
     });
@@ -76,7 +95,9 @@ export function normalizeContextGrouping(nodes: SystemNode[]): SystemNode[] {
   }
 
   return result.map(node => {
-    const productId = String(node.properties?.productId || '');
+    const explicitProductId = String(node.properties?.productId || '');
+    const leaf = entityRefLeaf(node.entityRef);
+    const productId = explicitProductId || ((productCounts.get(leaf) ?? 0) >= 2 ? leaf : '');
     const hubRef = hubByProduct.get(productId);
     if (node.entityRef === hubRef && (childCounts.get(node.entityRef) ?? 0) > 0) {
       return { ...node, type: 'group' };
