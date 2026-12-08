@@ -483,6 +483,45 @@ describe('diagramState Actions & State Management', () => {
     );
   });
 
+  it('only lays out visible nodes when dependency focus mode hides unrelated nodes', async () => {
+    const store = useBlueprintStore.getState();
+    store.initSchema({
+      name: 'Focus Layout Test',
+      version: '1.0.0',
+      level: 'component',
+      nodes: [
+        { entityRef: 'a', type: 'component', name: 'A', position: { x: 100, y: 100 } },
+        { entityRef: 'b', type: 'component', name: 'B', position: { x: 100, y: 200 } },
+        {
+          entityRef: 'unrelated',
+          type: 'component',
+          name: 'Unrelated',
+          position: { x: 999, y: 999 },
+        },
+      ],
+      dependencies: [{ from: 'a', to: 'b', type: 'direct-call' }],
+    });
+
+    const nodeAId = useBlueprintStore.getState().nodes.find(n => n.id.endsWith('a'))!.id;
+    const unrelatedId = useBlueprintStore
+      .getState()
+      .nodes.find(n => n.id.endsWith('unrelated'))!.id;
+
+    useBlueprintStore.setState({
+      selectedNodeId: nodeAId,
+      dependencyViewMode: 'focus',
+    });
+
+    store.setLayoutEngine('dagre');
+    await store.applyClientLayout({ persistToSchema: true });
+
+    const updated = useBlueprintStore.getState();
+    const unrelatedAfter = updated.nodes.find(n => n.id === unrelatedId);
+    expect(unrelatedAfter).toBeDefined();
+    expect(unrelatedAfter?.position).toEqual({ x: 999, y: 999 });
+    expect(updated.schema.nodes).toHaveLength(3);
+  });
+
   it('should support undo and redo basic workflow', () => {
     const store = useBlueprintStore.getState();
     expect(store.past).toHaveLength(0);

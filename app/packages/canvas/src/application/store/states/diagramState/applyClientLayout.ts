@@ -6,14 +6,51 @@ import {
   sortNodesForReactFlow,
   layoutGroupedDomainNodes,
   repositionExternalRfNodes,
+  type BlueprintRFNode,
 } from '../../layoutUtils';
 import { computeClientLayout } from '../../../layout/computeClientLayout';
+import { buildCanvasVisibleNodes } from '../../../layout/canvasVisibleGraph';
 import { applyStateUpdates } from './applyStateUpdates';
 import type { DiagramStateDeps } from './types';
+import type { ResilienceState } from '../resilienceState';
 import type { BlueprintStoreSet } from '../../store';
 
 type SetFn = BlueprintStoreSet;
-type GetFn = () => DiagramStateDeps;
+type GetFn = () => DiagramStateDeps & Partial<ResilienceState>;
+
+function mergeLaidOutNodes(
+  allNodes: BlueprintRFNode[],
+  laidOutVisible: BlueprintRFNode[]
+): BlueprintRFNode[] {
+  const byId = new Map(laidOutVisible.map(n => [n.id, n]));
+  return sortNodesForReactFlow(
+    allNodes.map(n => {
+      const updated = byId.get(n.id);
+      if (!updated) return n;
+      return {
+        ...n,
+        position: updated.position,
+        ...(updated.style ? { style: updated.style } : {}),
+        ...(updated.width !== undefined ? { width: updated.width } : {}),
+        ...(updated.height !== undefined ? { height: updated.height } : {}),
+      };
+    })
+  );
+}
+
+function hasGeometryChanges(prevNodes: BlueprintRFNode[], nextNodes: BlueprintRFNode[]): boolean {
+  const prevById = new Map(prevNodes.map(n => [n.id, n]));
+  return nextNodes.some(n => {
+    const prev = prevById.get(n.id);
+    if (!prev) return true;
+    return (
+      n.position.x !== prev.position.x ||
+      n.position.y !== prev.position.y ||
+      (n.style as { width?: number })?.width !== (prev.style as { width?: number })?.width ||
+      (n.style as { height?: number })?.height !== (prev.style as { height?: number })?.height
+    );
+  });
+}
 
 export function createApplyClientLayout(set: SetFn, get: GetFn) {
   return async (
@@ -30,25 +67,70 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
       recordHistory = true,
       engine: engineOverride,
     } = options;
-    const { layoutEngine, layoutRegistry, nodes, edges, schema } = get();
+    const state = get();
+    const {
+      layoutEngine,
+      layoutRegistry,
+      nodes,
+      edges,
+      schema,
+      loadedSystems,
+      showTests,
+      showUpstreamExternals,
+      showDownstreamExternals,
+      selectedNodeId,
+      dependencyViewMode,
+      isResilienceMode = false,
+      resilienceSimulationScope,
+      showCoupling,
+      expandedExternalHub,
+    } = state;
     if (!schema?.nodes || !nodes) return;
     if (signal?.aborted) return;
 
+    const simulationScopeSet =
+      isResilienceMode && resilienceSimulationScope?.length
+        ? new Set(resilienceSimulationScope)
+        : null;
+
+    const visibleNodes = buildCanvasVisibleNodes({
+      nodes,
+      edges,
+      schema,
+      loadedSystems,
+      showTests,
+      showUpstreamExternals,
+      showDownstreamExternals,
+      selectedNodeId,
+      dependencyViewMode,
+      isResilienceMode,
+      simulationScopeSet,
+      showCoupling,
+      expandedExternalHub,
+    });
+    if (visibleNodes.length === 0) return;
+
+    const visibleNodeIds = new Set(visibleNodes.map(n => n.id));
     const grouped = hasGroupedLayout(schema.nodes);
     const engine = engineOverride ?? layoutEngine ?? 'dagre';
 
     if (grouped) {
+      const visibleDomainNodes = schema.nodes.filter(n => visibleNodeIds.has(n.entityRef));
+      const visibleDomainRefs = new Set(visibleDomainNodes.map(n => n.entityRef));
+      const visibleDomainDeps = (schema.dependencies ?? []).filter(
+        d => visibleDomainRefs.has(d.from) && visibleDomainRefs.has(d.to)
+      );
+
       const laidOut = await layoutGroupedDomainNodes(
-        schema.nodes,
-        schema.dependencies ?? [],
+        visibleDomainNodes,
+        visibleDomainDeps,
         engine,
         layoutRegistry
       );
       if (signal?.aborted) return;
 
-      const nextNodes = sortNodesForReactFlow(
-        refreshGroupBoundsFromChildren(mapDomainNodesToRFNodes(laidOut))
-      );
+      const laidOutVisibleRf = refreshGroupBoundsFromChildren(mapDomainNodesToRFNodes(laidOut));
+      const nextNodes = mergeLaidOutNodes(nodes, laidOutVisibleRf);
       if (persistToSchema) {
         get().markLayoutCustomized();
       }
@@ -61,8 +143,8 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
       return;
     }
 
-    const packedNodes = refreshGroupBoundsFromChildren(nodes);
-    const topLevelNodes = packedNodes.filter(n => !n.parentId);
+    const packedVisible = refreshGroupBoundsFromChildren(visibleNodes);
+    const topLevelNodes = packedVisible.filter(n => !n.parentId);
     const layoutNodes = topLevelNodes.filter(n => !n.data.external);
     const layoutNodeIds = new Set(layoutNodes.map(n => n.id));
     const layoutInput = layoutNodes.map(n => {
@@ -87,27 +169,21 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
     const positions = await computeClientLayout(engine, layoutInput, topLevelEdges, layoutRegistry);
     if (signal?.aborted) return;
 
-    const laidOutNodes = sortNodesForReactFlow(
-      refreshGroupBoundsFromChildren(
-        packedNodes.map(n => {
-          if (n.parentId || n.data.external) return n;
-          const pos = positions.get(n.id);
-          return pos ? { ...n, position: pos } : n;
-        })
-      )
+    const laidOutVisible = refreshGroupBoundsFromChildren(
+      packedVisible.map(n => {
+        if (n.parentId || n.data.external) return n;
+        const pos = positions.get(n.id);
+        return pos ? { ...n, position: pos } : n;
+      })
     );
 
-    const nextNodes = repositionExternalRfNodes(laidOutNodes, schema.dependencies ?? []);
-
-    const changed = nextNodes.some(
-      (n, i) =>
-        n.position.x !== nodes[i]?.position.x ||
-        n.position.y !== nodes[i]?.position.y ||
-        (n.style as { width?: number })?.width !== (nodes[i]?.style as { width?: number })?.width ||
-        (n.style as { height?: number })?.height !==
-          (nodes[i]?.style as { height?: number })?.height
+    const visibleDeps = (schema.dependencies ?? []).filter(
+      d => visibleNodeIds.has(d.from) && visibleNodeIds.has(d.to)
     );
-    if (!changed) return;
+    const repositionedVisible = repositionExternalRfNodes(laidOutVisible, visibleDeps);
+    const nextNodes = mergeLaidOutNodes(nodes, repositionedVisible);
+
+    if (!hasGeometryChanges(nodes, nextNodes)) return;
     if (persistToSchema) {
       get().markLayoutCustomized();
     }
