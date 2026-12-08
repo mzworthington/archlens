@@ -84,4 +84,20 @@ describe('executeRecommendationAction', () => {
     expect(result.ok).toBe(true);
     expect(simulateResilienceFaultAtNode).toHaveBeenCalledWith('shop/api');
   });
+
+  it.each(['extract-complex-functions', 'split-by-import-cluster'] as const)(
+    'opens refactor plan for %s actions',
+    async kind => {
+      const openRefactorPlan = vi.fn();
+      const action: RecommendationAction = {
+        kind,
+        label: kind,
+        targetEntityRef: 'shop/api',
+      };
+
+      const result = await executeRecommendationAction(action, context({ openRefactorPlan }));
+      expect(result.ok).toBe(true);
+      expect(openRefactorPlan).toHaveBeenCalled();
+    }
+  );
 });

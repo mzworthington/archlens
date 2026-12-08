@@ -73,22 +73,24 @@ export function EstateRankedRow({
       : null;
 
   const canSimulate = Boolean(offender && isResilienceSimulationDiagramLevel(offender.schemaLevel));
-  const gridCols = showChaosColumn
-    ? 'grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_5.5rem]'
-    : 'grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)]';
+  const mdGridCols = showChaosColumn
+    ? 'md:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_5.5rem]'
+    : 'md:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_7rem_minmax(0,1fr)]';
 
   return (
     <div
-      className={`w-full grid ${gridCols} gap-3 items-center rounded-xl border bg-navy/60 px-3 py-3 transition-colors ${rowBorder(concernLevel)}`}
+      className={`w-full flex flex-col gap-2.5 md:grid ${mdGridCols} md:gap-3 md:items-center rounded-xl border bg-navy/60 px-3 py-3 transition-colors ${rowBorder(concernLevel)}`}
       data-testid={`estate-row-${recommendation.id}`}
     >
       <button
         type="button"
         onClick={() => onOpen(item)}
-        className="contents text-left"
+        className="w-full grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-2 text-left md:contents"
         aria-label={`Open refactor plan for ${recommendation.targetName}`}
       >
-        <span className="font-mono text-xs text-slate-500 tabular-nums">#{rank}</span>
+        <span className="font-mono text-xs text-slate-500 tabular-nums pt-0.5 md:pt-0">
+          #{rank}
+        </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-white">
             {offender?.name ?? recommendation.targetName}
@@ -117,20 +119,24 @@ export function EstateRankedRow({
             </p>
           ) : null}
         </div>
-        <p className="min-w-0 truncate text-xs text-slate-400">{recommendation.diagramName}</p>
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] text-slate-500">{scoreLabel}</span>
-            <span className="font-mono text-[10px] text-slate-300">{displayScore}</span>
-          </div>
-          <div className="h-1.5 rounded-full bg-slate-900 overflow-hidden">
-            <div
-              className={`h-full rounded-full ${scoreBarColor(concernLevel)}`}
-              style={{ width: `${scorePct}%` }}
-            />
+        <p className="col-span-full md:col-span-1 min-w-0 truncate text-xs text-slate-400">
+          {recommendation.diagramName}
+        </p>
+        <div className="col-span-full md:col-span-1 flex items-center justify-between gap-3 md:block md:space-y-1">
+          <div className="flex-1 min-w-0 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] text-slate-500">{scoreLabel}</span>
+              <span className="font-mono text-[10px] text-slate-300">{displayScore}</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-900 overflow-hidden">
+              <div
+                className={`h-full rounded-full ${scoreBarColor(concernLevel)}`}
+                style={{ width: `${scorePct}%` }}
+              />
+            </div>
           </div>
           {offender?.hotspotScoreByWeek && offender.hotspotScoreByWeek.length > 1 ? (
-            <div className="flex items-center justify-end gap-1.5 text-accent/70">
+            <div className="flex items-center justify-end gap-1.5 text-accent/70 shrink-0">
               {hotspotTrend ? (
                 <span className="font-mono text-[9px] uppercase tracking-wider text-slate-400">
                   {formatHotspotScoreTrend(hotspotTrend)}
@@ -144,16 +150,16 @@ export function EstateRankedRow({
               />
             </div>
           ) : offender?.churnByWeek && offender.churnByWeek.length > 0 ? (
-            <div className="flex justify-end text-accent/70">
+            <div className="flex justify-end text-accent/70 shrink-0">
               <ChurnSparkline data={offender.churnByWeek} width={72} height={20} />
             </div>
           ) : null}
         </div>
-        <div className="min-w-0 flex flex-wrap items-center gap-1.5 justify-end">
+        <div className="col-span-full md:col-span-1 min-w-0 flex flex-wrap items-center gap-1.5 justify-start md:justify-end">
           {signals.map(signal => (
             <span
               key={signal}
-              className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-wider border ${
+              className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-wider border ${
                 signal === 'HOT'
                   ? 'bg-red-950/50 text-red-300 border-red-900/50'
                   : signal === 'REFACTOR'
@@ -189,14 +195,14 @@ export function EstateRankedRow({
             event.stopPropagation();
             onSimulate(offender);
           }}
-          className="justify-self-end rounded-lg border border-red-500/35 bg-red-950/20 px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-red-200 hover:bg-red-950/40 transition-colors"
+          className="self-start md:self-auto md:justify-self-end rounded-lg border border-red-500/35 bg-red-950/20 px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-red-200 hover:bg-red-950/40 transition-colors"
           data-testid={`simulate-failure-${offender.entityRef}`}
           title="Simulate region outage in ChaosLens"
         >
           Simulate
         </button>
       ) : showChaosColumn ? (
-        <span className="justify-self-end" />
+        <span className="hidden md:inline md:justify-self-end" />
       ) : null}
       {recommendation.actions.length > 0 ? (
         <div className="col-span-full flex flex-wrap gap-2 pt-1">

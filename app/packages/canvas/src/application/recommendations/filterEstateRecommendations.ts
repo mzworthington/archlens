@@ -21,14 +21,20 @@ const HOTSPOT_RECOMMENDATION_KINDS = new Set([
   'reduce-composite-risk',
   'review-timeouts-fallbacks',
   'add-circuit-breaker',
+  'stabilize-volatile-foundation',
+  'add-hotspot-tests',
 ]);
+
+const REFACTOR_ARCHITECTURE_KINDS = new Set(['break-dependency-cycle', 'decompose-hub']);
 
 function matchesRecommendationKindFilter(
   kind: Recommendation['kind'],
   filter: OffenderSignalFilter
 ): boolean {
   if (filter === 'all') return true;
-  if (filter === 'refactor' || filter === 'silos') return kind.startsWith('refactor-');
+  if (filter === 'refactor' || filter === 'silos') {
+    return kind.startsWith('refactor-') || REFACTOR_ARCHITECTURE_KINDS.has(kind);
+  }
   if (filter === 'hotspots') return HOTSPOT_RECOMMENDATION_KINDS.has(kind);
   return false;
 }

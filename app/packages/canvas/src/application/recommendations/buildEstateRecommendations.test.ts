@@ -41,6 +41,12 @@ describe('buildEstateRecommendations', () => {
     ];
 
     const report = buildEstateRecommendations(systems);
+    expect(report.recommendations.some(r => r.source === 'chaoslens')).toBe(true);
+
+    const withoutChaos = buildEstateRecommendations(systems, { includeChaosLens: false });
+    expect(withoutChaos.recommendations.some(r => r.source === 'chaoslens')).toBe(false);
+    expect(withoutChaos.summary.totalScenarios).toBe(0);
+    expect(withoutChaos.diagrams).toEqual([]);
 
     expect(report.summary.diagramCount).toBe(1);
     expect(report.summary.totalScenarios).toBeGreaterThan(0);
@@ -60,6 +66,12 @@ describe('buildEstateRecommendations', () => {
       },
     ];
     const report = buildEstateRecommendations(systems);
+    expect(report.recommendations.some(r => r.source === 'chaoslens')).toBe(true);
+
+    const withoutChaos = buildEstateRecommendations(systems, { includeChaosLens: false });
+    expect(withoutChaos.recommendations.some(r => r.source === 'chaoslens')).toBe(false);
+    expect(withoutChaos.summary.totalScenarios).toBe(0);
+    expect(withoutChaos.diagrams).toEqual([]);
 
     const chaosOnly = filterEstateRecommendations(report.recommendations, {
       systems,
@@ -148,6 +160,12 @@ describe('buildEstateRecommendations', () => {
     ];
 
     const report = buildEstateRecommendations(systems);
+    expect(report.recommendations.some(r => r.source === 'chaoslens')).toBe(true);
+
+    const withoutChaos = buildEstateRecommendations(systems, { includeChaosLens: false });
+    expect(withoutChaos.recommendations.some(r => r.source === 'chaoslens')).toBe(false);
+    expect(withoutChaos.summary.totalScenarios).toBe(0);
+    expect(withoutChaos.diagrams).toEqual([]);
     const { items } = rankEstateItems(systems);
     const resilienceOrder = report.recommendations.map(recommendation => recommendation.id);
     const rankedResilienceOrder = items

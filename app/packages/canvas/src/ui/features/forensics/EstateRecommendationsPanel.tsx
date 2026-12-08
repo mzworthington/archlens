@@ -13,6 +13,8 @@ import type { Recommendation, RecommendationAction } from '@archlens/core/recomm
 import { RecommendationsList } from '../recommendations/RecommendationsList';
 import { useAdviceLensExport } from './useAdviceLensExport';
 import { DemoGraduateCtas } from '../onboarding/DemoGraduateCtas';
+import { ADVICELENS_CHAOSLENS_FLAG_ID } from '../../../application/navigation/featureGate';
+import { useFeatureFlag } from '../../hooks/useFeatureFlag';
 
 type SourceFilter = 'all' | Recommendation['source'];
 
@@ -78,6 +80,7 @@ export const EstateRecommendationsPanel: React.FC<Props> = ({
 }) => {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const showChaosLens = useFeatureFlag(ADVICELENS_CHAOSLENS_FLAG_ID);
   const { canExport, copying, downloading, handleCopy, handleDownload } =
     useAdviceLensExport(report);
 
@@ -110,23 +113,31 @@ export const EstateRecommendationsPanel: React.FC<Props> = ({
 
   return (
     <div data-testid="estate-recommendations-panel">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+      <div
+        className={`grid grid-cols-2 ${showChaosLens ? 'sm:grid-cols-4' : 'sm:grid-cols-2'} gap-3 mb-6`}
+      >
         <SummaryStat label="Recommendations" value={visible.length} />
         <SummaryStat label="Diagrams scanned" value={summary.diagramCount} />
-        <SummaryStat label="Scenarios run" value={summary.totalScenarios} />
-        <SummaryStat label="Worst SLA" value={`${summary.worstOverallSla.toFixed(0)}%`} />
+        {showChaosLens ? (
+          <>
+            <SummaryStat label="Scenarios run" value={summary.totalScenarios} />
+            <SummaryStat label="Worst SLA" value={`${summary.worstOverallSla.toFixed(0)}%`} />
+          </>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <Segmented
-          value={sourceFilter}
-          onChange={setSourceFilter}
-          options={[
-            { id: 'all', label: 'All sources' },
-            { id: 'chaoslens', label: 'ChaosLens' },
-            { id: 'tracelens', label: 'TraceLens' },
-          ]}
-        />
+        {showChaosLens ? (
+          <Segmented
+            value={sourceFilter}
+            onChange={setSourceFilter}
+            options={[
+              { id: 'all', label: 'All sources' },
+              { id: 'chaoslens', label: 'ChaosLens' },
+              { id: 'tracelens', label: 'TraceLens' },
+            ]}
+          />
+        ) : null}
         <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap items-center gap-2">
           <button
             type="button"

@@ -25,8 +25,17 @@ export type RefactorRecommendationKind = `refactor-${RefactorSuggestionKind}`;
 
 export type ForensicsRecommendationKind = 'reduce-composite-risk';
 
+export type ArchitectureRecommendationKind =
+  | 'break-dependency-cycle'
+  | 'decompose-hub'
+  | 'stabilize-volatile-foundation'
+  | 'add-hotspot-tests';
+
 export type RecommendationKind =
-  ResilienceRecommendationKind | RefactorRecommendationKind | ForensicsRecommendationKind;
+  | ResilienceRecommendationKind
+  | RefactorRecommendationKind
+  | ForensicsRecommendationKind
+  | ArchitectureRecommendationKind;
 
 export interface RecommendationEvidence {
   forensics?: Pick<

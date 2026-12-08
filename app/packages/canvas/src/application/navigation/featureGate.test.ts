@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  ADVICELENS_CHAOSLENS_FLAG_ID,
   FEATURE_FLAGS,
   featureStorageKey,
   isFeatureEnabled,
@@ -99,8 +100,9 @@ describe('subscribeFeatureFlags', () => {
 });
 
 describe('feature catalog', () => {
-  it('is empty after live collaboration shipped', () => {
-    expect(FEATURE_FLAGS).toEqual([]);
+  it('lists active preview flags and defaults them to disabled', () => {
+    expect(FEATURE_FLAGS.map(f => f.id)).toContain(ADVICELENS_CHAOSLENS_FLAG_ID);
+    expect(isFeatureEnabled(ADVICELENS_CHAOSLENS_FLAG_ID, memoryStorage())).toBe(false);
     expect(featureStorageKey('widgets')).toBe('archlens.feature.widgets');
   });
 });

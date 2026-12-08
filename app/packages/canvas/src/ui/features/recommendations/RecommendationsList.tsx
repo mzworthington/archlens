@@ -25,10 +25,18 @@ function displayDetail(recommendation: Recommendation): string {
 }
 
 function kindAccent(kind: Recommendation['kind']): string {
-  if (kind.startsWith('refactor-')) {
+  if (
+    kind.startsWith('refactor-') ||
+    kind === 'break-dependency-cycle' ||
+    kind === 'decompose-hub'
+  ) {
     return 'border-violet-900/40 bg-violet-950/20';
   }
-  if (kind === 'reduce-composite-risk') {
+  if (
+    kind === 'reduce-composite-risk' ||
+    kind === 'stabilize-volatile-foundation' ||
+    kind === 'add-hotspot-tests'
+  ) {
     return 'border-amber-900/40 bg-amber-950/20';
   }
   return 'border-cyan-900/40 bg-cyan-950/20';

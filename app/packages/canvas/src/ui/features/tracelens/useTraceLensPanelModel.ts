@@ -23,6 +23,8 @@ import {
 import { buildTraceLensScopeOptions } from '../../../application/forensics/build/buildTraceLensScopeOptions';
 import { useTraceLensUrlSync } from '../forensics/useTraceLensUrlSync';
 import { useTraceLensScopeLoad } from '../forensics/useTraceLensScopeLoad';
+import { ADVICELENS_CHAOSLENS_FLAG_ID } from '../../../application/navigation/featureGate';
+import { useFeatureFlag } from '../../hooks/useFeatureFlag';
 import { useTraceLensScopeFromUrl } from '../forensics/useTraceLensScopeFromUrl';
 import { parseTraceLensUrl, buildTraceLensUrl } from '../forensics/traceLensUrl';
 import {
@@ -178,8 +180,12 @@ export function useTraceLensPanelModel() {
     [loadedSystems, resilienceSimulationResult, resilienceSafeguards]
   );
 
+  const includeChaosLensInAdvice = useFeatureFlag(ADVICELENS_CHAOSLENS_FLAG_ID);
+
   const estateRanking = useMemo(() => {
-    const ranking = rankEstateItems(rankingSystems);
+    const ranking = rankEstateItems(rankingSystems, {
+      includeChaosLens: includeChaosLensInAdvice,
+    });
     if (!chaosContext) return ranking;
 
     return {
@@ -194,7 +200,7 @@ export function useTraceLensPanelModel() {
         return offender ? { ...item, offender } : item;
       }),
     };
-  }, [rankingSystems, chaosContext]);
+  }, [rankingSystems, chaosContext, includeChaosLensInAdvice]);
 
   const ranked = useMemo(
     () => rankForensicsOffenders(rankingSystems, 'components', 'all', chaosContext, testFilter),

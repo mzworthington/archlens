@@ -1,5 +1,6 @@
 import {
   buildAdviceLensArtifact,
+  buildArchitectureRecommendations,
   buildRefactorRecommendations,
   compareByPriorityDesc,
   formatAdviceLensArtifact,
@@ -69,15 +70,29 @@ export function buildEstateRecommendations(
     schema: system.schema,
   }));
 
-  const resilienceReport = runEstateResilience(diagrams, {
-    maxRegionOutageTargets: options.maxRegionOutageTargets ?? DEFAULT_MAX_REGION_OUTAGE,
-    maxFanInProbes: options.maxFanInProbes ?? DEFAULT_MAX_FAN_IN_PROBES,
-    loadedSystems: systems.map(system => ({
-      path: system.path,
-      name: system.name,
-      schema: system.schema,
-    })),
-  });
+  const includeChaosLens = options.includeChaosLens ?? true;
+
+  const resilienceReport = includeChaosLens
+    ? runEstateResilience(diagrams, {
+        maxRegionOutageTargets: options.maxRegionOutageTargets ?? DEFAULT_MAX_REGION_OUTAGE,
+        maxFanInProbes: options.maxFanInProbes ?? DEFAULT_MAX_FAN_IN_PROBES,
+        loadedSystems: systems.map(system => ({
+          path: system.path,
+          name: system.name,
+          schema: system.schema,
+        })),
+      })
+    : {
+        summary: {
+          diagramCount: diagrams.length,
+          totalScenarios: 0,
+          worstOverallSla: 100,
+          totalSpofs: 0,
+          recommendationCount: 0,
+        },
+        recommendations: [],
+        diagrams: [],
+      };
 
   const resilienceRecommendations = resilienceReport.recommendations.map(recommendation =>
     attachDiagram(recommendation, diagramForEntity(systems, recommendation.targetEntityRef))
@@ -90,6 +105,11 @@ export function buildEstateRecommendations(
   );
 
   const refactorRecommendations: EstateRecommendation[] = [];
+  for (const system of systems) {
+    for (const recommendation of buildArchitectureRecommendations(system.schema)) {
+      refactorRecommendations.push(attachDiagram(recommendation, system));
+    }
+  }
   for (const offender of refactorSeeds) {
     const boundary = buildRefactorBoundary(offender.entityRef, boundaryNodes);
     if (!boundary) continue;

@@ -76,8 +76,8 @@ export const TraceLensPanel: React.FC = () => {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto blueprint-grid text-slate-100">
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-        <div className="bg-surface/40 border border-accent/10 rounded-2xl p-5 md:p-7 backdrop-blur-sm">
+      <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6 sm:py-6">
+        <div className="bg-surface/40 border border-accent/10 rounded-2xl p-4 md:p-7 backdrop-blur-sm">
           <TraceLensHero traceLensView={traceLensView} lookback={lookback} />
 
           <WorkspaceComplexitySummary

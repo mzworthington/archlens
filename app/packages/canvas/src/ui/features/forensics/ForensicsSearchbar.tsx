@@ -23,7 +23,11 @@ export const ForensicsSearchbar: React.FC<Props> = ({ value, onChange }) => {
   };
 
   return (
-    <div className="relative select-none z-50">
+    <div
+      className={`relative select-none z-50 ${
+        isExpanded ? 'w-full sm:w-auto order-last sm:order-none' : ''
+      }`}
+    >
       {!isExpanded ? (
         <button
           type="button"
@@ -37,7 +41,7 @@ export const ForensicsSearchbar: React.FC<Props> = ({ value, onChange }) => {
       <div
         className={`bg-slate-900 border border-slate-850 hover:border-slate-800 focus-within:border-brand-500 rounded-xl transition-all duration-300 items-center gap-2 ${
           isExpanded
-            ? 'flex absolute right-0 top-1/2 -translate-y-1/2 w-[calc(100vw-32px)] max-w-[280px] px-3 py-1.5 sm:relative sm:top-auto sm:translate-y-0 sm:w-64 sm:focus-within:w-80'
+            ? 'flex w-full px-3 py-1.5 sm:w-64 sm:focus-within:w-80'
             : 'hidden sm:flex w-64 sm:focus-within:w-80 px-3 py-1.5 justify-start'
         }`}
       >

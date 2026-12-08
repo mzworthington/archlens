@@ -4,6 +4,7 @@ export * from './buildRecommendations';
 export * from './resilienceRecommendations';
 export * from './refactorRecommendations';
 export * from './forensicsRecommendations';
+export * from './architectureRecommendations';
 export * from './resilienceAdviceEligibility';
 export * from './estateScenarios';
 export * from './runEstateResilience';

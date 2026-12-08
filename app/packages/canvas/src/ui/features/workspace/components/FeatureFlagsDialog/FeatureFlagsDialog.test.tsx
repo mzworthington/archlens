@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { FEATURE_FLAGS } from '../../../../../application/navigation/featureGate';
+import {
+  ADVICELENS_CHAOSLENS_FLAG_ID,
+  FEATURE_FLAGS,
+} from '../../../../../application/navigation/featureGate';
 import { FeatureFlagsDialog } from './FeatureFlagsDialog';
 
 describe('FeatureFlagsDialog', () => {
-  it('shows an empty state when no flags are catalogued', () => {
-    expect(FEATURE_FLAGS).toEqual([]);
+  it('renders switches for catalogued feature flags', () => {
+    expect(FEATURE_FLAGS.length).toBeGreaterThan(0);
     render(<FeatureFlagsDialog isOpen onClose={() => undefined} />);
 
     expect(screen.getByRole('dialog', { name: 'Feature flags' })).toBeInTheDocument();
-    expect(screen.getByText('No preview features right now.')).toBeInTheDocument();
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getByTestId(`feature-flag-${ADVICELENS_CHAOSLENS_FLAG_ID}`)).toBeInTheDocument();
   });
 
   it('does not render when closed', () => {

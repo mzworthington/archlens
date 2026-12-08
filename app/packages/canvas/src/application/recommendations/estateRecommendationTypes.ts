@@ -32,4 +32,6 @@ export interface BuildEstateRecommendationsOptions {
   maxFanInProbes?: number;
   /** Top refactor-ranked offenders to expand into boundary recommendations. */
   maxRefactorSeeds?: number;
+  /** Include ChaosLens estate resilience findings (default true for headless callers). */
+  includeChaosLens?: boolean;
 }

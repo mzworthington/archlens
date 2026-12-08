@@ -13,6 +13,8 @@ const REFACTOR_ACTION_KINDS = new Set([
   'define-api-boundary',
   'add-second-owner',
   'coordinate-ownership',
+  'extract-complex-functions',
+  'split-by-import-cluster',
 ]);
 
 export type RecommendationActionContext = {
