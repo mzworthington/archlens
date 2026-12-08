@@ -203,7 +203,8 @@ export class ContextLevelWriter extends BaseWriter {
     const shapedRefs = new Set<string>();
 
     for (const system of systems) {
-      const isHub = !!system.isProductHub || system.entityRef === system.productId;
+      const isHub =
+        !!system.isProductHub || (system.entityRef === system.productId && !system.rootPath);
       const systemRef = hubSystemRef(system, diagramEntityRef, systems);
       shapedRefs.add(systemRef);
       if (isHub) {
@@ -213,7 +214,8 @@ export class ContextLevelWriter extends BaseWriter {
 
     const shapedNodes: SystemNode[] = [];
     for (const system of systems) {
-      const isHub = !!system.isProductHub || system.entityRef === system.productId;
+      const isHub =
+        !!system.isProductHub || (system.entityRef === system.productId && !system.rootPath);
       const systemRef = hubSystemRef(system, diagramEntityRef, systems);
       const isGroup = shouldEmitAsGroup(
         system,

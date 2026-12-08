@@ -12,6 +12,7 @@ export function hubRefForProductNodes(nodes: SystemNode[], productId: string): s
     n =>
       n.type !== 'person' &&
       !n.parentEntityRef &&
+      !n.properties?.rootPath &&
       String(n.properties?.productId || '') === productId &&
       entityRefLeaf(n.entityRef) === productId
   )?.entityRef;
@@ -41,7 +42,7 @@ export function normalizeContextGrouping(nodes: SystemNode[]): SystemNode[] {
 
   const hubByProduct = new Map<string, string>();
   for (const node of nodes) {
-    if (node.type === 'person' || node.parentEntityRef) continue;
+    if (node.type === 'person' || node.parentEntityRef || node.properties?.rootPath) continue;
     const explicitProductId = String(node.properties?.productId || '');
     const leaf = entityRefLeaf(node.entityRef);
     const hasMultipleSiblings = (productCounts.get(leaf) ?? 0) >= 2;

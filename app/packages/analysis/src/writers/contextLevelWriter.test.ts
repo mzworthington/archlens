@@ -539,6 +539,35 @@ describe('ContextLevelWriter', () => {
     expect(schema.nodes.some(n => n.entityRef === 'broken/api')).toBe(true);
     expect(schema.nodes.some(n => n.entityRef === 'broken/user')).toBe(true);
   });
+
+  it('keeps a real subsystem with rootPath as a software-system instead of promoting it to a group hub', async () => {
+    const fileSystem = new MockFileSystem();
+    const logger = new MockLogger();
+    const writer = new ContextLevelWriter(fileSystem, logger);
+
+    await writer.writeSystems('/workspace/blueprints', 'steerco', [
+      {
+        entityRef: 'app',
+        displayName: 'App',
+        rootPath: 'app',
+        productId: 'app',
+      },
+      {
+        entityRef: 'cloudflare',
+        displayName: 'Cloudflare',
+        rootPath: 'infra',
+        productId: 'app',
+      },
+    ]);
+
+    const schema = parseSchemaFromYaml(
+      fileSystem.writtenFiles.get('/workspace/blueprints/steerco/context.yaml')!
+    );
+    expect(schema.nodes.find(n => n.entityRef === 'steerco/app')?.type).toBe('software-system');
+    expect(
+      schema.nodes.find(n => n.entityRef === 'steerco/cloudflare')?.parentEntityRef
+    ).toBeUndefined();
+  });
 });
 
 describe('resolveContextSeedRelativePath', () => {
