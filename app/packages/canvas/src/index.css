@@ -160,8 +160,28 @@ html[data-theme='light'] .canvas-status-chip svg {
   border-color: transparent;
 }
 
+html:not([data-theme='light']) .text-slate-500,
+html:not([data-theme='light']) .text-slate-600 {
+  color: #8d9db2;
+}
+
+html:not([data-theme='light']) .placeholder-slate-500::placeholder,
+html:not([data-theme='light']) .placeholder\:text-slate-500::placeholder,
+html:not([data-theme='light']) .placeholder\:text-slate-600::placeholder {
+  color: #8d9db2;
+}
+
 html[data-theme='light'] .border-slate-900,
-html[data-theme='light'] .border-slate-800 {
+html[data-theme='light'] .border-slate-900\/40,
+html[data-theme='light'] .border-slate-900\/50,
+html[data-theme='light'] .border-slate-900\/60,
+html[data-theme='light'] .border-slate-900\/80,
+html[data-theme='light'] .border-slate-850,
+html[data-theme='light'] .border-slate-800,
+html[data-theme='light'] .border-slate-800\/60,
+html[data-theme='light'] .border-slate-800\/80,
+html[data-theme='light'] .disabled\:border-slate-800:disabled,
+html[data-theme='light'] .hover\:border-slate-800:hover {
   border-color: color-mix(in srgb, var(--color-ink) 14%, transparent);
 }
 
@@ -251,24 +271,30 @@ html[data-theme='light'] .react-flow__panel.bottom kbd {
 }
 
 html[data-theme='light'] .text-slate-100,
-html[data-theme='light'] .text-white {
+html[data-theme='light'] .text-white,
+html[data-theme='light'] .hover\:text-slate-100:hover,
+html[data-theme='light'] .hover\:text-white:hover {
   color: var(--color-ink);
 }
 
 html[data-theme='light'] .text-slate-200,
-html[data-theme='light'] .text-slate-300 {
+html[data-theme='light'] .text-slate-300,
+html[data-theme='light'] .hover\:text-slate-200:hover,
+html[data-theme='light'] .hover\:text-slate-300:hover {
   color: color-mix(in srgb, var(--color-ink) 84%, white);
 }
 
 html[data-theme='light'] .text-slate-400,
 html[data-theme='light'] .text-slate-500,
-html[data-theme='light'] .text-slate-600 {
-  color: color-mix(in srgb, var(--color-ink) 62%, white);
+html[data-theme='light'] .text-slate-600,
+html[data-theme='light'] .hover\:text-slate-400:hover {
+  color: color-mix(in srgb, var(--color-ink) 70%, white);
 }
 
+html[data-theme='light'] .placeholder-slate-500::placeholder,
 html[data-theme='light'] .placeholder\:text-slate-500::placeholder,
 html[data-theme='light'] .placeholder\:text-slate-600::placeholder {
-  color: color-mix(in srgb, var(--color-ink) 45%, white);
+  color: color-mix(in srgb, var(--color-ink) 56%, white);
 }
 
 html[data-theme='light'] .glass-panel {
@@ -282,25 +308,66 @@ html[data-theme='light'] .bg-slate-950\/20,
 html[data-theme='light'] .bg-slate-950\/30,
 html[data-theme='light'] .bg-slate-950\/40,
 html[data-theme='light'] .bg-slate-950\/50,
+html[data-theme='light'] .bg-slate-950\/55,
 html[data-theme='light'] .bg-slate-950\/60,
 html[data-theme='light'] .bg-slate-950\/70,
 html[data-theme='light'] .bg-slate-950\/80,
 html[data-theme='light'] .bg-slate-950\/90,
 html[data-theme='light'] .bg-slate-950\/95,
 html[data-theme='light'] .bg-slate-900,
+html[data-theme='light'] .bg-slate-900\/10,
+html[data-theme='light'] .bg-slate-900\/20,
 html[data-theme='light'] .bg-slate-900\/40,
 html[data-theme='light'] .bg-slate-900\/50,
 html[data-theme='light'] .bg-slate-900\/60,
-html[data-theme='light'] .bg-slate-900\/80 {
+html[data-theme='light'] .bg-slate-900\/80,
+html[data-theme='light'] .bg-slate-900\/90,
+html[data-theme='light'] .bg-slate-900\/95,
+html[data-theme='light'] .bg-slate-850,
+html[data-theme='light'] .disabled\:bg-slate-950\/40:disabled {
   background-color: color-mix(in srgb, var(--color-ink) 4%, white);
 }
 
+html[data-theme='light'] .bg-slate-800,
+html[data-theme='light'] .bg-slate-800\/80 {
+  background-color: color-mix(in srgb, var(--color-ink) 10%, white);
+}
+
+html[data-theme='light'] .hover\:bg-slate-800:hover,
+html[data-theme='light'] .hover\:bg-slate-850:hover,
+html[data-theme='light'] .hover\:bg-slate-900:hover,
+html[data-theme='light'] .hover\:bg-slate-900\/50:hover,
+html[data-theme='light'] .hover\:bg-slate-900\/60:hover,
+html[data-theme='light'] .hover\:bg-slate-900\/70:hover,
+html[data-theme='light'] .hover\:bg-slate-900\/80:hover,
+html[data-theme='light'] .active\:bg-slate-900:active {
+  background-color: color-mix(in srgb, var(--color-ink) 8%, white);
+}
+
+html[data-theme='light'] .hover\:bg-white\/5:hover,
+html[data-theme='light'] .hover\:bg-white\/10:hover {
+  background-color: color-mix(in srgb, var(--color-ink) 6%, transparent);
+}
+
 html[data-theme='light'] .bg-cyan-950,
+html[data-theme='light'] .bg-cyan-950\/10,
 html[data-theme='light'] .bg-cyan-950\/20,
+html[data-theme='light'] .bg-cyan-950\/25,
 html[data-theme='light'] .bg-cyan-950\/30,
-html[data-theme='light'] .bg-cyan-950\/40 {
+html[data-theme='light'] .bg-cyan-950\/40,
+html[data-theme='light'] .bg-cyan-950\/50,
+html[data-theme='light'] .bg-cyan-950\/60,
+html[data-theme='light'] .bg-brand-950\/20,
+html[data-theme='light'] .bg-brand-950\/40,
+html[data-theme='light'] .bg-brand-950\/50 {
   background-color: color-mix(in srgb, var(--color-accent) 8%, white);
   color: var(--color-ink);
+}
+
+html[data-theme='light'] .hover\:bg-cyan-950\/40:hover,
+html[data-theme='light'] .hover\:bg-cyan-950\/50:hover,
+html[data-theme='light'] .hover\:bg-brand-950\/45:hover {
+  background-color: color-mix(in srgb, var(--color-accent) 14%, white);
 }
 
 html[data-theme='light'] .text-cyan-100,
@@ -310,17 +377,22 @@ html[data-theme='light'] .text-cyan-300,
 html[data-theme='light'] .text-cyan-300\/90,
 html[data-theme='light'] .text-cyan-400,
 html[data-theme='light'] .text-cyan-400\/90,
+html[data-theme='light'] .hover\:text-cyan-200:hover,
+html[data-theme='light'] .hover\:text-cyan-300:hover,
 html[data-theme='light'] .text-brand-200,
 html[data-theme='light'] .text-brand-300,
 html[data-theme='light'] .text-brand-400,
 html[data-theme='light'] .text-brand-400\/80,
-html[data-theme='light'] .text-brand-400\/90 {
+html[data-theme='light'] .text-brand-400\/90,
+html[data-theme='light'] .hover\:text-brand-300:hover {
   color: var(--color-accent) !important;
 }
 
 html[data-theme='light'] .border-cyan-900,
 html[data-theme='light'] .border-cyan-900\/40,
-html[data-theme='light'] .border-cyan-800 {
+html[data-theme='light'] .border-cyan-900\/50,
+html[data-theme='light'] .border-cyan-800,
+html[data-theme='light'] .border-cyan-700\/60 {
   border-color: color-mix(in srgb, var(--color-accent) 35%, white);
 }
 
@@ -338,6 +410,8 @@ html[data-theme='light'] .react-flow__node [class*='text-brand'] {
 }
 
 html[data-theme='light'] .border-slate-700,
+html[data-theme='light'] .border-slate-700\/50,
+html[data-theme='light'] .border-slate-700\/60,
 html[data-theme='light'] .border-slate-700\/80,
 html[data-theme='light'] .border-slate-600 {
   border-color: color-mix(in srgb, var(--color-ink) 22%, transparent);
@@ -345,7 +419,11 @@ html[data-theme='light'] .border-slate-600 {
 
 html[data-theme='light'] .bg-accent .text-white,
 html[data-theme='light'] .bg-brand-500,
-html[data-theme='light'] [class*='bg-emerald-6'] {
+html[data-theme='light'] .bg-brand-700,
+html[data-theme='light'] .bg-brand-700:hover,
+html[data-theme='light'] [class*='bg-emerald-6'],
+html[data-theme='light'] .bg-emerald-700,
+html[data-theme='light'] .bg-emerald-700:hover {
   color: white;
 }
 
@@ -363,12 +441,18 @@ html[data-theme='light'] .border-white\/15 {
 html[data-theme='light'] .text-emerald-200,
 html[data-theme='light'] .text-emerald-300,
 html[data-theme='light'] .text-emerald-300\/90,
-html[data-theme='light'] .text-emerald-400 {
+html[data-theme='light'] .text-emerald-400,
+html[data-theme='light'] .text-emerald-400\/80,
+html[data-theme='light'] .text-emerald-500\/80 {
   color: #047857 !important;
 }
 
+html[data-theme='light'] .text-sky-200,
 html[data-theme='light'] .text-sky-300,
-html[data-theme='light'] .text-sky-400 {
+html[data-theme='light'] .text-sky-400,
+html[data-theme='light'] .hover\:text-sky-200:hover,
+html[data-theme='light'] .text-blue-300,
+html[data-theme='light'] .text-blue-400 {
   color: #0369a1 !important;
 }
 
@@ -376,88 +460,191 @@ html[data-theme='light'] .text-violet-50,
 html[data-theme='light'] .text-violet-100,
 html[data-theme='light'] .text-violet-200,
 html[data-theme='light'] .text-violet-300,
-html[data-theme='light'] .text-violet-400 {
+html[data-theme='light'] .text-violet-400,
+html[data-theme='light'] .text-violet-400\/80,
+html[data-theme='light'] .text-purple-400 {
   color: #6d28d9 !important;
 }
 
+html[data-theme='light'] .text-amber-50,
+html[data-theme='light'] .text-amber-100,
+html[data-theme='light'] .text-amber-100\/90,
 html[data-theme='light'] .text-amber-200,
+html[data-theme='light'] .text-amber-200\/80,
 html[data-theme='light'] .text-amber-200\/90,
 html[data-theme='light'] .text-amber-300,
 html[data-theme='light'] .text-amber-300\/90,
 html[data-theme='light'] .text-amber-400,
-html[data-theme='light'] .text-amber-400\/90 {
-  color: #b45309 !important;
+html[data-theme='light'] .text-amber-400\/90,
+html[data-theme='light'] .text-amber-500\/80,
+html[data-theme='light'] .hover\:text-amber-100:hover,
+html[data-theme='light'] .hover\:text-amber-300:hover {
+  color: #92400e !important;
 }
 
+html[data-theme='light'] .text-orange-300,
+html[data-theme='light'] .text-orange-400 {
+  color: #c2410c !important;
+}
+
+html[data-theme='light'] .text-rose-50,
+html[data-theme='light'] .text-rose-100,
+html[data-theme='light'] .text-rose-200,
+html[data-theme='light'] .text-rose-200\/80,
 html[data-theme='light'] .text-rose-300,
-html[data-theme='light'] .text-rose-400 {
-  color: #be123c !important;
+html[data-theme='light'] .text-rose-400,
+html[data-theme='light'] .text-rose-400\/80,
+html[data-theme='light'] .hover\:text-rose-50:hover,
+html[data-theme='light'] .hover\:text-rose-200:hover {
+  color: #9f1239 !important;
 }
 
 html[data-theme='light'] .text-red-200,
 html[data-theme='light'] .text-red-300,
 html[data-theme='light'] .text-red-300\/90,
-html[data-theme='light'] .text-red-400 {
+html[data-theme='light'] .text-red-400,
+html[data-theme='light'] .text-red-400\/80,
+html[data-theme='light'] .hover\:text-red-200:hover,
+html[data-theme='light'] .hover\:text-red-300:hover {
   color: #b91c1c !important;
 }
 
+html[data-theme='light'] .bg-amber-950\/5,
 html[data-theme='light'] .bg-amber-950\/20,
 html[data-theme='light'] .bg-amber-950\/30,
 html[data-theme='light'] .bg-amber-950\/40,
+html[data-theme='light'] .bg-amber-950\/45,
 html[data-theme='light'] .bg-amber-950\/50,
+html[data-theme='light'] .bg-amber-950\/70,
 html[data-theme='light'] .bg-amber-950\/80,
-html[data-theme='light'] .bg-amber-950\/90 {
+html[data-theme='light'] .bg-amber-950\/90,
+html[data-theme='light'] .bg-amber-900\/60 {
   background-color: color-mix(in srgb, #f59e0b 12%, white);
 }
 
+html[data-theme='light'] .hover\:bg-amber-950\/30:hover,
+html[data-theme='light'] .hover\:bg-amber-950\/70:hover {
+  background-color: color-mix(in srgb, #f59e0b 18%, white);
+}
+
+html[data-theme='light'] .border-amber-700\/50,
+html[data-theme='light'] .border-amber-700\/60,
+html[data-theme='light'] .border-amber-800,
+html[data-theme='light'] .border-amber-800\/40,
+html[data-theme='light'] .border-amber-800\/50,
+html[data-theme='light'] .border-amber-800\/80,
+html[data-theme='light'] .border-amber-900\/20,
+html[data-theme='light'] .border-amber-900\/30,
 html[data-theme='light'] .border-amber-900\/40,
 html[data-theme='light'] .border-amber-900\/50,
-html[data-theme='light'] .border-amber-900\/60 {
+html[data-theme='light'] .border-amber-900\/60,
+html[data-theme='light'] .hover\:border-amber-800:hover {
   border-color: color-mix(in srgb, #b45309 32%, transparent);
 }
 
+html[data-theme='light'] .bg-orange-950\/50 {
+  background-color: color-mix(in srgb, #f97316 10%, white);
+}
+
+html[data-theme='light'] .border-orange-900\/50 {
+  border-color: color-mix(in srgb, #c2410c 30%, transparent);
+}
+
+html[data-theme='light'] .bg-sky-950\/40,
+html[data-theme='light'] .bg-blue-950\/45,
+html[data-theme='light'] .bg-blue-950\/80,
+html[data-theme='light'] .bg-blue-950\/90 {
+  background-color: color-mix(in srgb, #0284c7 10%, white);
+}
+
+html[data-theme='light'] .border-sky-800,
+html[data-theme='light'] .border-sky-900\/40,
+html[data-theme='light'] .border-blue-900\/40 {
+  border-color: color-mix(in srgb, #0369a1 30%, transparent);
+}
+
 html[data-theme='light'] .bg-violet-950\/20,
+html[data-theme='light'] .bg-violet-950\/30,
 html[data-theme='light'] .bg-violet-950\/40,
 html[data-theme='light'] .bg-violet-950\/50,
-html[data-theme='light'] .bg-violet-950\/80 {
+html[data-theme='light'] .bg-violet-950\/80,
+html[data-theme='light'] .bg-purple-950\/45,
+html[data-theme='light'] .bg-purple-950\/80 {
   background-color: color-mix(in srgb, #7c3aed 10%, white);
 }
 
+html[data-theme='light'] .hover\:bg-violet-900\/60:hover,
+html[data-theme='light'] .hover\:bg-violet-950\/50:hover {
+  background-color: color-mix(in srgb, #7c3aed 16%, white);
+}
+
+html[data-theme='light'] .border-violet-800\/50,
 html[data-theme='light'] .border-violet-900\/40,
-html[data-theme='light'] .border-violet-900\/50 {
+html[data-theme='light'] .border-violet-900\/50,
+html[data-theme='light'] .border-purple-900\/40 {
   border-color: color-mix(in srgb, #6d28d9 30%, transparent);
 }
 
+html[data-theme='light'] .bg-rose-950\/5,
+html[data-theme='light'] .bg-rose-950\/15,
+html[data-theme='light'] .bg-rose-950\/30,
+html[data-theme='light'] .bg-rose-950\/50,
 html[data-theme='light'] .bg-red-950\/10,
 html[data-theme='light'] .bg-red-950\/15,
 html[data-theme='light'] .bg-red-950\/20,
 html[data-theme='light'] .bg-red-950\/30,
 html[data-theme='light'] .bg-red-950\/40,
 html[data-theme='light'] .bg-red-950\/50,
-html[data-theme='light'] .bg-red-950\/90 {
+html[data-theme='light'] .bg-red-950\/60,
+html[data-theme='light'] .bg-red-950\/90,
+html[data-theme='light'] .bg-red-900\/40,
+html[data-theme='light'] .bg-red-900\/90 {
   background-color: color-mix(in srgb, #ef4444 10%, white);
 }
 
+html[data-theme='light'] .hover\:bg-rose-950\/30:hover,
+html[data-theme='light'] .hover\:bg-red-950\/20:hover,
 html[data-theme='light'] .hover\:bg-red-950\/30:hover,
-html[data-theme='light'] .hover\:bg-red-950\/40:hover {
+html[data-theme='light'] .hover\:bg-red-950\/40:hover,
+html[data-theme='light'] .hover\:bg-red-950\/50:hover,
+html[data-theme='light'] .hover\:bg-red-900\/40:hover,
+html[data-theme='light'] .hover\:bg-red-900\/90:hover {
   background-color: color-mix(in srgb, #ef4444 16%, white);
 }
 
+html[data-theme='light'] .border-rose-900\/30,
+html[data-theme='light'] .hover\:border-rose-900\/60:hover,
+html[data-theme='light'] .border-red-700\/50,
+html[data-theme='light'] .border-red-800\/40,
+html[data-theme='light'] .border-red-800\/50,
+html[data-theme='light'] .border-red-800\/80,
 html[data-theme='light'] .border-red-900\/20,
 html[data-theme='light'] .border-red-900\/30,
 html[data-theme='light'] .border-red-900\/40,
-html[data-theme='light'] .border-red-900\/50 {
+html[data-theme='light'] .border-red-900\/50,
+html[data-theme='light'] .border-red-900\/60,
+html[data-theme='light'] .border-red-900\/80,
+html[data-theme='light'] .hover\:border-red-900\/60:hover,
+html[data-theme='light'] .hover\:border-red-900\/80:hover {
   border-color: color-mix(in srgb, #b91c1c 30%, transparent);
 }
 
+html[data-theme='light'] .bg-emerald-950\/10,
 html[data-theme='light'] .bg-emerald-950\/20,
+html[data-theme='light'] .bg-emerald-950\/30,
 html[data-theme='light'] .bg-emerald-950\/40,
+html[data-theme='light'] .bg-emerald-950\/45,
 html[data-theme='light'] .bg-emerald-950\/50,
 html[data-theme='light'] .bg-emerald-950\/80,
 html[data-theme='light'] .bg-emerald-950\/90 {
   background-color: color-mix(in srgb, #10b981 10%, white);
 }
 
+html[data-theme='light'] .hover\:bg-emerald-900\/60:hover {
+  background-color: color-mix(in srgb, #10b981 18%, white);
+}
+
+html[data-theme='light'] .border-emerald-800\/50,
 html[data-theme='light'] .border-emerald-900\/30,
 html[data-theme='light'] .border-emerald-900\/40 {
   border-color: color-mix(in srgb, #047857 30%, transparent);
@@ -634,6 +821,10 @@ html[data-theme='light'] .docs-prose th {
 .react-flow__controls-button:focus-visible {
   outline: 2px solid #22d3ee;
   outline-offset: -2px;
+}
+
+html[data-theme='light'] .react-flow__controls-button:focus-visible {
+  outline-color: var(--color-accent);
 }
 
 .react-flow__controls-button:disabled {

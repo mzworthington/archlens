@@ -76,7 +76,7 @@ function resolveSegmentLinkClass(
   const stateClass = isZoomPreview
     ? 'text-brand-400 hover:text-brand-300 font-medium cursor-pointer border border-brand-500/20 px-2 py-0.5 rounded bg-brand-950/20 hover:bg-brand-950/45'
     : 'text-slate-500 hover:text-slate-200 cursor-pointer';
-  return `flex items-center gap-1.5 transition text-left focus:outline-none shrink-0 ${stateClass}`;
+  return `flex items-center gap-1.5 transition text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 shrink-0 ${stateClass}`;
 }
 
 export function BreadcrumbSegmentTrail({
@@ -149,7 +149,7 @@ export function BreadcrumbSegmentTrail({
                           e.stopPropagation();
                           setOpenDropdownIdx(isDropdownOpen ? null : idx);
                         }}
-                        className={`p-0.5 rounded hover:bg-slate-900 transition focus:outline-none cursor-pointer shrink-0 ${
+                        className={`p-0.5 rounded hover:bg-slate-900 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 cursor-pointer shrink-0 ${
                           isDropdownOpen
                             ? 'text-brand-400 bg-slate-900/50'
                             : 'text-slate-600 hover:text-slate-300'
@@ -166,7 +166,7 @@ export function BreadcrumbSegmentTrail({
                       e.stopPropagation();
                       setOpenDropdownIdx(isDropdownOpen ? null : idx);
                     }}
-                    className={`flex items-center gap-1 hover:text-slate-200 transition text-left focus:outline-none shrink-0 font-semibold cursor-pointer ${
+                    className={`flex items-center gap-1 hover:text-slate-200 transition text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 shrink-0 font-semibold cursor-pointer ${
                       isDropdownOpen ? 'text-brand-400' : 'text-slate-100'
                     }`}
                     title={`Other ${segConfig.label} systems`}
@@ -275,7 +275,7 @@ export function DesktopExploreChildMenu({
       <div className="relative">
         <button
           onClick={onToggle}
-          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider shrink-0 transition focus:outline-none cursor-pointer ${
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider shrink-0 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 cursor-pointer ${
             isOpen
               ? 'bg-brand-950/50 border-brand-500/30 text-brand-400'
               : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'

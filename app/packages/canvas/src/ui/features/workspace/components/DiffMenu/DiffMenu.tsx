@@ -144,7 +144,7 @@ export const DiffMenu: React.FC<DiffMenuProps> = ({ isOpen, onClose }) => {
                         onClick={handleCommit}
                         disabled={loading}
                         data-testid="diff-commit"
-                        className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 hover:text-white border border-emerald-500/30 text-slate-100 px-4.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
+                        className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 hover:text-white border border-emerald-500/30 text-white px-4.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
                       >
                         {previewCollabVsDisk ? 'Keep live and commit' : 'Commit Changes'}
                       </button>

@@ -70,7 +70,8 @@ export const ForensicsSearchbar: React.FC<Props> = ({ value, onChange }) => {
               inputRef.current?.focus();
             }}
             data-testid="forensics-search-clear"
-            className="text-slate-500 hover:text-slate-300 focus:outline-none cursor-pointer"
+            aria-label="Clear search"
+            className="text-slate-500 hover:text-slate-300 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -81,7 +82,8 @@ export const ForensicsSearchbar: React.FC<Props> = ({ value, onChange }) => {
               e.stopPropagation();
               setIsExpanded(false);
             }}
-            className="sm:hidden text-slate-500 hover:text-slate-300 focus:outline-none cursor-pointer"
+            aria-label="Close search"
+            className="sm:hidden text-slate-500 hover:text-slate-300 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>

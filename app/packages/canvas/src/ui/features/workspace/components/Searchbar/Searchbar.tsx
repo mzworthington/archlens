@@ -120,7 +120,8 @@ export const Searchbar: React.FC<SearchbarProps> = ({
                 inputRef.current?.focus();
               }}
               data-testid="search-clear-button"
-              className="text-slate-500 hover:text-slate-300 focus:outline-none cursor-pointer shrink-0"
+              aria-label="Clear search"
+              className="text-slate-500 hover:text-slate-300 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -157,7 +158,7 @@ export const Searchbar: React.FC<SearchbarProps> = ({
                       handleSelectNode(node.entityRef || '');
                       collapseMobileIfEmpty();
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-3 font-mono text-xs transition-colors cursor-pointer focus:outline-none ${
+                    className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-3 font-mono text-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${
                       isActive
                         ? 'bg-brand-950/40 text-accent border border-brand-500/20'
                         : 'text-slate-300 hover:bg-slate-900/60 border border-transparent'

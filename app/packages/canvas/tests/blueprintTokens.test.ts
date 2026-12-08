@@ -181,8 +181,54 @@ describe('blueprint design tokens', () => {
 
     // Tailwind emits text-amber-200/90 as its own class, so the bare
     // text-amber-200 rule leaves the integrity "Impacted" line pale yellow.
+    expect(stylesheet).toContain("html[data-theme='light'] .text-amber-100");
+    expect(stylesheet).toContain("html[data-theme='light'] .text-amber-100\\/90");
     expect(stylesheet).toContain("html[data-theme='light'] .text-amber-200\\/90");
     expect(stylesheet).toContain("html[data-theme='light'] .text-amber-400\\/90");
+  });
+
+  it('maps every light-text color utility used in canvas components for light mode', () => {
+    const stylesheet = fs.readFileSync(path.join(canvasRoot, 'src/index.css'), 'utf8');
+    const lightSection = stylesheet
+      .split("html[data-theme='light']")
+      .slice(1)
+      .join('')
+      .replace(/\\\//g, '/')
+      .replace(/\\:/g, ':');
+
+    const usedClasses = new Set<string>();
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!/\.(tsx|ts)$/.test(entry.name) || /\.test\.(tsx|ts)$/.test(entry.name)) continue;
+        const text = fs.readFileSync(full, 'utf8');
+        const matches =
+          text.match(
+            /(?<![a-zA-Z0-9:-])text-(?:amber|rose|red|emerald|violet|purple|sky|blue|cyan|orange)-(?:400|300|200|100|50)(?![0-9])(?:\/\d+)?/g
+          ) ?? [];
+        for (const m of matches) usedClasses.add(m);
+      }
+    };
+    walk(path.join(canvasRoot, 'src'));
+
+    const unmapped = [...usedClasses].filter(cls => {
+      const escaped = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return !new RegExp(`\\.${escaped}(?=[\\s,:{])`).test(lightSection);
+    });
+    expect(unmapped).toEqual([]);
+  });
+
+  it('keeps muted slate copy and primary buttons readable in both themes', () => {
+    const stylesheet = fs.readFileSync(path.join(canvasRoot, 'src/index.css'), 'utf8');
+    expect(stylesheet).toContain("html:not([data-theme='light']) .text-slate-500");
+    expect(stylesheet).toContain("html:not([data-theme='light']) .text-slate-600");
+    expect(stylesheet).toContain("html[data-theme='light'] .bg-brand-700");
+    expect(stylesheet).toContain("html[data-theme='light'] .hover\\:bg-slate-900:hover");
+    expect(stylesheet).toContain("html[data-theme='light'] .hover\\:text-white:hover");
   });
 
   it('defines the light paper token set on the light theme', () => {
