@@ -26,7 +26,11 @@ export function withProductHub(
         id: productId,
         displayName: productHubLabel(productName),
         productId,
-        kind: systems[0].kind === 'fallback' ? 'fallback' : 'product',
+        kind: systems[0].rootPath
+          ? systems[0].kind
+          : systems[0].kind === 'fallback'
+            ? 'fallback'
+            : 'product',
       },
     ];
   }

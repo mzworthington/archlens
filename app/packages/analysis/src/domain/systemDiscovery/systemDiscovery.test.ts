@@ -435,4 +435,27 @@ describe('systemDiscovery', () => {
       'gpio-build-monitor'
     );
   });
+
+  it('withProductHub preserves standalone kind when the single system has a non-empty rootPath', () => {
+    const result = withProductHub(
+      [
+        {
+          id: 'app',
+          displayName: 'App',
+          rootPath: 'app',
+          kind: 'standalone',
+          productId: 'app',
+        },
+      ],
+      'app'
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      id: 'app',
+      rootPath: 'app',
+      kind: 'standalone',
+      productId: 'app',
+    });
+  });
 });
