@@ -209,7 +209,7 @@ export class IacAnalyzer {
     if (iacSubsystems.length > 0) {
       const hasProductHub = (productId: string) =>
         options.discoveredSystems.some(
-          system => system.kind === 'product' && system.productId === productId
+          system => system.kind === 'product' && !system.rootPath && system.productId === productId
         );
       const planned = planIacContextSystems(iacSubsystems, hasProductHub);
       const productHubs = productHubInputsForIac(options.discoveredSystems, planned);

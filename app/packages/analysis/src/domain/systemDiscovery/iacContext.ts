@@ -69,7 +69,7 @@ export function productHubInputsForIac(
 ): IacContextSystemInput[] {
   const productIds = new Set(subsystems.map(s => s.productId));
   return systems
-    .filter(s => s.kind === 'product' && productIds.has(s.productId))
+    .filter(s => s.kind === 'product' && !s.rootPath && productIds.has(s.productId))
     .map(s => ({
       entityRef: s.id,
       displayName: s.displayName,

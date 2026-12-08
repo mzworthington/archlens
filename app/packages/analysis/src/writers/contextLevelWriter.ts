@@ -135,6 +135,60 @@ function isContextSystemNode(node: SystemNode): boolean {
   return node.type === 'software-system' || node.type === 'group';
 }
 
+function ensureMultiSystemProductGroup(
+  nodes: SystemNode[],
+  diagramEntityRef: string,
+  landscapeName: string
+): SystemNode[] {
+  const topLevelByProduct = new Map<string, SystemNode[]>();
+  for (const node of nodes) {
+    if (node.type !== 'software-system' || node.parentEntityRef) continue;
+    const productId = String(node.properties?.productId || '');
+    if (!productId) continue;
+    const list = topLevelByProduct.get(productId) ?? [];
+    list.push(node);
+    topLevelByProduct.set(productId, list);
+  }
+
+  let result = [...nodes];
+  for (const [productId, siblings] of topLevelByProduct) {
+    if (siblings.length < 2) continue;
+
+    let hubNode = result.find(
+      n =>
+        n.type !== 'person' &&
+        !n.parentEntityRef &&
+        !n.properties?.rootPath &&
+        n.entityRef === diagramEntityRef
+    );
+
+    if (!hubNode) {
+      hubNode = {
+        entityRef: diagramEntityRef,
+        type: 'group',
+        name: landscapeName,
+        properties: { productId },
+      };
+      result = [hubNode, ...result];
+    } else if (hubNode.type !== 'group') {
+      result = result.map(n =>
+        n.entityRef === hubNode!.entityRef
+          ? { ...n, type: 'group', properties: { ...n.properties, productId } }
+          : n
+      );
+    }
+
+    const siblingRefs = new Set(siblings.map(s => s.entityRef));
+    result = result.map(n =>
+      siblingRefs.has(n.entityRef) && n.entityRef !== hubNode!.entityRef
+        ? { ...n, parentEntityRef: hubNode!.entityRef }
+        : n
+    );
+  }
+
+  return result;
+}
+
 export class ContextLevelWriter extends BaseWriter {
   async write(
     rootDir: string,
@@ -263,6 +317,11 @@ export class ContextLevelWriter extends BaseWriter {
       }
     }
     groupingNodes = normalizeContextGrouping(groupingNodes);
+    groupingNodes = ensureMultiSystemProductGroup(
+      groupingNodes,
+      diagramEntityRef,
+      resolveContextDisplayName(diagramEntityRef)
+    );
 
     // Include shaped refs plus hubs that absorbed shaped children during normalize.
     const scanSystems = groupingNodes.filter(n => {

@@ -540,7 +540,7 @@ describe('ContextLevelWriter', () => {
     expect(schema.nodes.some(n => n.entityRef === 'broken/user')).toBe(true);
   });
 
-  it('keeps a real subsystem with rootPath as a software-system instead of promoting it to a group hub', async () => {
+  it('groups a real subsystem with rootPath and IaC sibling under the landscape group instead of promoting the subsystem', async () => {
     const fileSystem = new MockFileSystem();
     const logger = new MockLogger();
     const writer = new ContextLevelWriter(fileSystem, logger);
@@ -563,10 +563,15 @@ describe('ContextLevelWriter', () => {
     const schema = parseSchemaFromYaml(
       fileSystem.writtenFiles.get('/workspace/blueprints/steerco/context.yaml')!
     );
-    expect(schema.nodes.find(n => n.entityRef === 'steerco/app')?.type).toBe('software-system');
-    expect(
-      schema.nodes.find(n => n.entityRef === 'steerco/cloudflare')?.parentEntityRef
-    ).toBeUndefined();
+    expect(schema.nodes.find(n => n.entityRef === 'steerco')?.type).toBe('group');
+    expect(schema.nodes.find(n => n.entityRef === 'steerco/app')).toMatchObject({
+      type: 'software-system',
+      parentEntityRef: 'steerco',
+    });
+    expect(schema.nodes.find(n => n.entityRef === 'steerco/cloudflare')).toMatchObject({
+      type: 'software-system',
+      parentEntityRef: 'steerco',
+    });
   });
 });
 
