@@ -51,7 +51,7 @@ function findDependencyCycles(
         if (w === v) break;
       }
       if (scc.length >= 2) {
-        cycles.push(scc.sort());
+        cycles.push(scc.sort((a, b) => a.localeCompare(b)));
       }
     }
   };
@@ -124,7 +124,10 @@ export function buildArchitectureRecommendations(schema: SystemSchema): Recommen
     incoming.set(dep.to, inSet);
   }
 
-  const cycles = findDependencyCycles(eligibleIds.slice().sort(), outgoing);
+  const cycles = findDependencyCycles(
+    eligibleIds.slice().sort((a, b) => a.localeCompare(b)),
+    outgoing
+  );
   for (const cycle of cycles) {
     const rankedMembers = [...cycle].sort((a, b) => {
       const degA = (incoming.get(a)?.size ?? 0) + (outgoing.get(a)?.size ?? 0);
