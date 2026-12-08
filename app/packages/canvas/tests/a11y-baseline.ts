@@ -1,8 +1,5 @@
 /**
- * Axe rules temporarily disabled while the dark-theme contrast audit lands.
+ * Axe rules temporarily disabled while remaining structural audits land.
  * Shrink this list over time - do not add new suppressions without a ticket.
  */
-export const A11Y_BASELINE_DISABLED_RULES = [
-  'color-contrast',
-  'scrollable-region-focusable',
-] as const;
+export const A11Y_BASELINE_DISABLED_RULES = ['scrollable-region-focusable'] as const;

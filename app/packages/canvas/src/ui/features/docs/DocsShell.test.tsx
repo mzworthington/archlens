@@ -47,7 +47,7 @@ describe('DocsShell', () => {
     );
 
     const tabs = screen.getByTestId('docs-mobile-section-tabs');
-    expect(within(tabs).getByRole('tab', { name: 'Start' })).toHaveAttribute(
+    expect(within(tabs).getByRole('tab', { name: 'Start guide' })).toHaveAttribute(
       'aria-selected',
       'false'
     );
@@ -93,8 +93,8 @@ describe('DocsShell', () => {
     expect(screen.queryByTestId('docs-mobile-design-system-nav')).not.toBeInTheDocument();
     expect(screen.queryByTestId('docs-mobile-guide-nav')).not.toBeInTheDocument();
 
-    fireEvent.click(within(tabs).getByRole('tab', { name: 'Start' }));
-    const startNav = screen.getByTestId('docs-mobile-start-nav');
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'Start guide' }));
+    const startNav = screen.getByTestId('docs-mobile-start-guide-nav');
     expect(within(startNav).getByRole('link', { name: 'Overview' })).toBeInTheDocument();
     expect(within(startNav).getByRole('link', { name: 'Jobs for today' })).toBeInTheDocument();
     expect(
@@ -124,7 +124,7 @@ describe('DocsShell', () => {
       </DocsShell>
     );
 
-    expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/guide');
+    expect(screen.getByRole('link', { name: 'Start guide' })).toHaveAttribute('href', '/guide');
     expect(screen.getByRole('link', { name: 'Learn' })).toHaveAttribute(
       'href',
       '/tutorials/getting-started'

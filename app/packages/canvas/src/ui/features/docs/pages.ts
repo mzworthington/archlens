@@ -119,7 +119,7 @@ const TECH_PATH_PREFIXES = [
 /** Header hubs - chapter lists live in the sidebar / mobile section tabs. */
 export const DOCS_NAV: DocsNavItem[] = [
   // path `/guide` is overview-only; surface chapters use the Surfaces hub.
-  { label: 'Start', path: '/guide', matchPrefixes: START_PATH_PREFIXES },
+  { label: 'Start guide', path: '/guide', matchPrefixes: START_PATH_PREFIXES },
   {
     label: 'Learn',
     path: '/tutorials/getting-started',
@@ -132,7 +132,7 @@ export const DOCS_NAV: DocsNavItem[] = [
 /** Sidebar + mobile section nav (grouped product guide + tech). */
 export const DOCS_SIDEBAR: DocsSidebarSection[] = [
   {
-    title: 'Start',
+    title: 'Start guide',
     items: [
       { label: 'Overview', path: '/guide' },
       { label: 'Jobs for today', path: '/guide/jobs' },

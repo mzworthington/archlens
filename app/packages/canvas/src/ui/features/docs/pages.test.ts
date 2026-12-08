@@ -118,9 +118,9 @@ describe('docs link resolution', () => {
   });
 
   it('groups docs nav into Start/Surfaces/Tech hubs and sidebar', () => {
-    expect(DOCS_NAV.map(i => i.label)).toEqual(['Start', 'Learn', 'Surfaces', 'Tech']);
-    expect(DOCS_SIDEBAR.map(s => s.title)).toEqual(['Start', 'Learn', 'Surfaces', 'Tech']);
-    const start = DOCS_SIDEBAR.find(s => s.title === 'Start');
+    expect(DOCS_NAV.map(i => i.label)).toEqual(['Start guide', 'Learn', 'Surfaces', 'Tech']);
+    expect(DOCS_SIDEBAR.map(s => s.title)).toEqual(['Start guide', 'Learn', 'Surfaces', 'Tech']);
+    const start = DOCS_SIDEBAR.find(s => s.title === 'Start guide');
     const surfaces = DOCS_SIDEBAR.find(s => s.title === 'Surfaces');
     const tech = DOCS_SIDEBAR.find(s => s.title === 'Tech');
     expect(start?.items.map(i => i.path)).toEqual(['/guide', '/guide/jobs', '/journeys']);
@@ -135,7 +135,7 @@ describe('docs link resolution', () => {
   });
 
   it('marks Start vs Surfaces vs Tech hubs active without colliding on CI workflows', () => {
-    const start = DOCS_NAV.find(i => i.label === 'Start')!;
+    const start = DOCS_NAV.find(i => i.label === 'Start guide')!;
     const surfaces = DOCS_NAV.find(i => i.label === 'Surfaces')!;
     const tech = DOCS_NAV.find(i => i.label === 'Tech')!;
     expect(isDocsNavActive('/guide', start)).toBe(true);
@@ -163,7 +163,7 @@ describe('docs link resolution', () => {
   it('resolves the sidebar section for a docs path', () => {
     expect(docsSidebarSectionForPath('/changelog').title).toBe('Tech');
     expect(docsSidebarSectionForPath('/design-system').title).toBe('Tech');
-    expect(docsSidebarSectionForPath('/guide').title).toBe('Start');
+    expect(docsSidebarSectionForPath('/guide').title).toBe('Start guide');
     expect(docsSidebarSectionForPath('/tutorials/getting-started').title).toBe('Learn');
     expect(docsSidebarSectionForPath('/guide/canvas').title).toBe('Surfaces');
     expect(docsSidebarSectionForPath('/guide/canvas/').title).toBe('Surfaces');

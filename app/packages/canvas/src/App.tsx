@@ -1,12 +1,14 @@
 import { lazy, Suspense } from 'react';
 import { Route, Router, Switch, useLocation } from 'wouter';
-import { WorkspacePage } from './ui/features/workspace';
 import { OfflineBanner } from './ui/components/OfflineBanner/OfflineBanner';
 import { UpdateBanner } from './ui/components/UpdateBanner/UpdateBanner';
 import { AppNotificationToast } from './ui/components/AppNotificationToast/AppNotificationToast';
 import { useApp } from './application/context/AppContext';
 import { usePageSeo } from './ui/features/docs/seo';
 
+const WorkspacePage = lazy(() =>
+  import('./ui/features/workspace').then(m => ({ default: m.WorkspacePage }))
+);
 const DocsHome = lazy(() => import('./ui/features/docs').then(m => ({ default: m.DocsHome })));
 const DocsPage = lazy(() => import('./ui/features/docs').then(m => ({ default: m.DocsPage })));
 const JourneysPage = lazy(() =>

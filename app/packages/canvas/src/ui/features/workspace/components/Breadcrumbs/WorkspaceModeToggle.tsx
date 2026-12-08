@@ -56,7 +56,7 @@ export const WorkspaceModeToggle: React.FC<WorkspaceModeToggleProps> = ({
             ? 'Open a local blueprint folder (writable YAML)'
             : 'Open a different local blueprint folder'
         }
-        className={`border-l border-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider transition focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/50 disabled:opacity-50 ${
+        className={`border-l border-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/50 disabled:opacity-50 ${
           !isSampleWorkspace
             ? 'bg-emerald-950/45 text-emerald-300'
             : 'text-slate-500 hover:bg-slate-900 hover:text-slate-200 cursor-pointer'

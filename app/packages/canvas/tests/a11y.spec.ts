@@ -47,10 +47,10 @@ test.describe('Accessibility (axe)', () => {
 
   test('share dialog and share button keep their names', async ({ page }) => {
     await loadSandbox(page);
-    const share = page.getByRole('button', { name: 'Share live diagram' });
+    const share = page.getByRole('button', { name: /^Share live (diagram|workspace)$/ });
     await expect(share).toBeVisible();
     await share.click();
-    const dialog = page.getByRole('dialog', { name: 'Live diagram' });
+    const dialog = page.getByRole('dialog', { name: /^Live (diagram|workspace)$/ });
     await expect(dialog).toBeVisible();
     await expectNoSeriousA11yViolations(page, 'collab share dialog');
     await page.keyboard.press('Escape');

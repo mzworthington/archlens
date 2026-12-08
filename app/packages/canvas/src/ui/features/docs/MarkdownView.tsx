@@ -82,7 +82,10 @@ function buildComponents(fromDir: string): Components {
       <img
         src={src ? resolveDocsAssetSrc(src, fromDir) : undefined}
         alt={alt ?? ''}
-        className="rounded-xl border border-accent/20 shadow-lg shadow-black/40 max-w-full"
+        width={1280}
+        height={828}
+        decoding="async"
+        className="rounded-xl border border-accent/20 shadow-lg shadow-black/40 max-w-full h-auto aspect-[1280/828]"
       />
     ),
     code: ({ className, children, ...props }) => {
