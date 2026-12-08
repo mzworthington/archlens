@@ -21,7 +21,7 @@ export const DiffMenu: React.FC<DiffMenuProps> = ({ isOpen, onClose }) => {
     handleCommit,
     previewCollabVsDisk,
   } = useDiffMenu(isOpen, onClose);
-  useModalFocusTrap(isOpen, dialogRef, onClose);
+  useModalFocusTrap(isOpen, dialogRef, onClose, 'Review changes');
 
   return (
     <div

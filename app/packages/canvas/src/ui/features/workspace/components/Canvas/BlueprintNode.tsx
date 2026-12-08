@@ -1,13 +1,12 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { useUpdateNodeInternals } from '@xyflow/react';
-import { useLocation } from 'wouter';
+import { useNavigation } from '../../../../hooks/useNavigation';
 import type { NodeProps, Node } from '@xyflow/react';
 import type { NodeType } from '@archlens/core';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import type { ComponentNodeData } from '../../../../../application/store/store';
 import { evaluateForensicsConcern } from '../../../../../application/forensics/concern';
 import { isDependencyFocusMode } from '../../../../../application/forensics/dependencyViewMode';
-import { navigateToWorkspaceEntity } from '../../../../../application/navigation/navigateToWorkspaceEntity';
 import { nodeTypeConfigs } from './blueprintNodeTypeConfigs';
 import { BlueprintNodeBadges } from './BlueprintNodeBadges';
 import {
@@ -29,7 +28,7 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
   const { type, name } = data;
   const config = nodeTypeConfigs[type as NodeType] || nodeTypeConfigs['rest-api'];
 
-  const [, setLocation] = useLocation();
+  const { goToEntity } = useNavigation();
   const selectNode = useBlueprintStore(state => state.selectNode);
   const selectedNodeId = useBlueprintStore(state => state.selectedNodeId);
   const createChildZoom = useBlueprintStore(state => state.createChildZoom);
@@ -49,7 +48,7 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
   const zoomToChild = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!entityRef) return;
-    navigateToWorkspaceEntity(entityRef, { workspaceCatalog, setLocation });
+    goToEntity(entityRef, { workspaceCatalog });
   };
 
   const createZoom = (e: React.MouseEvent) => {
@@ -57,9 +56,8 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
     if (!entityRef) return;
     void createChildZoom(entityRef).then(created => {
       if (!created) return;
-      navigateToWorkspaceEntity(entityRef, {
+      goToEntity(entityRef, {
         workspaceCatalog: useBlueprintStore.getState().workspaceCatalog,
-        setLocation,
       });
     });
   };

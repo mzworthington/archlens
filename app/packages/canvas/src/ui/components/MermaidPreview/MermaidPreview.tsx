@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Loader, X, Maximize2, Plus, Minus, RefreshCw } from 'lucide-react';
+import { useModalBackNavigation } from '../../a11y/useModalBackNavigation';
 
 type MermaidApi = {
   initialize: (config: Record<string, unknown>) => void;
@@ -38,6 +39,7 @@ export const MermaidPreview: React.FC<MermaidPreviewProps> = ({ code }) => {
   const [rendering, setRendering] = useState<boolean>(false);
 
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
+  useModalBackNavigation(isExpanded, () => setIsExpanded(false), 'Mermaid preview');
   const [scale, setScale] = useState<number>(1);
   const [position, setPosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);

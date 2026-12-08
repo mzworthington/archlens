@@ -1,5 +1,10 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import {
+  getModalBreadcrumbs,
+  subscribeModalBreadcrumbs,
+} from '../../../../../application/navigation/modalBreadcrumbStack';
+import { buildNavigationBreadcrumbs } from '../../../../../application/navigation/navigationController';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import {
   buildBreadcrumbSegments,
@@ -38,6 +43,11 @@ export function useBreadcrumbs() {
 
   const [openDropdownIdx, setOpenDropdownIdx] = useState<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const modalBreadcrumbs = useSyncExternalStore(
+    subscribeModalBreadcrumbs,
+    getModalBreadcrumbs,
+    getModalBreadcrumbs
+  );
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -258,17 +268,24 @@ export function useBreadcrumbs() {
     });
   }, [segments, loadedSystems, workspaceName, workspaceCatalog]);
 
+  const frames = useMemo(
+    () => buildNavigationBreadcrumbs(segmentsWithSiblings, modalBreadcrumbs),
+    [segmentsWithSiblings, modalBreadcrumbs]
+  );
+
   return {
     openDropdownIdx,
     setOpenDropdownIdx,
     dropdownRef,
     activeLevel,
     segments: segmentsWithSiblings,
+    frames,
     hasNextLevelChildren: currentChildren.length > 0,
     currentChildren,
     getNextLevel: (level: C4Level) => NEXT_C4_LEVEL[level],
     isWorkspaceOpen,
     isSampleWorkspace,
     workspaceName,
+    modalBreadcrumbs,
   };
 }

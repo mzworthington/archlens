@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronRight, Folder } from 'lucide-react';
-import { useLocation, useSearch } from 'wouter';
+import { useSearch } from 'wouter';
+import { useNavigation } from '../../../../hooks/useNavigation';
 import { useBreadcrumbs } from './useBreadcrumbs';
 import { WorkspaceModeToggle } from './WorkspaceModeToggle';
 import {
@@ -27,8 +28,9 @@ export const Breadcrumbs: React.FC = () => {
     isWorkspaceOpen,
     isSampleWorkspace,
     workspaceName,
+    modalBreadcrumbs,
   } = useBreadcrumbs();
-  const [location, setLocation] = useLocation();
+  const { location, setLocation, goTo } = useNavigation();
   const search = useSearch();
   const isLoading = useBlueprintStore(s => s.isLoading);
   const openWorkspaceDirectory = useBlueprintStore(s => s.openWorkspaceDirectory);
@@ -78,7 +80,7 @@ export const Breadcrumbs: React.FC = () => {
     : (lastSegment?.name ?? 'Diagram');
   const closeMenu = () => setOpenDropdownIdx(null);
   const handleSavedNavigate = (entityRef: string) => {
-    setLocation(workspaceLink(entityRef), { replace: true });
+    goTo(workspaceLink(entityRef), { replace: true });
   };
 
   return (
@@ -122,6 +124,19 @@ export const Breadcrumbs: React.FC = () => {
             workspaceLink={workspaceLink}
           />
         ) : null}
+
+        {modalBreadcrumbs.map(crumb => (
+          <React.Fragment key={crumb.id}>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-800 shrink-0" aria-hidden />
+            <span
+              className="text-slate-200 font-medium truncate max-w-[140px]"
+              aria-current="location"
+              data-testid="breadcrumb-modal-item"
+            >
+              {crumb.label}
+            </span>
+          </React.Fragment>
+        ))}
       </div>
 
       <MobileBreadcrumbsMenu

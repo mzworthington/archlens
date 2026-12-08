@@ -1,9 +1,8 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
-import { useLocation } from 'wouter';
+import { useNavigation } from '../../../hooks/useNavigation';
 import { resolveEntityHome } from '@archlens/core';
 import { useBlueprintStore } from '../../../../application/store/store';
-import { navigateToWorkspaceEntity } from '../../../../application/navigation/navigateToWorkspaceEntity';
 
 interface GoToEntityButtonProps {
   entityRef: string;
@@ -20,7 +19,7 @@ export const GoToEntityButton: React.FC<GoToEntityButtonProps> = ({
   testId = 'go-to-entity-button',
   onNavigate,
 }) => {
-  const [, setLocation] = useLocation();
+  const { goToEntity } = useNavigation();
   const workspaceCatalog = useBlueprintStore(state => state.workspaceCatalog);
 
   const home = resolveEntityHome(workspaceCatalog, entityRef);
@@ -32,9 +31,8 @@ export const GoToEntityButton: React.FC<GoToEntityButtonProps> = ({
       data-testid={testId}
       onClick={e => {
         e.stopPropagation();
-        const ok = navigateToWorkspaceEntity(entityRef, {
+        const ok = goToEntity(entityRef, {
           workspaceCatalog,
-          setLocation,
         });
         if (ok) onNavigate?.();
       }}

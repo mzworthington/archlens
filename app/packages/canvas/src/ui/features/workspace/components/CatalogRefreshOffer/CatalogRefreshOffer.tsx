@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { remoteCatalogRefreshOffer } from '../../../../../application/catalog/remoteCatalogRefresh';
 import { BUNDLED_WORKSPACE_NAME } from '../../../../../application/store/samplesWorkspace';
 import { useBlueprintStore } from '../../../../../application/store/store';
+import { useModalBackNavigation } from '../../../../a11y/useModalBackNavigation';
 import { fetchRemoteCatalogLatestPointer } from '../../../../../infrastructure/fileSystem/remoteCatalogWorkspace';
 import { resolveRemoteCatalogBaseUrl } from '../../../../../infrastructure/fileSystem/sampleWorkspaceLoader';
 
@@ -28,8 +29,18 @@ export const CatalogRefreshOffer: React.FC = () => {
   const [latestRevision, setLatestRevision] = useState<string | null>(null);
   const [dismissedRevision, setDismissedRevision] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const confirmRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+
+  useModalBackNavigation(
+    confirmOpen,
+    () => {
+      setConfirmOpen(false);
+      if (latestRevision) setDismissedRevision(latestRevision);
+    },
+    'Catalog refresh'
+  );
 
   useEffect(() => {
     if (!usesRemoteCatalog) return;
@@ -110,14 +121,15 @@ export const CatalogRefreshOffer: React.FC = () => {
     setConfirmOpen(false);
   };
 
-  const requestRefresh = async () => {
-    const result = await refreshRemoteCatalog(false);
-    if (result === 'needs-confirm') setConfirmOpen(true);
-  };
-
-  const confirmRefresh = async () => {
-    setConfirmOpen(false);
-    await refreshRemoteCatalog(true);
+  const runRefresh = async (confirmed: boolean) => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      const result = await refreshRemoteCatalog(confirmed);
+      if (!confirmed && result === 'needs-confirm') setConfirmOpen(true);
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   return (
@@ -132,8 +144,10 @@ export const CatalogRefreshOffer: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => void requestRefresh()}
-            className="rounded-md bg-accent/15 px-3 py-1.5 text-[11px] font-semibold text-accent border border-accent/30 cursor-pointer"
+            disabled={isRefreshing}
+            aria-busy={isRefreshing}
+            onClick={() => void runRefresh(false)}
+            className="rounded-md bg-accent/15 px-3 py-1.5 text-[11px] font-semibold text-accent border border-accent/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Refresh in place
           </button>
@@ -178,8 +192,13 @@ export const CatalogRefreshOffer: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => void confirmRefresh()}
-                className="rounded-md bg-accent/15 px-3 py-1.5 text-[11px] font-semibold text-accent border border-accent/30 cursor-pointer"
+                disabled={isRefreshing}
+                aria-busy={isRefreshing}
+                onClick={() => {
+                  setConfirmOpen(false);
+                  void runRefresh(true);
+                }}
+                className="rounded-md bg-accent/15 px-3 py-1.5 text-[11px] font-semibold text-accent border border-accent/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Refresh in place
               </button>

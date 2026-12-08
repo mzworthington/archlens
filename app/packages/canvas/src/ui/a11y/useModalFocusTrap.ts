@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { useModalBackNavigation } from './useModalBackNavigation';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -54,10 +55,13 @@ function shouldYield(container: HTMLElement): boolean {
 export function useModalFocusTrap(
   active: boolean,
   containerRef: RefObject<HTMLElement | null>,
-  onEscape: () => void
+  onEscape: () => void,
+  modalLabel?: string
 ): void {
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
+
+  useModalBackNavigation(Boolean(active && modalLabel), () => onEscapeRef.current(), modalLabel);
 
   useEffect(() => {
     if (!active) return;
@@ -103,9 +107,9 @@ export function useModalFocusTrap(
       }
     };
 
-    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown);
       if (previouslyFocused && document.contains(previouslyFocused)) {
         previouslyFocused.focus();
       }

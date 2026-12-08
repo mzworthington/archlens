@@ -15,6 +15,7 @@ import {
 import { RecommendationsList } from '../recommendations/RecommendationsList';
 import type { RankedOffender } from '../../../application/forensics/rankOffenders';
 import { useBlueprintStore } from '../../../application/store/store';
+import { useModalBackNavigation } from '../../a11y/useModalBackNavigation';
 
 function signalChipClass(signal: string): string {
   switch (signal) {
@@ -76,6 +77,7 @@ export const RefactorPlanSlideOver: React.FC<RefactorPlanSlideOverProps> = ({
   applyAsDraftHint,
 }) => {
   const openSourceCodeDialog = useBlueprintStore(state => state.openSourceCodeDialog);
+  useModalBackNavigation(true, onClose, 'Refactor plan');
   const [copiedBrief, setCopiedBrief] = useState(false);
   const offenderFilepath = boundary.members.find(m => m.entityRef === offender.entityRef)?.filepath;
   const recommendationTitles = new Set(recommendations.map(rec => rec.title.trim().toLowerCase()));

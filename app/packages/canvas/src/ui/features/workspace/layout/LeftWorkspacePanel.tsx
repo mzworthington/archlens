@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { useLocation } from 'wouter';
+import { useNavigation } from '../../../hooks/useNavigation';
 import { useShallow } from 'zustand/react/shallow';
 import { useBlueprintStore } from '../../../../application/store/store';
 import { stripChaosLensSearch } from '../../../../application/resilience/chaosLensUrl';
@@ -29,13 +29,13 @@ export const LeftWorkspacePanel: React.FC = () => {
       setResilienceMode: s.setResilienceMode,
     }))
   );
-  const [, setLocation] = useLocation();
+  const { goTo } = useNavigation();
   const resilienceRef = useRef<HTMLDivElement>(null);
   const resilienceTrapped = isResilienceMode && activeLeftPanel === 'chaosLens' && !leftCollapsed;
   useModalFocusTrap(resilienceTrapped, resilienceRef, () => {
     setResilienceMode(false);
     const search = stripChaosLensSearch(window.location.search);
-    setLocation(`${window.location.pathname}${search}`, { replace: true });
+    goTo(`${window.location.pathname}${search}`, { replace: true });
   });
 
   const model = usePropertyPanelModel();

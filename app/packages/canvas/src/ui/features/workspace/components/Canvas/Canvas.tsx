@@ -2,7 +2,7 @@ import React, { useMemo, useCallback } from 'react';
 import { ReactFlow, Background, Controls, BackgroundVariant, Panel } from '@xyflow/react';
 import type { EdgeTypes, NodeTypes, OnInit } from '@xyflow/react';
 import { useShallow } from 'zustand/react/shallow';
-import { useLocation } from 'wouter';
+import { useNavigation } from '../../../../hooks/useNavigation';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import { SELF_LOOP_EDGE_TYPE } from '../../../../../application/store/layout/selfLoopEdge';
 import { BlueprintNode } from './BlueprintNode';
@@ -21,7 +21,6 @@ import { MermaidEnrichBanner } from './MermaidEnrichBanner';
 import { SampleMapScanOffer } from '../../../onboarding/SampleMapScanOffer';
 import { BrowserLiteScanBanner } from './BrowserLiteScanBanner';
 import { SchemaImportErrorBanner } from './SchemaImportErrorBanner';
-import { navigateToWorkspaceEntity } from '../../../../../application/navigation/navigateToWorkspaceEntity';
 import { useCanvasLoadLayout } from './useCanvasLoadLayout';
 import { useCanvasDropNode } from './useCanvasDropNode';
 import { useCanvasExternalSummary } from './useCanvasExternalSummary';
@@ -39,7 +38,7 @@ import type {
 } from '../../../../../application/store/layoutUtils';
 
 export const Canvas: React.FC = () => {
-  const [, setLocation] = useLocation();
+  const { goToEntity } = useNavigation();
 
   const {
     nodes,
@@ -170,8 +169,8 @@ export const Canvas: React.FC = () => {
 
   const zoomOutToParent = useCallback(() => {
     if (!parentEntityRef) return;
-    navigateToWorkspaceEntity(parentEntityRef, { workspaceCatalog, setLocation });
-  }, [parentEntityRef, workspaceCatalog, setLocation]);
+    goToEntity(parentEntityRef, { workspaceCatalog });
+  }, [parentEntityRef, workspaceCatalog, goToEntity]);
 
   useKeyboardNavigation({
     onZoomOut: parentEntityRef ? zoomOutToParent : undefined,
@@ -259,7 +258,7 @@ export const Canvas: React.FC = () => {
           useBlueprintStore.getState().setRightPanelTab('properties');
           const entityRef = node.data?.entityRef as string | undefined;
           if (!entityRef || !resolveChildDiagramEntry(workspaceCatalog, entityRef)) return;
-          navigateToWorkspaceEntity(entityRef, { workspaceCatalog, setLocation });
+          goToEntity(entityRef, { workspaceCatalog });
         }}
         onDragOver={onDragOver}
         onDrop={onDrop}

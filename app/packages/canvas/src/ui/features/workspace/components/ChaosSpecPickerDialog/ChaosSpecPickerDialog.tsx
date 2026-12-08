@@ -6,6 +6,7 @@ import {
   type ChaosSpecCatalogEntry,
 } from '@archlens/core/resilience';
 import { useBlueprintStore } from '../../../../../application/store/store';
+import { ModalShell } from '../../../../components/ModalShell/ModalShell';
 import { openChaosSpecOnCanvas } from '../../../../../application/resilience/openChaosSpecOnCanvas';
 import {
   loadBundledChaosSpecCatalog,
@@ -148,147 +149,130 @@ export const ChaosSpecPickerDialog: React.FC<Props> = ({ isOpen, onClose }) => {
   );
 
   return (
-    <div
-      className={`fixed inset-0 z-[100] ${isOpen ? 'visible' : 'invisible pointer-events-none'}`}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="chaos-spec-picker-title"
-      data-testid="chaos-spec-picker-dialog"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      label="ChaosSpec"
+      labelledBy="chaos-spec-picker-title"
+      testId="chaos-spec-picker-dialog"
+      keepMounted
     >
-      <button
-        type="button"
-        aria-label="Dismiss"
-        className={`fixed inset-0 bg-[#020617]/80 backdrop-blur-sm transition-opacity duration-300 border-0 p-0 ${
-          isOpen ? 'opacity-100' : 'opacity-0'
+      <div
+        className={`pointer-events-auto w-full max-w-2xl max-h-[90vh] flex flex-col bg-slate-950/95 glass-panel border border-slate-800 rounded-xl shadow-2xl transition-all duration-300 ${
+          isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
         }`}
-        onClick={onClose}
-      />
-
-      <div className="fixed inset-0 flex items-center justify-center p-4 pointer-events-none">
-        <div
-          className={`pointer-events-auto w-full max-w-2xl max-h-[90vh] flex flex-col bg-slate-950/95 glass-panel border border-slate-800 rounded-xl shadow-2xl transition-all duration-300 ${
-            isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-800 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <ListTree className="w-4 h-4 text-accent shrink-0" />
-              <h2
-                id="chaos-spec-picker-title"
-                className="font-bold text-accent uppercase tracking-wider font-mono text-xs"
-              >
-                Browse ChaosSpecs
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition cursor-pointer"
-              aria-label="Close ChaosSpec catalog"
+      >
+        <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-800 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <ListTree className="w-4 h-4 text-accent shrink-0" />
+            <h2
+              id="chaos-spec-picker-title"
+              className="font-bold text-accent uppercase tracking-wider font-mono text-xs"
             >
-              <X className="w-4 h-4" />
-            </button>
+              Browse ChaosSpecs
+            </h2>
           </div>
-
-          <div className="p-4 border-b border-slate-800 shrink-0 space-y-2">
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Pick a scenario to open its diagram in ChaosLens and load the faults. Bundled samples
-              ship with Canvas; workspace files under{' '}
-              <code className="text-slate-300">chaos-specs/</code> appear here too.
-            </p>
-            <label className="block">
-              <span className="sr-only">Filter ChaosSpecs</span>
-              <input
-                type="search"
-                value={filter}
-                onChange={event => setFilter(event.target.value)}
-                placeholder="Filter by name or diagram…"
-                className="w-full rounded-md border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-accent/50"
-                data-testid="chaos-spec-picker-filter"
-              />
-            </label>
-          </div>
-
-          <div
-            className="flex-1 overflow-y-auto p-3 space-y-2"
-            data-testid="chaos-spec-picker-list"
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition cursor-pointer"
+            aria-label="Close ChaosSpec catalog"
           >
-            {loading ? (
-              <p className="text-xs text-slate-500 px-2 py-6 text-center">Loading catalog…</p>
-            ) : null}
-            {loadError ? (
-              <p className="text-xs text-rose-300 px-2 py-6 text-center" role="alert">
-                {loadError}
-              </p>
-            ) : null}
-            {!loading && !loadError && visibleEntries.length === 0 ? (
-              <p className="text-xs text-slate-500 px-2 py-6 text-center">No ChaosSpecs match.</p>
-            ) : null}
-            {visibleEntries.map(entry => {
-              const availability = resolveChaosSpecCatalogAvailability(entry, workspaceCatalog);
-              const unavailable = availability === 'diagram-missing';
-              const busy = openingId === entry.id;
-              return (
-                <div
-                  key={entry.id}
-                  className={`rounded-lg border px-3 py-3 ${
-                    unavailable
-                      ? 'border-slate-800 bg-slate-950/40 opacity-70'
-                      : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
-                  }`}
-                  data-testid={`chaos-spec-picker-row-${entry.id}`}
-                  data-available={unavailable ? 'false' : 'true'}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <ShieldAlert className="w-3.5 h-3.5 text-accent shrink-0" />
-                        <p className="text-sm font-semibold text-slate-100 truncate">
-                          {entry.name}
-                        </p>
-                      </div>
-                      {entry.description ? (
-                        <p className="text-xs text-slate-400 leading-relaxed">
-                          {entry.description}
-                        </p>
-                      ) : null}
-                      <p className="text-[11px] font-mono text-slate-500">
-                        {entry.diagramRef} · {entry.faultCount} fault
-                        {entry.faultCount === 1 ? '' : 's'}
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 border-b border-slate-800 shrink-0 space-y-2">
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Pick a scenario to open its diagram in ChaosLens and load the faults. Bundled samples
+            ship with Canvas; workspace files under{' '}
+            <code className="text-slate-300">chaos-specs/</code> appear here too.
+          </p>
+          <label className="block">
+            <span className="sr-only">Filter ChaosSpecs</span>
+            <input
+              type="search"
+              value={filter}
+              onChange={event => setFilter(event.target.value)}
+              placeholder="Filter by name or diagram…"
+              className="w-full rounded-md border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-accent/50"
+              data-testid="chaos-spec-picker-filter"
+            />
+          </label>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3 space-y-2" data-testid="chaos-spec-picker-list">
+          {loading ? (
+            <p className="text-xs text-slate-500 px-2 py-6 text-center">Loading catalog…</p>
+          ) : null}
+          {loadError ? (
+            <p className="text-xs text-rose-300 px-2 py-6 text-center" role="alert">
+              {loadError}
+            </p>
+          ) : null}
+          {!loading && !loadError && visibleEntries.length === 0 ? (
+            <p className="text-xs text-slate-500 px-2 py-6 text-center">No ChaosSpecs match.</p>
+          ) : null}
+          {visibleEntries.map(entry => {
+            const availability = resolveChaosSpecCatalogAvailability(entry, workspaceCatalog);
+            const unavailable = availability === 'diagram-missing';
+            const busy = openingId === entry.id;
+            return (
+              <div
+                key={entry.id}
+                className={`rounded-lg border px-3 py-3 ${
+                  unavailable
+                    ? 'border-slate-800 bg-slate-950/40 opacity-70'
+                    : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
+                }`}
+                data-testid={`chaos-spec-picker-row-${entry.id}`}
+                data-available={unavailable ? 'false' : 'true'}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <ShieldAlert className="w-3.5 h-3.5 text-accent shrink-0" />
+                      <p className="text-sm font-semibold text-slate-100 truncate">{entry.name}</p>
+                    </div>
+                    {entry.description ? (
+                      <p className="text-xs text-slate-400 leading-relaxed">{entry.description}</p>
+                    ) : null}
+                    <p className="text-[11px] font-mono text-slate-500">
+                      {entry.diagramRef} · {entry.faultCount} fault
+                      {entry.faultCount === 1 ? '' : 's'}
+                    </p>
+                    {unavailable ? (
+                      <p className="text-[11px] text-amber-300/90">
+                        Target diagram not in this workspace
                       </p>
-                      {unavailable ? (
-                        <p className="text-[11px] text-amber-300/90">
-                          Target diagram not in this workspace
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="flex flex-col gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={unavailable || busy}
-                        onClick={() => void openEntry(entry, false)}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md bg-accent/10 text-accent border border-accent/30 hover:bg-accent/15 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                        data-testid={`chaos-spec-picker-open-${entry.id}`}
-                      >
-                        {busy ? 'Opening…' : 'Open'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={unavailable || busy}
-                        onClick={() => void openEntry(entry, true)}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md text-slate-300 border border-slate-700 hover:border-slate-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                        data-testid={`chaos-spec-picker-simulate-${entry.id}`}
-                      >
-                        Open & simulate
-                      </button>
-                    </div>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-col gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={unavailable || busy}
+                      onClick={() => void openEntry(entry, false)}
+                      className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md bg-accent/10 text-accent border border-accent/30 hover:bg-accent/15 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      data-testid={`chaos-spec-picker-open-${entry.id}`}
+                    >
+                      {busy ? 'Opening…' : 'Open'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={unavailable || busy}
+                      onClick={() => void openEntry(entry, true)}
+                      className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md text-slate-300 border border-slate-700 hover:border-slate-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      data-testid={`chaos-spec-picker-simulate-${entry.id}`}
+                    >
+                      Open & simulate
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };

@@ -1,9 +1,15 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { Breadcrumbs } from './Breadcrumbs';
 import { useBlueprintStore } from '../../../../../application/store/store';
+import {
+  configureModalHistoryPort,
+  pushModalBreadcrumb,
+  resetModalBreadcrumbsForTest,
+} from '../../../../../application/navigation/modalBreadcrumbStack';
+import { browserHistoryAdapter } from '../../../../../infrastructure/navigation/browserHistoryAdapter';
 
 describe('Breadcrumbs Component', () => {
   beforeEach(() => {
@@ -596,5 +602,30 @@ describe('Breadcrumbs Component', () => {
       'href',
       '/workspace/chaoslens-stress'
     );
+  });
+
+  it('displays open modal breadcrumbs and removes them when closed on popstate', () => {
+    resetModalBreadcrumbsForTest();
+    configureModalHistoryPort(browserHistoryAdapter);
+    window.history.replaceState(null, '', '/workspace/main');
+    const onClose = vi.fn();
+
+    render(<Breadcrumbs />);
+    expect(screen.queryByTestId('breadcrumb-modal-item')).not.toBeInTheDocument();
+
+    let cleanup: () => void = () => undefined;
+    act(() => {
+      cleanup = pushModalBreadcrumb({ label: 'Source code', onClose });
+    });
+    expect(screen.getByTestId('breadcrumb-modal-item')).toHaveTextContent('Source code');
+
+    act(() => {
+      window.history.replaceState(null, '', '/workspace/main');
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('breadcrumb-modal-item')).not.toBeInTheDocument();
+    cleanup();
   });
 });
