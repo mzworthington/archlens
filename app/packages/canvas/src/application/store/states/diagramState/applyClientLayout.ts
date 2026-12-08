@@ -140,6 +140,9 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
       applyStateUpdates(set, get, nextNodes, edges, undefined, undefined, undefined, undefined, {
         syncWorkingCopy: persistToSchema,
       });
+      if (persistToSchema) {
+        get().requestFitView();
+      }
       return;
     }
 
@@ -183,7 +186,12 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
     const repositionedVisible = repositionExternalRfNodes(laidOutVisible, visibleDeps);
     const nextNodes = mergeLaidOutNodes(nodes, repositionedVisible);
 
-    if (!hasGeometryChanges(nodes, nextNodes)) return;
+    if (!hasGeometryChanges(nodes, nextNodes)) {
+      if (persistToSchema) {
+        get().requestFitView();
+      }
+      return;
+    }
     if (persistToSchema) {
       get().markLayoutCustomized();
     }
@@ -193,5 +201,8 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
     applyStateUpdates(set, get, nextNodes, edges, undefined, undefined, undefined, undefined, {
       syncWorkingCopy: persistToSchema,
     });
+    if (persistToSchema) {
+      get().requestFitView();
+    }
   };
 }

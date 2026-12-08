@@ -29,6 +29,28 @@ export function useCanvasLoadLayout(
   const setViewportRef = useRef(setViewport);
   fitViewRef.current = fitView;
   setViewportRef.current = setViewport;
+  const fitViewRequestId = useBlueprintStore(s => s.fitViewRequestId);
+
+  useEffect(() => {
+    if (fitViewRequestId === 0) return;
+    let innerRaf = 0;
+    const outerRaf = requestAnimationFrame(() => {
+      innerRaf = requestAnimationFrame(() => {
+        const nodeCount = useBlueprintStore.getState().schema.nodes.length;
+        const viewport = viewportForLoadedDiagram(nodeCount);
+        if (viewport.kind === 'blank') return;
+        fitViewRef.current({
+          padding: viewport.padding,
+          maxZoom: viewport.maxZoom,
+          duration: 200,
+        });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(outerRaf);
+      if (innerRaf) cancelAnimationFrame(innerRaf);
+    };
+  }, [fitViewRequestId]);
 
   useEffect(() => {
     const controller = new AbortController();

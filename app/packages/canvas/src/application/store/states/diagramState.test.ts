@@ -520,6 +520,7 @@ describe('diagramState Actions & State Management', () => {
     expect(unrelatedAfter).toBeDefined();
     expect(unrelatedAfter?.position).toEqual({ x: 999, y: 999 });
     expect(updated.schema.nodes).toHaveLength(3);
+    expect(updated.fitViewRequestId).toBeGreaterThan(0);
   });
 
   it('should support undo and redo basic workflow', () => {

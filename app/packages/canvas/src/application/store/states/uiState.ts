@@ -104,6 +104,8 @@ export interface UiState {
   setBrowserLiteBannerOpen: (open: boolean) => void;
   setIsScanMapPersistOpen: (open: boolean) => void;
   setLayoutEngine: (engine: LayoutEngineId | null) => void;
+  fitViewRequestId: number;
+  requestFitView: () => void;
   setFocusedCyclePath: (path: string[] | null) => void;
   setIsLoading: (loading: boolean | string) => void;
 }
@@ -149,6 +151,7 @@ export const createUiState = (
   mermaidEnrichBannerOpen: false,
   browserLiteBannerOpen: false,
   isScanMapPersistOpen: false,
+  fitViewRequestId: 0,
   focusedCyclePath: null,
   isLoading: false,
   diagramLoadCount: 0,
@@ -269,6 +272,7 @@ export const createUiState = (
   setBrowserLiteBannerOpen: open => set({ browserLiteBannerOpen: open }),
   setIsScanMapPersistOpen: open => set({ isScanMapPersistOpen: open }),
   setLayoutEngine: engine => set({ layoutEngine: engine }),
+  requestFitView: () => set(state => ({ fitViewRequestId: state.fitViewRequestId + 1 })),
   setFocusedCyclePath: path => set({ focusedCyclePath: path }),
   setIsLoading: loading => set({ isLoading: loading }),
 });
