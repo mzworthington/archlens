@@ -38,7 +38,7 @@ describe('Feature: Hosted sandbox reads remote catalog', () => {
   });
 
   it('follows latest pointer → catalog → lazy YAML consume protocol', async () => {
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const href = String(input);
       if (href.endsWith('/latest/manifest.json')) {
         return new Response(
@@ -67,6 +67,13 @@ describe('Feature: Hosted sandbox reads remote catalog', () => {
 
     const loadedCatalog = await loadRemoteWorkspaceCatalog(options);
     expect(loadedCatalog).toHaveLength(1);
+    const latestCalls = fetchImpl.mock.calls.filter(([input]) =>
+      String(input).endsWith('/latest/manifest.json')
+    );
+    expect(latestCalls.length).toBeGreaterThan(0);
+    for (const [, init] of latestCalls) {
+      expect(init).toMatchObject({ cache: 'no-store' });
+    }
 
     const adapter = createRemoteCatalogWorkspaceAdapter(options);
     const content = await adapter.readFile('golden-journey/context.yaml');

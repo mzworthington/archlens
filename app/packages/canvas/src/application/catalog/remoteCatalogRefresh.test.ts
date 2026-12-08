@@ -128,4 +128,24 @@ describe('runRemoteCatalogRefresh', () => {
     expect(result).toBe('failed');
     expect(openCatalog).not.toHaveBeenCalled();
   });
+
+  it('returns failed when opening the refreshed catalog throws', async () => {
+    const result = await runRemoteCatalogRefresh({
+      hasPendingChanges: false,
+      confirmed: false,
+      currentFilePath: 'context.yaml',
+      clearDrafts: vi.fn().mockResolvedValue(undefined),
+      clearSessionLayout: vi.fn(),
+      invalidateCache: vi.fn(),
+      loadSession: vi.fn().mockResolvedValue({
+        catalog,
+        workspacePort: {} as never,
+        usesRemoteCatalog: true,
+      }),
+      readLoadedRevision: () => 'rev2',
+      openCatalog: vi.fn().mockRejectedValue(new Error('network timeout')),
+      selectEntryPath: () => 'context.yaml',
+    });
+    expect(result).toBe('failed');
+  });
 });

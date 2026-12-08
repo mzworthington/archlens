@@ -64,7 +64,12 @@ export async function runRemoteCatalogRefresh(deps: {
   const entryStillListed = session.catalog.some(entry => entry.path === deps.currentFilePath);
   const entryPath = entryStillListed ? deps.currentFilePath : deps.selectEntryPath(session.catalog);
 
-  const opened = await deps.openCatalog(session, entryPath);
+  let opened: boolean;
+  try {
+    opened = await deps.openCatalog(session, entryPath);
+  } catch {
+    return 'failed';
+  }
   if (!opened) return 'failed';
 
   const revision = deps.readLoadedRevision();

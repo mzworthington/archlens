@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchRemoteCatalogLatestPointer } from '../../../../../infrastructure/fileSystem/remoteCatalogWorkspace';
 import { useBlueprintStore } from '../../../../../application/store/store';
@@ -68,5 +68,23 @@ describe('CatalogRefreshOffer', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Replace draft changes?' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Refresh in place' }));
     expect(refreshRemoteCatalog).toHaveBeenLastCalledWith(true);
+  });
+
+  it('disables Refresh in place while a refresh is in flight', async () => {
+    let resolveRefresh!: (value: 'refreshed') => void;
+    refreshRemoteCatalog.mockImplementation(
+      () =>
+        new Promise<'refreshed'>(resolve => {
+          resolveRefresh = resolve;
+        })
+    );
+    render(<CatalogRefreshOffer />);
+    const button = await screen.findByRole('button', { name: 'Refresh in place' });
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(refreshRemoteCatalog).toHaveBeenCalledTimes(1);
+    resolveRefresh('refreshed');
+    await waitFor(() => expect(button).toBeEnabled());
   });
 });

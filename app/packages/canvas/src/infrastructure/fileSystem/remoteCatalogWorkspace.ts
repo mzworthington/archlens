@@ -80,9 +80,10 @@ async function resolveRemoteCatalog(
         baseUrl: normalizedBase,
         fetchImpl: options.fetchImpl,
       });
-      const pointer = parseRemoteCatalogLatestPointer(
-        JSON.parse(await storage.getObjectText(remoteCatalogLatestManifestKey()))
-      );
+      const pointer = await fetchRemoteCatalogLatestPointer({
+        ...options,
+        baseUrl: normalizedBase,
+      });
       const catalog = parseWorkspaceCatalogJson(
         JSON.parse(await storage.getObjectText(`${pointer.snapshotPrefix}catalog.json`))
       );

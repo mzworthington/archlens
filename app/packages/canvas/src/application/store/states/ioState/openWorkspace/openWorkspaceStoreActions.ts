@@ -180,6 +180,9 @@ export function createOpenWorkspaceStoreActions(set: BlueprintStoreSet, get: IoG
                 sampleWorkspacePort: session.workspacePort,
               },
             });
+          } catch (err) {
+            logger.error('Failed to refresh remote catalog snapshot', err);
+            return false;
           } finally {
             setIsLoading(false);
           }
