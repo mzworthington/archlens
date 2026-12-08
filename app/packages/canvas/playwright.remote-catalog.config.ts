@@ -37,7 +37,7 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
-      command: 'pnpm dev --port 5189',
+      command: 'pnpm dev --port 5189 --bypass-lock',
       url: 'http://localhost:5189',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

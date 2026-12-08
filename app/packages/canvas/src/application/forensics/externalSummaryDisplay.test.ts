@@ -199,4 +199,50 @@ describe('externalSummaryDisplay - external-only container diagrams', () => {
     const bands = resolveOverviewExternalBands(input.schema, input.loadedSystems);
     expect(buildExternalSummaryHubNodes(input, bands)).toEqual([]);
   });
+
+  it('does not hide diagram externals when a node is selected in resilience mode', () => {
+    const schema: SystemSchema = {
+      name: 'Golden Journey Estate',
+      version: '1.0.0',
+      level: 'container',
+      entityRef: 'samples/golden-journey',
+      nodes: [
+        {
+          entityRef: 'samples/golden-journey/billing-worker',
+          type: 'background-worker',
+          name: 'Billing Worker',
+        },
+        {
+          entityRef: 'samples/golden-journey/payment-gateway',
+          type: 'gateway-api',
+          name: 'Payment Gateway',
+          external: true,
+        },
+      ],
+      dependencies: [
+        {
+          from: 'samples/golden-journey/billing-worker',
+          to: 'samples/golden-journey/payment-gateway',
+          type: 'direct-call',
+        },
+      ],
+    };
+
+    expect(
+      resolveVisibleExternalEntityRefs(
+        summaryInput({
+          schema,
+          nodes: [
+            node('samples/golden-journey/billing-worker'),
+            node('samples/golden-journey/payment-gateway', { external: true, type: 'gateway-api' }),
+          ],
+          edges: [],
+          selectedNodeId: 'samples/golden-journey/billing-worker',
+          showCallers: true,
+          showTargets: true,
+          isResilienceMode: true,
+        })
+      )
+    ).toBeNull();
+  });
 });

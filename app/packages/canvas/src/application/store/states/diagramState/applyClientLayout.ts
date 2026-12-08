@@ -10,6 +10,7 @@ import {
 } from '../../layoutUtils';
 import { computeClientLayout } from '../../../layout/computeClientLayout';
 import { buildCanvasVisibleNodes } from '../../../layout/canvasVisibleGraph';
+import { isDependencyFocusMode } from '../../../forensics/dependencyViewMode';
 import { applyStateUpdates } from './applyStateUpdates';
 import type { DiagramStateDeps } from './types';
 import type { ResilienceState } from '../resilienceState';
@@ -93,21 +94,28 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
         ? new Set(resilienceSimulationScope)
         : null;
 
-    const visibleNodes = buildCanvasVisibleNodes({
-      nodes,
-      edges,
-      schema,
-      loadedSystems,
-      showTests,
-      showUpstreamExternals,
-      showDownstreamExternals,
-      selectedNodeId,
-      dependencyViewMode,
-      isResilienceMode,
-      simulationScopeSet,
-      showCoupling,
-      expandedExternalHub,
-    });
+    const scopeToVisibleFocus =
+      (isDependencyFocusMode(dependencyViewMode) && !isResilienceMode && !!selectedNodeId) ||
+      showCoupling ||
+      !!simulationScopeSet;
+
+    const visibleNodes = scopeToVisibleFocus
+      ? buildCanvasVisibleNodes({
+          nodes,
+          edges,
+          schema,
+          loadedSystems,
+          showTests,
+          showUpstreamExternals,
+          showDownstreamExternals,
+          selectedNodeId,
+          dependencyViewMode,
+          isResilienceMode,
+          simulationScopeSet,
+          showCoupling,
+          expandedExternalHub,
+        })
+      : nodes.filter(n => showTests || !n.data.isTest);
     if (visibleNodes.length === 0) return;
 
     const visibleNodeIds = new Set(visibleNodes.map(n => n.id));

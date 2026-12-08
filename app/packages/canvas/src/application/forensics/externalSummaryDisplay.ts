@@ -135,8 +135,8 @@ export function resolveVisibleExternalEntityRefs(
 
   if (!input.showCallers && !input.showTargets) return new Set();
 
-  // Coupling lens owns its own focus rules; do not apply external whitelist filtering.
-  if (showCoupling) return null;
+  // Coupling lens and ChaosLens own their visibility rules; do not apply selection summary filtering.
+  if (showCoupling || (isResilienceMode && !input.includeExternalsInFocus)) return null;
 
   if (
     shouldUseExternalSummaryMode({

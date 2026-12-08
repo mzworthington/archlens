@@ -523,6 +523,39 @@ describe('diagramState Actions & State Management', () => {
     expect(updated.fitViewRequestId).toBeGreaterThan(0);
   });
 
+  it('lays out hidden external nodes in full mode so enabling externals does not stack at origin', async () => {
+    const store = useBlueprintStore.getState();
+    store.initSchema({
+      name: 'Hidden External Layout Test',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [
+        { entityRef: 'group', type: 'group', name: 'Platform' },
+        { entityRef: 'group/api', type: 'rest-api', name: 'API', parentEntityRef: 'group' },
+        {
+          entityRef: 'payment-gateway',
+          type: 'gateway-api',
+          name: 'Payment Gateway',
+          external: true,
+        },
+      ],
+      dependencies: [{ from: 'group/api', to: 'payment-gateway', type: 'direct-call' }],
+    });
+
+    useBlueprintStore.setState({
+      dependencyViewMode: 'full',
+      showUpstreamExternals: false,
+      showDownstreamExternals: false,
+    });
+
+    store.setLayoutEngine('dagre');
+    await store.applyClientLayout({ persistToSchema: true });
+
+    const ext = useBlueprintStore.getState().nodes.find(n => n.id.endsWith('payment-gateway'));
+    expect(ext).toBeDefined();
+    expect(ext?.position.x !== 0 || ext?.position.y !== 0).toBe(true);
+  });
+
   it('should support undo and redo basic workflow', () => {
     const store = useBlueprintStore.getState();
     expect(store.past).toHaveLength(0);
