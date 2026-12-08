@@ -189,6 +189,23 @@ public class BasketService(IBasketRepository repository, ILogger<BasketService> 
     );
   });
 
+  it('extracts C# extension method names from this-parameter methods', async () => {
+    const parsed = await parse(
+      'src/ClientApp/Extensions/MauiAppBuilderExtensions.cs',
+      `namespace eShop.ClientApp.Extensions;
+
+public static class MauiAppBuilderExtensions
+{
+    public static MauiAppBuilder AddAppServices(this MauiAppBuilder builder) => builder;
+}
+`,
+      'c_sharp'
+    );
+
+    expect(parsed.declaredTypes).toContain('MauiAppBuilderExtensions');
+    expect(parsed.declaredExtensionMethods).toContain('AddAppServices');
+  });
+
   it('extracts Rust use declarations, pub use re-exports, mod items, structs, and calls', async () => {
     const parsed = await parse(
       'crates/ticker-worker/src/lib.rs',

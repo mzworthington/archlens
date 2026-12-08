@@ -9,6 +9,7 @@ export interface AstExtractionCollectors {
   namespaces: string[];
   declaredTypes: string[];
   referencedTypes: string[];
+  declaredExtensionMethods: string[];
 }
 
 export type LanguageAstVisitor = (
@@ -192,6 +193,19 @@ function visitCSharpNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
       const returnTypeNode = node.childForFieldName('returns') || node.childForFieldName('type');
       if (returnTypeNode) {
         addCSharpTypeRef(returnTypeNode.text, out);
+      }
+      const paramsNode = node.childForFieldName('parameters');
+      if (paramsNode) {
+        const firstParam = paramsNode.namedChildren.find(c => c.type === 'parameter');
+        const hasThisModifier = firstParam?.children.some(
+          c => c.type === 'parameter_modifier' && c.text === 'this'
+        );
+        if (hasThisModifier) {
+          const methodName = node.childForFieldName('name')?.text;
+          if (methodName) {
+            out.declaredExtensionMethods.push(methodName);
+          }
+        }
       }
       return;
     }

@@ -300,5 +300,62 @@ describe('csharpDependencies', () => {
         })
       );
     });
+
+    it('links callers to extension method files when called via receiver.ExtensionMethod()', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies, componentDependencies } = extractor.extractGraph(
+        [
+          {
+            filePath: 'src/ClientApp/MauiProgram.cs',
+            relativePath: 'src/ClientApp/MauiProgram.cs',
+            baseName: 'MauiProgram',
+            isTestFile: false,
+            imports: [{ moduleSpecifier: 'eShop.ClientApp.Extensions' }],
+            newExpressions: [],
+            callExpressions: ['builder.AddAppServices'],
+            namespaces: ['eShop.ClientApp'],
+            declaredTypes: ['MauiProgram'],
+          },
+          {
+            filePath: 'src/ClientApp/Extensions/MauiAppBuilderExtensions.cs',
+            relativePath: 'src/ClientApp/Extensions/MauiAppBuilderExtensions.cs',
+            baseName: 'MauiAppBuilderExtensions',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.ClientApp.Extensions'],
+            declaredTypes: ['MauiAppBuilderExtensions'],
+            declaredExtensionMethods: ['AddAppServices'],
+          },
+          {
+            filePath: 'src/ClientApp/Extensions/StringExtensions.cs',
+            relativePath: 'src/ClientApp/Extensions/StringExtensions.cs',
+            baseName: 'StringExtensions',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.ClientApp.Extensions'],
+            declaredTypes: ['StringExtensions'],
+            declaredExtensionMethods: ['Truncate'],
+          },
+        ],
+        []
+      );
+
+      expect(fileLevelDependencies).toEqual([
+        expect.objectContaining({
+          from: 'eshop/clientapp/mauiprogram/maui-program',
+          to: 'eshop/clientapp/extensions/maui-app-builder-extensions',
+        }),
+      ]);
+      expect(componentDependencies).toContainEqual(
+        expect.objectContaining({
+          from: 'eshop/clientapp/mauiprogram',
+          to: 'eshop/clientapp/extensions',
+        })
+      );
+    });
   });
 });

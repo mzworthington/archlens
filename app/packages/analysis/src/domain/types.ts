@@ -23,4 +23,6 @@ export interface ParsedSourceFile {
   declaredTypes?: string[];
   /** Referenced type/symbol names (e.g. C# parameter types, fields, generics, base types, static access). */
   referencedTypes?: string[];
+  /** Extension method names declared in this file (e.g. C# `this` parameter methods). */
+  declaredExtensionMethods?: string[];
 }

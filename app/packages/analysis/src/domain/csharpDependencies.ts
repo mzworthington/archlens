@@ -176,6 +176,7 @@ export function extractCSharpDependencies(
     componentId: string;
     fileEntityRef?: string;
     declaredTypes: Set<string>;
+    declaredExtensionMethods: Set<string>;
   };
 
   const filesByNamespace = new Map<string, CSharpFileEntry[]>();
@@ -208,6 +209,7 @@ export function extractCSharpDependencies(
       componentId: componentIdentity.componentId,
       fileEntityRef: filepathToFileEntityRef?.get(file.relativePath),
       declaredTypes,
+      declaredExtensionMethods: new Set<string>(file.declaredExtensionMethods ?? []),
     };
 
     for (const namespace of file.namespaces || []) {
@@ -217,25 +219,38 @@ export function extractCSharpDependencies(
     }
   }
 
-  const buildReferencedTypeSet = (file: ParsedSourceFile): Set<string> => {
-    const refs = new Set<string>(file.referencedTypes ?? []);
+  const buildReferencedSymbolSets = (
+    file: ParsedSourceFile
+  ): { referencedTypes: Set<string>; calledMethods: Set<string> } => {
+    const referencedTypes = new Set<string>(file.referencedTypes ?? []);
+    const calledMethods = new Set<string>();
     for (const expr of file.newExpressions) {
       const base = expr.className.split('<')[0]?.trim();
-      if (base) refs.add(base);
+      if (base) referencedTypes.add(base);
     }
     for (const call of file.callExpressions) {
       const head = call.split('.')[0]?.trim();
-      if (head) refs.add(head);
+      if (head) referencedTypes.add(head);
+      const tail = call.split('.').pop()?.split('<')[0]?.trim();
+      if (tail) calledMethods.add(tail);
     }
-    return refs;
+    return { referencedTypes, calledMethods };
   };
 
-  const hasTypeIntersection = (refs: Set<string>, declared: Set<string>): boolean => {
-    for (const typeName of declared) {
-      if (refs.has(typeName)) return true;
+  const hasSetIntersection = (a: Set<string>, b: Set<string>): boolean => {
+    for (const item of b) {
+      if (a.has(item)) return true;
     }
     return false;
   };
+
+  const matchesTargetFile = (
+    referencedTypes: Set<string>,
+    calledMethods: Set<string>,
+    target: CSharpFileEntry
+  ): boolean =>
+    hasSetIntersection(referencedTypes, target.declaredTypes) ||
+    hasSetIntersection(calledMethods, target.declaredExtensionMethods);
 
   const emitTargetEdges = (
     fromContainerId: string,
@@ -287,7 +302,7 @@ export function extractCSharpDependencies(
     if (!fromComponent) continue;
 
     const fromFileRef = filepathToFileEntityRef?.get(file.relativePath);
-    const referencedTypes = buildReferencedTypeSet(file);
+    const { referencedTypes, calledMethods } = buildReferencedSymbolSets(file);
 
     const resolveNamespaceImport = (namespace: string, allowUnmatchedComponentEdge: boolean) => {
       if (isFrameworkNamespace(namespace)) return;
@@ -297,7 +312,7 @@ export function extractCSharpDependencies(
         const matched = exactTargets.filter(
           target =>
             target.relativePath !== file.relativePath &&
-            hasTypeIntersection(referencedTypes, target.declaredTypes)
+            matchesTargetFile(referencedTypes, calledMethods, target)
         );
         if (matched.length > 0) {
           for (const target of matched) {
@@ -316,6 +331,22 @@ export function extractCSharpDependencies(
           }
         }
         return;
+      }
+
+      // Handle `using static Namespace.StaticClass;`
+      const lastDot = namespace.lastIndexOf('.');
+      if (lastDot > 0) {
+        const parentNs = namespace.slice(0, lastDot);
+        const staticType = namespace.slice(lastDot + 1);
+        const staticTargets = (filesByNamespace.get(parentNs) ?? []).filter(
+          t => t.relativePath !== file.relativePath && t.declaredTypes.has(staticType)
+        );
+        if (staticTargets.length > 0) {
+          for (const target of staticTargets) {
+            emitTargetEdges(fromContainerId, fromComponent, fromFileRef, target);
+          }
+          return;
+        }
       }
 
       if (allowUnmatchedComponentEdge) {
@@ -337,7 +368,7 @@ export function extractCSharpDependencies(
     for (const ownNs of file.namespaces || []) {
       for (const peer of filesByNamespace.get(ownNs) ?? []) {
         if (peer.relativePath === file.relativePath) continue;
-        if (hasTypeIntersection(referencedTypes, peer.declaredTypes)) {
+        if (matchesTargetFile(referencedTypes, calledMethods, peer)) {
           emitTargetEdges(fromContainerId, fromComponent, fromFileRef, peer);
         }
       }
