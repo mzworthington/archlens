@@ -156,6 +156,9 @@ class CaptureFileSystem implements AnalysisFileSystemPort {
 }
 
 function normalize(filePath: string): string {
-  const slash = filePath.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
-  return slash.length > 1 ? slash.replace(/\/$/, '') : slash;
+  let slash = filePath.replaceAll('\\', '/');
+  while (slash.includes('//')) {
+    slash = slash.replaceAll('//', '/');
+  }
+  return slash.length > 1 && slash.endsWith('/') ? slash.slice(0, -1) : slash;
 }

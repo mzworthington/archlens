@@ -109,13 +109,37 @@ export function looksLikeBlueprint(content: string): boolean {
   return /\blevel\s*:/.test(content) && /\bnodes\s*:/.test(content);
 }
 
+const ENTITY_REF_KEYS = new Set(['entityRef', 'parentEntityRef', 'from', 'to']);
+
+function rewriteEntityRefLine(line: string): string {
+  const hasCarriageReturn = line.endsWith('\r');
+  const trimmed = (hasCarriageReturn ? line.slice(0, -1) : line).trimEnd();
+  const colonIdx = trimmed.indexOf(':');
+  if (colonIdx === -1) return line;
+
+  const beforeColon = trimmed.slice(0, colonIdx);
+  const key = beforeColon.trimStart().replace(/^-/, '').trimStart();
+  if (!ENTITY_REF_KEYS.has(key)) return line;
+
+  const afterColon = trimmed.slice(colonIdx + 1);
+  const rawValue = afterColon.trimStart();
+  if (!rawValue) return line;
+
+  const prefix = trimmed.slice(0, trimmed.length - rawValue.length);
+  const quote = rawValue[0] === "'" || rawValue[0] === '"' ? rawValue[0] : '';
+  const inner = quote
+    ? rawValue.endsWith(quote) && rawValue.length >= 2
+      ? rawValue.slice(1, -1)
+      : null
+    : rawValue;
+  if (!inner || /['"\s]/.test(inner)) return line;
+
+  return `${prefix}${quote}${validEntityRef(inner)}${quote}${hasCarriageReturn ? '\r' : ''}`;
+}
+
 /** Dots in a file name are not legal inside an entityRef segment. */
 export function readableBlueprint(content: string): string {
-  return content.replace(
-    /^([ \t]*(?:-[ \t]*)?(?:entityRef|parentEntityRef|from|to):[ \t]*)(['"]?)([^'"\s]+)\2[ \t]*$/gm,
-    (_match, prefix: string, quote: string, value: string) =>
-      `${prefix}${quote}${validEntityRef(value)}${quote}`
-  );
+  return content.split('\n').map(rewriteEntityRefLine).join('\n');
 }
 
 export function validEntityRef(ref: string): string {

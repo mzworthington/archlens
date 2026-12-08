@@ -150,7 +150,6 @@ export const CollabShareDialog: React.FC<CollabShareDialogProps> = ({
                 id={inputId}
                 type="text"
                 value={draft}
-                autoFocus
                 maxLength={40}
                 autoComplete="nickname"
                 aria-invalid={showError}

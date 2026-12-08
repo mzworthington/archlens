@@ -93,7 +93,6 @@ export const NameBlankWorkspaceDialog: React.FC<NameBlankWorkspaceDialogProps> =
               id={nameId}
               type="text"
               value={draft}
-              autoFocus
               disabled={busy}
               onChange={event => setDraft(event.target.value)}
               className="w-full rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-brand-500/40 focus:outline-none"
