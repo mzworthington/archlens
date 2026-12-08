@@ -178,5 +178,127 @@ describe('csharpDependencies', () => {
       expect(componentDependencies).toEqual([]);
       expect(containerDependencies).toEqual([]);
     });
+
+    it('emits fileLevelDependencies only to referenced types in multi-file namespaces', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies } = extractor.extractGraph(
+        [
+          {
+            filePath: 'src/ClientApp/ViewModels/CartViewModel.cs',
+            relativePath: 'src/ClientApp/ViewModels/CartViewModel.cs',
+            baseName: 'CartViewModel',
+            isTestFile: false,
+            imports: [{ moduleSpecifier: 'eShop.ClientApp.Converters' }],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.ClientApp.ViewModels'],
+            declaredTypes: ['CartViewModel'],
+            referencedTypes: ['HasCountConverter'],
+          },
+          {
+            filePath: 'src/ClientApp/Converters/HasCountConverter.cs',
+            relativePath: 'src/ClientApp/Converters/HasCountConverter.cs',
+            baseName: 'HasCountConverter',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.ClientApp.Converters'],
+            declaredTypes: ['HasCountConverter'],
+          },
+          {
+            filePath: 'src/ClientApp/Converters/DoubleConverter.cs',
+            relativePath: 'src/ClientApp/Converters/DoubleConverter.cs',
+            baseName: 'DoubleConverter',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.ClientApp.Converters'],
+            declaredTypes: ['DoubleConverter'],
+          },
+        ],
+        []
+      );
+
+      expect(fileLevelDependencies).toEqual([
+        expect.objectContaining({
+          from: 'eshop/clientapp/viewmodels/cart-view-model',
+          to: 'eshop/clientapp/converters/has-count-converter',
+        }),
+      ]);
+    });
+
+    it('resolves same-namespace and GlobalUsings.cs file dependencies without explicit usings', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies, componentDependencies } = extractor.extractGraph(
+        [
+          {
+            filePath: 'src/ClientApp/GlobalUsings.cs',
+            relativePath: 'src/ClientApp/GlobalUsings.cs',
+            baseName: 'GlobalUsings',
+            isTestFile: false,
+            imports: [{ moduleSpecifier: 'eShop.ClientApp.Converters' }],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: [],
+          },
+          {
+            filePath: 'src/ClientApp/Services/CatalogService.cs',
+            relativePath: 'src/ClientApp/Services/CatalogService.cs',
+            baseName: 'CatalogService',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.ClientApp.Services'],
+            declaredTypes: ['CatalogService'],
+            referencedTypes: ['ICatalogService', 'HasCountConverter'],
+          },
+          {
+            filePath: 'src/ClientApp/Services/ICatalogService.cs',
+            relativePath: 'src/ClientApp/Services/ICatalogService.cs',
+            baseName: 'ICatalogService',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.ClientApp.Services'],
+            declaredTypes: ['ICatalogService'],
+          },
+          {
+            filePath: 'src/ClientApp/Converters/HasCountConverter.cs',
+            relativePath: 'src/ClientApp/Converters/HasCountConverter.cs',
+            baseName: 'HasCountConverter',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.ClientApp.Converters'],
+            declaredTypes: ['HasCountConverter'],
+          },
+        ],
+        []
+      );
+
+      expect(fileLevelDependencies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: 'eshop/clientapp/services/catalog-service',
+            to: 'eshop/clientapp/services/i-catalog-service',
+          }),
+          expect.objectContaining({
+            from: 'eshop/clientapp/services/catalog-service',
+            to: 'eshop/clientapp/converters/has-count-converter',
+          }),
+        ])
+      );
+      expect(componentDependencies).toContainEqual(
+        expect.objectContaining({
+          from: 'eshop/clientapp/services',
+          to: 'eshop/clientapp/converters',
+        })
+      );
+    });
   });
 });

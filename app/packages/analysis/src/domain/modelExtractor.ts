@@ -47,10 +47,12 @@ export class ModelExtractor {
       sourceFiles,
       componentNodesMap,
       containerNodesMap,
-      this.resolveOptions
+      this.resolveOptions,
+      filepathToFileEntityRef
     );
     componentDependencies.push(...csharpDeps.componentDependencies);
     mergeContainerDependencies(containerDependencies, csharpDeps.containerDependencies);
+    fileLevelDependencies.push(...csharpDeps.fileLevelDependencies);
 
     const pythonDeps = extractPythonDependencies(
       this.parentRef,

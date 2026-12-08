@@ -145,6 +145,48 @@ namespace Acme.Orders
     expect(parsed.imports.map(i => i.moduleSpecifier)).toContain('Acme.Repositories');
     expect(parsed.newExpressions.map(n => n.className)).toContain('OrderRepository');
     expect(parsed.newExpressions.map(n => n.className)).toContain('ServiceBase');
+    expect(parsed.declaredTypes).toContain('OrderService');
+    expect(parsed.referencedTypes).toContain('OrderRepository');
+    expect(parsed.referencedTypes).toContain('ServiceBase');
+  });
+
+  it('extracts C# declared types and parameter/generic/static type references', async () => {
+    const parsed = await parse(
+      'src/ClientApp/ViewModels/CartViewModel.cs',
+      `namespace eShop.ClientApp.ViewModels;
+
+public class CartViewModel
+{
+    public CartViewModel(IOrderService orderService, ILogger<CartViewModel> logger) { }
+    public HasCountConverter CountConverter { get; } = new();
+    public int Count() => ConverterHelper.CountItems();
+}
+`,
+      'c_sharp'
+    );
+
+    expect(parsed.namespaces).toContain('eShop.ClientApp.ViewModels');
+    expect(parsed.declaredTypes).toContain('CartViewModel');
+    expect(parsed.referencedTypes).toEqual(
+      expect.arrayContaining(['IOrderService', 'ILogger', 'HasCountConverter', 'ConverterHelper'])
+    );
+  });
+
+  it('extracts C# 12 primary constructor parameter types even when tree-sitter emits ERROR', async () => {
+    const parsed = await parse(
+      'src/Ordering.API/Services/BasketService.cs',
+      `namespace eShop.Ordering.API.Services;
+
+public class BasketService(IBasketRepository repository, ILogger<BasketService> logger)
+{
+}
+`,
+      'c_sharp'
+    );
+
+    expect(parsed.referencedTypes).toEqual(
+      expect.arrayContaining(['IBasketRepository', 'ILogger'])
+    );
   });
 
   it('extracts Rust use declarations, pub use re-exports, mod items, structs, and calls', async () => {

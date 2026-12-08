@@ -7,6 +7,7 @@ import {
   type ResolveContainerOptions,
 } from './containerGrouping';
 import type { ParsedSourceFile } from './types';
+import { pushUniqueDependency } from './modelExtractorHelpers';
 import { dependencyTypeForTarget } from './nodeTypeHydrator';
 import { isCSharpSourcePath, resolveCSharpComponent } from './csharpGrouping';
 
@@ -157,11 +158,118 @@ export function extractCSharpDependencies(
   sourceFiles: ParsedSourceFile[],
   componentNodesMap: Map<string, SystemNode>,
   _containerNodesMap: Map<string, SystemNode>,
-  resolveOptions: ResolveContainerOptions
-): { componentDependencies: SystemDependency[]; containerDependencies: SystemDependency[] } {
+  resolveOptions: ResolveContainerOptions,
+  filepathToFileEntityRef?: ReadonlyMap<string, string>
+): {
+  componentDependencies: SystemDependency[];
+  containerDependencies: SystemDependency[];
+  fileLevelDependencies: SystemDependency[];
+} {
   const componentDependencies: SystemDependency[] = [];
   const containerDependencies: SystemDependency[] = [];
+  const fileLevelDependencies: SystemDependency[] = [];
   const namespaceIndex = buildCSharpNamespaceIndex(sourceFiles, resolveOptions);
+
+  type CSharpFileEntry = {
+    relativePath: string;
+    containerId: string;
+    componentId: string;
+    fileEntityRef?: string;
+    declaredTypes: Set<string>;
+  };
+
+  const filesByNamespace = new Map<string, CSharpFileEntry[]>();
+  const globalUsingsByContainer = new Map<string, Set<string>>();
+
+  for (const file of sourceFiles) {
+    if (!isCSharpSourcePath(file.relativePath)) continue;
+
+    const { containerId } = resolveContainerFromPath(file.relativePath, resolveOptions);
+    if (file.baseName === 'GlobalUsings') {
+      const globals = globalUsingsByContainer.get(containerId) ?? new Set<string>();
+      for (const imp of file.imports) {
+        if (!isFrameworkNamespace(imp.moduleSpecifier)) {
+          globals.add(imp.moduleSpecifier);
+        }
+      }
+      globalUsingsByContainer.set(containerId, globals);
+      continue;
+    }
+
+    const componentIdentity = resolveCSharpComponent(file.relativePath, file.baseName);
+    if (!componentIdentity) continue;
+
+    const declaredTypes = new Set<string>(
+      file.declaredTypes && file.declaredTypes.length > 0 ? file.declaredTypes : [file.baseName]
+    );
+    const entry: CSharpFileEntry = {
+      relativePath: file.relativePath,
+      containerId,
+      componentId: componentIdentity.componentId,
+      fileEntityRef: filepathToFileEntityRef?.get(file.relativePath),
+      declaredTypes,
+    };
+
+    for (const namespace of file.namespaces || []) {
+      const list = filesByNamespace.get(namespace) ?? [];
+      list.push(entry);
+      filesByNamespace.set(namespace, list);
+    }
+  }
+
+  const buildReferencedTypeSet = (file: ParsedSourceFile): Set<string> => {
+    const refs = new Set<string>(file.referencedTypes ?? []);
+    for (const expr of file.newExpressions) {
+      const base = expr.className.split('<')[0]?.trim();
+      if (base) refs.add(base);
+    }
+    for (const call of file.callExpressions) {
+      const head = call.split('.')[0]?.trim();
+      if (head) refs.add(head);
+    }
+    return refs;
+  };
+
+  const hasTypeIntersection = (refs: Set<string>, declared: Set<string>): boolean => {
+    for (const typeName of declared) {
+      if (refs.has(typeName)) return true;
+    }
+    return false;
+  };
+
+  const emitTargetEdges = (
+    fromContainerId: string,
+    fromComponent: SystemNode,
+    fromFileRef: string | undefined,
+    target: { containerId: string; componentId: string; fileEntityRef?: string }
+  ) => {
+    const toComponent = componentNodesMap.get(
+      componentMapKey(target.containerId, target.componentId)
+    );
+    if (!toComponent) return;
+
+    const edge = dependencyTypeForTarget(toComponent);
+    const toFileRef = target.fileEntityRef ?? toComponent.entityRef;
+    if (fromFileRef && toFileRef && fromFileRef !== toFileRef) {
+      pushUniqueDependency(fileLevelDependencies, {
+        from: fromFileRef,
+        to: toFileRef,
+        type: edge.type,
+        description: edge.description,
+      });
+    }
+
+    if (fromComponent.entityRef !== toComponent.entityRef) {
+      pushUniqueDependency(componentDependencies, {
+        from: fromComponent.entityRef,
+        to: toComponent.entityRef,
+        type: edge.type,
+        description: edge.description,
+      });
+    }
+
+    pushContainerDependency(containerDependencies, parentRef, fromContainerId, target.containerId);
+  };
 
   for (const file of sourceFiles) {
     if (!isCSharpSourcePath(file.relativePath)) continue;
@@ -178,41 +286,65 @@ export function extractCSharpDependencies(
     );
     if (!fromComponent) continue;
 
-    for (const imp of file.imports) {
-      const namespace = imp.moduleSpecifier;
-      if (isFrameworkNamespace(namespace)) continue;
+    const fromFileRef = filepathToFileEntityRef?.get(file.relativePath);
+    const referencedTypes = buildReferencedTypeSet(file);
 
-      const target = resolveNamespaceTarget(namespace, namespaceIndex);
-      if (!target) continue;
+    const resolveNamespaceImport = (namespace: string, allowUnmatchedComponentEdge: boolean) => {
+      if (isFrameworkNamespace(namespace)) return;
 
-      const toComponent = componentNodesMap.get(
-        componentMapKey(target.containerId, target.componentId)
-      );
-      if (!toComponent || fromComponent.entityRef === toComponent.entityRef) continue;
-
-      const edge = dependencyTypeForTarget(toComponent);
-      const edgeExists = componentDependencies.some(
-        d => d.from === fromComponent.entityRef && d.to === toComponent.entityRef
-      );
-      if (!edgeExists) {
-        componentDependencies.push({
-          from: fromComponent.entityRef,
-          to: toComponent.entityRef,
-          type: edge.type,
-          description: edge.description,
-        });
+      const exactTargets = filesByNamespace.get(namespace);
+      if (exactTargets && exactTargets.length > 0) {
+        const matched = exactTargets.filter(
+          target =>
+            target.relativePath !== file.relativePath &&
+            hasTypeIntersection(referencedTypes, target.declaredTypes)
+        );
+        if (matched.length > 0) {
+          for (const target of matched) {
+            emitTargetEdges(fromContainerId, fromComponent, fromFileRef, target);
+          }
+          return;
+        }
+        if (allowUnmatchedComponentEdge) {
+          if (exactTargets.length === 1 && exactTargets[0]!.relativePath !== file.relativePath) {
+            emitTargetEdges(fromContainerId, fromComponent, fromFileRef, exactTargets[0]!);
+          } else {
+            const firstTarget = exactTargets.find(t => t.relativePath !== file.relativePath);
+            if (firstTarget) {
+              emitTargetEdges(fromContainerId, fromComponent, undefined, firstTarget);
+            }
+          }
+        }
+        return;
       }
 
-      pushContainerDependency(
-        containerDependencies,
-        parentRef,
-        fromContainerId,
-        target.containerId
-      );
+      if (allowUnmatchedComponentEdge) {
+        const fallback = resolveNamespaceTarget(namespace, namespaceIndex);
+        if (fallback) {
+          emitTargetEdges(fromContainerId, fromComponent, undefined, fallback);
+        }
+      }
+    };
+
+    for (const imp of file.imports) {
+      resolveNamespaceImport(imp.moduleSpecifier, true);
+    }
+
+    for (const globalNs of globalUsingsByContainer.get(fromContainerId) ?? []) {
+      resolveNamespaceImport(globalNs, false);
+    }
+
+    for (const ownNs of file.namespaces || []) {
+      for (const peer of filesByNamespace.get(ownNs) ?? []) {
+        if (peer.relativePath === file.relativePath) continue;
+        if (hasTypeIntersection(referencedTypes, peer.declaredTypes)) {
+          emitTargetEdges(fromContainerId, fromComponent, fromFileRef, peer);
+        }
+      }
     }
   }
 
-  return { componentDependencies, containerDependencies };
+  return { componentDependencies, containerDependencies, fileLevelDependencies };
 }
 
 export function mergeContainerDependencies(

@@ -7,6 +7,8 @@ export interface AstExtractionCollectors {
   newExpressions: { className: string }[];
   callExpressions: string[];
   namespaces: string[];
+  declaredTypes: string[];
+  referencedTypes: string[];
 }
 
 export type LanguageAstVisitor = (
@@ -98,13 +100,30 @@ function visitPythonNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
   }
 }
 
+function addCSharpTypeRef(raw: string | undefined, out: AstExtractionCollectors): void {
+  if (!raw) return;
+  const withoutGenerics = raw.split('<')[0]?.trim() ?? '';
+  if (!withoutGenerics) return;
+  out.referencedTypes.push(withoutGenerics);
+  const lastDot = withoutGenerics.lastIndexOf('.');
+  if (lastDot >= 0 && lastDot + 1 < withoutGenerics.length) {
+    out.referencedTypes.push(withoutGenerics.slice(lastDot + 1));
+  }
+}
+
 function collectCSharpBaseTypes(node: Parser.SyntaxNode, out: AstExtractionCollectors): void {
   const baseList = node.children.find(child => child.type === 'base_list');
   if (!baseList) return;
   for (let i = 0; i < baseList.childCount; i++) {
     const baseNode = baseList.child(i)!;
-    if (baseNode.type === 'identifier' || baseNode.type === 'generic_name') {
+    if (
+      baseNode.type === 'identifier' ||
+      baseNode.type === 'generic_name' ||
+      baseNode.type === 'qualified_name' ||
+      baseNode.type === 'simple_base_type'
+    ) {
       out.newExpressions.push({ className: baseNode.text });
+      addCSharpTypeRef(baseNode.text, out);
     }
   }
 }
@@ -124,11 +143,78 @@ function visitCSharpNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
       const typeNode = node.childForFieldName('type') || node.descendantsOfType('identifier')[0];
       if (typeNode) {
         out.newExpressions.push({ className: typeNode.text });
+        addCSharpTypeRef(typeNode.text, out);
       }
       return;
     }
-    case 'class_declaration': {
+    case 'class_declaration':
+    case 'struct_declaration':
+    case 'record_declaration':
+    case 'interface_declaration': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode?.text) {
+        out.declaredTypes.push(nameNode.text);
+      }
       collectCSharpBaseTypes(node, out);
+      return;
+    }
+    case 'enum_declaration':
+    case 'delegate_declaration': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode?.text) {
+        out.declaredTypes.push(nameNode.text);
+      }
+      return;
+    }
+    case 'parameter':
+    case 'property_declaration':
+    case 'variable_declaration':
+    case 'cast_expression':
+    case 'typeof_expression': {
+      const typeNode = node.childForFieldName('type');
+      if (typeNode) {
+        addCSharpTypeRef(typeNode.text, out);
+      }
+      return;
+    }
+    case 'tuple_element': {
+      const typeNode =
+        node.childForFieldName('type') ||
+        node.children.find(
+          c => c.type === 'generic_name' || c.type === 'qualified_name' || c.type === 'identifier'
+        );
+      if (typeNode) {
+        addCSharpTypeRef(typeNode.text, out);
+      }
+      return;
+    }
+    case 'method_declaration': {
+      const returnTypeNode = node.childForFieldName('returns') || node.childForFieldName('type');
+      if (returnTypeNode) {
+        addCSharpTypeRef(returnTypeNode.text, out);
+      }
+      return;
+    }
+    case 'type_argument_list': {
+      for (let i = 0; i < node.namedChildCount; i++) {
+        const arg = node.namedChild(i);
+        if (arg) addCSharpTypeRef(arg.text, out);
+      }
+      return;
+    }
+    case 'attribute': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode) {
+        addCSharpTypeRef(nameNode.text, out);
+        addCSharpTypeRef(`${nameNode.text}Attribute`, out);
+      }
+      return;
+    }
+    case 'member_access_expression': {
+      const exprNode = node.childForFieldName('expression');
+      if (exprNode && (exprNode.type === 'identifier' || exprNode.type === 'generic_name')) {
+        addCSharpTypeRef(exprNode.text, out);
+      }
       return;
     }
     case 'invocation_expression': {
@@ -145,6 +231,15 @@ function visitCSharpNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
         node.descendantsOfType(['qualified_name', 'identifier'])[0];
       if (nameNode) {
         out.namespaces.push(nameNode.text);
+      }
+      return;
+    }
+    case 'ERROR': {
+      const matches = node.text.match(/\b[A-Za-z_][A-Za-z0-9_]*\b/g);
+      if (matches) {
+        for (const token of matches) {
+          addCSharpTypeRef(token, out);
+        }
       }
       return;
     }

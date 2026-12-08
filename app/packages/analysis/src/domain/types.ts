@@ -19,4 +19,8 @@ export interface ParsedSourceFile {
   newExpressions: ParsedNewExpression[];
   callExpressions: string[];
   namespaces?: string[];
+  /** Type names declared in this file (e.g. C# classes, interfaces, structs, records, enums). */
+  declaredTypes?: string[];
+  /** Referenced type/symbol names (e.g. C# parameter types, fields, generics, base types, static access). */
+  referencedTypes?: string[];
 }

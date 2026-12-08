@@ -33,6 +33,8 @@ export function extractParsedSourceFileFromTree({
     newExpressions: [],
     callExpressions: [],
     namespaces: [],
+    declaredTypes: [],
+    referencedTypes: [],
   };
 
   if (visitor) {
