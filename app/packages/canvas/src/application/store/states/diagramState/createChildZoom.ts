@@ -33,7 +33,7 @@ export function createCreateChildZoom(set: SetFn, get: GetFn) {
     if (resolveChildDiagramEntry(state.workspaceCatalog, ref)) return true;
 
     const node = state.schema.nodes.find(candidate => candidate.entityRef === ref);
-    if (!node || node.external) return false;
+    if (!node || node.external || node.type === 'person') return false;
 
     const systems = systemsWithActiveDiagram(state);
     const parentPath = systems[0]?.path ?? 'blueprint.yaml';

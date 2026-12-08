@@ -247,4 +247,153 @@ describe('SourceCodeDialog', () => {
 
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
+
+  it('allows navigating to upstream and downstream dependency files with Back/Forward history', () => {
+    const onNavigateToFile = vi.fn();
+    const upstream = [
+      {
+        entityRef: 'api',
+        name: 'API Handler',
+        filepath: 'src/api/handler.ts',
+        nodeType: 'component' as const,
+        direction: 'upstream' as const,
+        hop: 1,
+      },
+    ];
+    const downstream = [
+      {
+        entityRef: 'repo',
+        name: 'User Repo',
+        filepath: 'src/infra/userRepo.ts',
+        nodeType: 'component' as const,
+        direction: 'downstream' as const,
+        hop: 1,
+      },
+    ];
+
+    const { rerender } = render(
+      <SourceCodeDialog
+        isOpen
+        onClose={() => {}}
+        filepath="src/answer.ts"
+        isWorkspaceOpen={false}
+        upstreamDependencies={upstream}
+        downstreamDependencies={downstream}
+        onNavigateToFile={onNavigateToFile}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('open-downstream-dependencies'));
+    expect(screen.getByTestId('dependency-navigator-drawer')).toBeInTheDocument();
+    expect(screen.getByTestId('dependency-item-repo')).toBeInTheDocument();
+    expect(screen.queryByTestId('dependency-item-api')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('dependency-item-repo'));
+    expect(onNavigateToFile).toHaveBeenCalledWith('src/infra/userRepo.ts', undefined);
+
+    rerender(
+      <SourceCodeDialog
+        isOpen
+        onClose={() => {}}
+        filepath="src/infra/userRepo.ts"
+        isWorkspaceOpen={false}
+        upstreamDependencies={upstream}
+        downstreamDependencies={[]}
+        onNavigateToFile={onNavigateToFile}
+      />
+    );
+
+    const backButton = screen.getByTestId('source-history-back');
+    expect(backButton).toBeEnabled();
+    fireEvent.click(backButton);
+    expect(onNavigateToFile).toHaveBeenLastCalledWith('src/answer.ts', undefined);
+  });
+
+  it('virtualizes huge dependency lists and filters instantly by search query', () => {
+    const hugeUpstream = Array.from({ length: 500 }, (_, i) => ({
+      entityRef: `caller-${i}`,
+      name: i === 420 ? 'NeedleBillingController' : `CallerModule${i}`,
+      filepath:
+        i === 420 ? 'src/billing/needleBillingController.ts' : `src/callers/callerModule${i}.ts`,
+      nodeType: 'component' as const,
+      direction: 'upstream' as const,
+      hop: 1,
+    }));
+
+    render(
+      <SourceCodeDialog
+        isOpen
+        onClose={() => {}}
+        filepath="src/answer.ts"
+        isWorkspaceOpen={false}
+        upstreamDependencies={hugeUpstream}
+        downstreamDependencies={[]}
+        onNavigateToFile={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('open-upstream-dependencies'));
+
+    // Virtualized: renders only a small window of rows instead of all 500 DOM nodes
+    const renderedOptions = screen.getAllByRole('option');
+    expect(renderedOptions.length).toBeLessThan(25);
+    expect(screen.getByTestId('dependency-count-summary')).toHaveTextContent('500 files');
+
+    // Search narrows down immediately to the matching item at index 420
+    fireEvent.change(screen.getByTestId('dependency-search-input'), {
+      target: { value: 'needle billing' },
+    });
+    expect(screen.getByTestId('dependency-count-summary')).toHaveTextContent('1 of 500 matching');
+    expect(screen.getByTestId('dependency-item-caller-420')).toBeInTheDocument();
+  });
+
+  it('supports keyboard navigation (ArrowDown, Enter, Escape) inside the dependency drawer', () => {
+    const onClose = vi.fn();
+    const onNavigateToFile = vi.fn();
+    const downstream = [
+      {
+        entityRef: 'first',
+        name: 'First Dep',
+        filepath: 'src/first.ts',
+        nodeType: 'component' as const,
+        direction: 'downstream' as const,
+        hop: 1,
+      },
+      {
+        entityRef: 'second',
+        name: 'Second Dep',
+        filepath: 'src/second.ts',
+        nodeType: 'component' as const,
+        direction: 'downstream' as const,
+        hop: 2,
+      },
+    ];
+
+    render(
+      <SourceCodeDialog
+        isOpen
+        onClose={onClose}
+        filepath="src/answer.ts"
+        isWorkspaceOpen={false}
+        upstreamDependencies={[]}
+        downstreamDependencies={downstream}
+        onNavigateToFile={onNavigateToFile}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('open-downstream-dependencies'));
+    // Switch to All hops so both 1-hop and 2-hop items are visible
+    fireEvent.click(screen.getByTestId('dependency-scope-all'));
+
+    const searchInput = screen.getByTestId('dependency-search-input');
+    fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+
+    expect(onNavigateToFile).toHaveBeenCalledWith('src/second.ts', undefined);
+
+    // Escape closes only the drawer, not the outer modal
+    fireEvent.keyDown(searchInput, { key: 'Escape' });
+    expect(screen.queryByTestId('dependency-navigator-drawer')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { resolveFileDependencies } from '../../../../../application/source/resolveFileDependencies';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import { SourceCodeDialog } from './SourceCodeDialog';
 
@@ -8,6 +9,7 @@ export const WorkspaceSourceCodeDialog: React.FC = () => {
     isSourceCodeOpen,
     sourceCodeFilepath,
     sourceCodeProvenance,
+    openSourceCodeDialog,
     closeSourceCodeDialog,
     schema,
     loadedSystems,
@@ -17,11 +19,13 @@ export const WorkspaceSourceCodeDialog: React.FC = () => {
     workspacePort,
     githubPat,
     setGithubPat,
+    showTests,
   } = useBlueprintStore(
     useShallow(s => ({
       isSourceCodeOpen: s.isSourceCodeOpen,
       sourceCodeFilepath: s.sourceCodeFilepath,
       sourceCodeProvenance: s.sourceCodeProvenance,
+      openSourceCodeDialog: s.openSourceCodeDialog,
       closeSourceCodeDialog: s.closeSourceCodeDialog,
       schema: s.schema,
       loadedSystems: s.loadedSystems,
@@ -31,6 +35,7 @@ export const WorkspaceSourceCodeDialog: React.FC = () => {
       workspacePort: s.workspacePort,
       githubPat: s.githubPat,
       setGithubPat: s.setGithubPat,
+      showTests: s.showTests,
     }))
   );
 
@@ -50,6 +55,17 @@ export const WorkspaceSourceCodeDialog: React.FC = () => {
     [workspacePort]
   );
 
+  const fileDependencies = useMemo(
+    () =>
+      resolveFileDependencies({
+        filepath: sourceCodeFilepath ?? undefined,
+        schema,
+        loadedSystems,
+        showTests,
+      }),
+    [sourceCodeFilepath, schema, loadedSystems, showTests]
+  );
+
   return (
     <SourceCodeDialog
       isOpen={isSourceCodeOpen}
@@ -60,6 +76,9 @@ export const WorkspaceSourceCodeDialog: React.FC = () => {
       readLocalFile={readLocalFile}
       githubPat={githubPat}
       onSavePat={setGithubPat}
+      upstreamDependencies={fileDependencies.upstream}
+      downstreamDependencies={fileDependencies.downstream}
+      onNavigateToFile={openSourceCodeDialog}
     />
   );
 };

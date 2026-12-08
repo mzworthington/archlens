@@ -497,6 +497,38 @@ describe('BlueprintNode Component', () => {
     ).toBe(true);
   });
 
+  it('does not offer Create zoom on person nodes', async () => {
+    const parent = {
+      name: 'Billing Context',
+      version: '1.0.0',
+      level: 'context' as const,
+      entityRef: 'billing',
+      nodes: [{ entityRef: 'billing/buyer', type: 'person' as const, name: 'Buyer' }],
+      dependencies: [],
+    };
+    useBlueprintStore.setState({
+      currentFilePath: 'blueprints/billing/context.yaml',
+      isWorkspaceOpen: false,
+      workspaceCatalog: [],
+      schema: parent,
+      loadedSystems: [
+        { path: 'blueprints/billing/context.yaml', name: 'Billing Context', schema: parent },
+      ],
+    });
+
+    render(
+      <BlueprintNode
+        {...defaultProps}
+        data={{ ...defaultProps.data, entityRef: 'billing/buyer', type: 'person', name: 'Buyer' }}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /create zoom/i })).not.toBeInTheDocument();
+    await expect(useBlueprintStore.getState().createChildZoom('billing/buyer')).resolves.toBe(
+      false
+    );
+  });
+
   it('shows Zoom indicator when node has a sub-diagram link in loadedSystems', () => {
     useBlueprintStore.setState({
       workspaceCatalog: [

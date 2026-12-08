@@ -126,7 +126,12 @@ export function resolveBlueprintNodeVisualState(input: {
     ? Boolean(resolveChildDiagramEntry(workspaceCatalog, entityRef))
     : false;
   const canCreateZoom = Boolean(
-    entityRef && !canZoom && !data.external && !data.couplingGhost && !data.hiddenExternalGhost
+    entityRef &&
+    !canZoom &&
+    data.type !== 'person' &&
+    !data.external &&
+    !data.couplingGhost &&
+    !data.hiddenExternalGhost
   );
   const childExternalsCount =
     canZoom && entityRef
