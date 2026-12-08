@@ -323,13 +323,23 @@ export class ContextLevelWriter extends BaseWriter {
       resolveContextDisplayName(diagramEntityRef)
     );
 
-    // Include shaped refs plus hubs that absorbed shaped children during normalize.
+    // Include shaped refs, hubs that absorbed shaped children, and siblings nested under those hubs.
+    const activeHubRefs = new Set(
+      groupingNodes
+        .filter(
+          n =>
+            n.type === 'group' &&
+            groupingNodes.some(
+              c => shapedRefs.has(c.entityRef) && c.parentEntityRef === n.entityRef
+            )
+        )
+        .map(n => n.entityRef)
+    );
     const scanSystems = groupingNodes.filter(n => {
       if (!isContextSystemNode(n)) return false;
       if (shapedRefs.has(n.entityRef)) return true;
-      return groupingNodes.some(
-        child => shapedRefs.has(child.entityRef) && child.parentEntityRef === n.entityRef
-      );
+      if (activeHubRefs.has(n.entityRef)) return true;
+      return Boolean(n.parentEntityRef && activeHubRefs.has(n.parentEntityRef));
     });
 
     const landscapeName = resolveContextDisplayName(diagramEntityRef);

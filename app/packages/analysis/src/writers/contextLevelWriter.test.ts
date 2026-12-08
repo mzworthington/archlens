@@ -573,6 +573,45 @@ describe('ContextLevelWriter', () => {
       parentEntityRef: 'steerco',
     });
   });
+
+  it('nests a pre-existing code-scan subsystem under the landscape group when a second IaC pass writes cloudflare', async () => {
+    const fileSystem = new MockFileSystem();
+    const logger = new MockLogger();
+    const writer = new ContextLevelWriter(fileSystem, logger);
+
+    // Pass 1: CodebaseAnalyzer writes steerco/app
+    await writer.writeSystems('/workspace/blueprints', 'steerco', [
+      {
+        entityRef: 'app',
+        displayName: 'App',
+        rootPath: 'app',
+        productId: 'app',
+      },
+    ]);
+
+    // Pass 2: IacAnalyzer writes steerco/cloudflare
+    await writer.writeSystems('/workspace/blueprints', 'steerco', [
+      {
+        entityRef: 'cloudflare',
+        displayName: 'Cloudflare',
+        rootPath: 'infra/cloudflare',
+        productId: 'app',
+      },
+    ]);
+
+    const schema = parseSchemaFromYaml(
+      fileSystem.writtenFiles.get('/workspace/blueprints/steerco/context.yaml')!
+    );
+    expect(schema.nodes.find(n => n.entityRef === 'steerco')?.type).toBe('group');
+    expect(schema.nodes.find(n => n.entityRef === 'steerco/app')).toMatchObject({
+      type: 'software-system',
+      parentEntityRef: 'steerco',
+    });
+    expect(schema.nodes.find(n => n.entityRef === 'steerco/cloudflare')).toMatchObject({
+      type: 'software-system',
+      parentEntityRef: 'steerco',
+    });
+  });
 });
 
 describe('resolveContextSeedRelativePath', () => {
