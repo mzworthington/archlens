@@ -2,6 +2,52 @@
 
 What shipped in ArchLens, day by day. Hard-to-reverse choices live in [Architecture Decision Records](./ADRs/README.md).
 
+## 2026-12-08
+
+### 🚀 Features
+
+- _(canvas)_ Close modals on browser back via breadcrumb stack
+- _(canvas)_ Add upstream/downstream dependency navigation in source code dialog
+- _(canvas)_ Fit view to visible nodes after layout change
+- _(canvas)_ Gate ChaosLens findings in AdviceLens and surface estate recommendations
+
+### 🐛 Bug Fixes
+
+- _(canvas)_ Improve light-mode contrast for violet chip and notice text
+- _(analysis)_ Nest sibling systems under declared product hub in context grouping
+- _(analysis)_ Keep subsystems with rootPath as software-system instead of group hubs
+- _(canvas)_ Handle remote catalog refresh state cleanly
+- _(analysis)_ Group multi-system products without promoting real subsystems
+- _(analysis)_ Preserve standalone/workspace kind in withProductHub when rootPath is set
+- _(analysis)_ Include group-nested siblings in scanSystems on IaC pass
+- _(sonar)_ Remove autoFocus and simplify backtracking regexes
+- _(canvas)_ Re-enable color-contrast a11y, fix SEO link-text, and lazy-load workspace
+- _(canvas)_ Scope client layout to visible nodes when filtering dependencies
+- _(analysis)_ Emit C# file-level, same-namespace, and GlobalUsings dependencies
+- _(analysis)_ Emit C# file-level, same-namespace, GlobalUsings, and extension method dependencies
+- _(canvas)_ Lay out diagram externals in full mode and keep visible in ChaosLens
+
+### 🧰 Maintenance & Dependencies
+
+- _(canvas)_ Commit pending UI and token updates
+- Fix sonar issues
+
+## 2026-12-07
+
+### 🚀 Features
+
+- _(canvas)_ Add dependency and externals toggle button to node header
+- _(canvas)_ Add sample workspaces modal backed by samples config
+- _(tracelens)_ Additional heuristics- temporal coupling, busfactor, recency churn, fan in and out
+- _(tracelens)_ Batch scope loads, add heuristic filters/sort, and enrich refactor brief
+- _(tracelens)_ Precompute index, add split hints, focus TraceLens, and add diff risk
+- _(diff)_ Surface TraceLens risk in DiffMenu and add markdown diff format
+
+### 🐛 Bug Fixes
+
+- _(canvas)_ Resolve CI e2e sample flow, security alerts, and glob override
+- _(tracelens)_ Load scoped subtree diagrams and enforce scope filtering
+
 ## 2026-12-06
 
 ### 🚀 Features
@@ -14,6 +60,7 @@ What shipped in ArchLens, day by day. Hard-to-reverse choices live in [Architect
 - _(deps)_ Bump the npm-minor-patch group
 - _(deps)_ Bump the npm-minor-patch group in /app with 14 updates
 - _(deps)_ Bump dompurify
+- _(archlens)_ Scope blueprint.config.json to src under romini context
 
 ## 2026-12-03
 

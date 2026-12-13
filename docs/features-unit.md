@@ -146,6 +146,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ prefers an existing root context.yaml seed when the context folder is omitted
 - ✅ hydrates a declared context with personas and does not inject a fallback user
 - ✅ falls back to a fresh context when the declared seed is unreadable
+- ✅ groups a real subsystem with rootPath and IaC sibling under the landscape group instead of promoting the subsystem
+- ✅ nests a pre-existing code-scan subsystem under the landscape group when a second IaC pass writes cloudflare
 
 #### resolveContextSeedRelativePath
 
@@ -172,6 +174,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ links layers via cross-namespace usings within a project
 - ✅ ignores framework usings
+- ✅ emits fileLevelDependencies only to referenced types in multi-file namespaces
+- ✅ resolves same-namespace and GlobalUsings.cs file dependencies without explicit usings
+- ✅ links callers to extension method files when called via receiver.ExtensionMethod()
 
 ##### extractCsprojContainerDependencies
 
@@ -471,6 +476,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ normalizeContextGrouping collapses orphan folder groups and promotes hubs
 - ✅ normalizeContextGrouping drops empty folder groups nested under a product hub
 - ✅ pruneEmptyProductHubs removes orphaned infrastructure frames
+- ✅ normalizeContextGrouping nests sibling software-system nodes under a declared product hub
+- ✅ withProductHub preserves standalone kind when the single system has a non-empty rootPath
 
 ### terraformDiscovery
 
@@ -508,6 +515,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ extracts Go package clause, imports and exported constructors
 - ✅ extracts Java package, imports and object creation
 - ✅ extracts C# namespace, usings and base types
+- ✅ extracts C# declared types and parameter/generic/static type references
+- ✅ extracts C# 12 primary constructor parameter types even when tree-sitter emits ERROR
+- ✅ extracts C# extension method names from this-parameter methods
 - ✅ extracts Rust use declarations, pub use re-exports, mod items, structs, and calls
 
 ### typescriptAnalyzer
@@ -598,7 +608,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ names Save map to folder when the workspace is a memory scan
 - ✅ resets the workspace and leaves the blank canvas when clearing is confirmed
 - ✅ does not clear the canvas when confirm is declined
-- ✅ hides feature flags from the overflow menu when none are catalogued
+- ✅ opens feature flags from the overflow menu when flags are catalogued
 - ✅ disables buttons when isLoading is true
 - ✅ disables undo button when past history is empty, enables and triggers action when filled
 - ✅ disables undo with an explanation while a live room is active
@@ -785,6 +795,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ hides Go to entity button when external node is not in the workspace catalog
 - ✅ navigates to canonical entity when Go to entity is clicked
 - ✅ creates a child diagram and opens it when Create zoom is clicked
+- ✅ does not offer Create zoom on person nodes
 - ✅ shows Zoom indicator when node has a sub-diagram link in loadedSystems
 - ✅ keeps the zoom button visible in lite canvas mode
 - ✅ triggers navigation to node entityRef when Zoom button is clicked
@@ -817,6 +828,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ paints every remaining screen from the token set
 - ✅ paints canvas status chips with the light paper palette
 - ✅ darkens translucent amber copy on the light paper background
+- ✅ maps every light-text color utility used in canvas components for light mode
+- ✅ keeps muted slate copy and primary buttons readable in both themes
 - ✅ defines the light paper token set on the light theme
 - ✅ labels token swatches as canvas, surface, ink, and accent
 - ✅ names status and category colors in the same token set
@@ -846,6 +859,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ shows a compact summary and opens the full trail in a mobile menu
 - ✅ lists peer context diagrams from the workspace catalog before they are lazy-loaded
 - ✅ keeps peer context switching available on stress context diagrams
+- ✅ displays open modal breadcrumbs and removes them when closed on popstate
 
 ### browserAnalysisAdapters
 
@@ -963,6 +977,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ returns an empty ranking when the estate has no diagrams
 - ✅ keeps rank order when recommendation wording is rewritten
 - ✅ keeps the same relative order on forensics and resilience lists
+- ✅ excludes container-level recommendations from components scope and includes container offenders in containers scope
+- ✅ sorts estate items by 30d churn, fan-in, and hidden coupling
 
 ### buildForensicsPanelModel
 
@@ -1006,6 +1022,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ collects boundary node inputs from loaded systems
 - ✅ builds boundary, ownership and suggestions for an offender
+- ✅ collects incoming callers and formats a Markdown refactor brief
 
 ### buildTraceLensScopeOptions
 
@@ -1104,6 +1121,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ names the refresh controls and hides them when the user keeps the current snapshot
 - ✅ asks before replacing drafts, and Escape keeps them
 - ✅ refreshes in place after the user confirms draft replacement
+- ✅ disables Refresh in place while a refresh is in flight
 
 ### chaosLensUrl
 
@@ -1436,6 +1454,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should map isTest flag correctly from domain node to RF node data
 - ✅ should not write autolayout positions into YAML until layout is customized
 - ✅ should write layout engine positions into schema and YAML when persisted
+- ✅ only lays out visible nodes when dependency focus mode hides unrelated nodes
+- ✅ lays out hidden external nodes in full mode so enabling externals does not stack at origin
 - ✅ should support undo and redo basic workflow
 - ✅ should support undo on node property updates
 - ✅ should support undo on node deletion
@@ -1472,6 +1492,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ names live room vs disk and pushes disk back into the room
 - ✅ triggers commit schema operations and calls saveActiveDiagram when Commit is clicked
 - ✅ names pending changes and leaves on Escape
+- ✅ displays TraceLens risk summary for modified or added nodes with forensics
 
 ### directoryHandleFs
 
@@ -1583,6 +1604,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ opens refactor plan for review-refactor-plan actions
 - ✅ navigates to canvas and enables circuit breaker safeguards
 - ✅ runs a failure simulation for timeout review actions
+- ✅ opens refactor plan for extract-complex-functions actions
+- ✅ opens refactor plan for split-by-import-cluster actions
 
 ### ExecutiveTelemetryPanel
 
@@ -1623,6 +1646,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ does not collapse externals when the diagram has no internal nodes
 - ✅ does not build empty summary hubs for external-only diagrams
+- ✅ does not hide diagram externals when a node is selected in resilience mode
 
 ### extractPythonImports
 
@@ -1645,14 +1669,14 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### FeatureFlagsDialog
 
-- ✅ shows an empty state when no flags are catalogued
+- ✅ renders switches for catalogued feature flags
 - ✅ does not render when closed
 
 ### featureGate
 
 #### feature catalog
 
-- ✅ is empty after live collaboration shipped
+- ✅ lists active preview flags and defaults them to disabled
 
 #### isFeatureEnabled
 
@@ -2132,6 +2156,23 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ hides when explorer is open
 - ✅ hides when properties panel is open
 
+### modalBreadcrumbStack
+
+#### modalBreadcrumbStack
+
+- ✅ pushes a history entry on open and closes the modal on popstate without leaving the page
+- ✅ pops the synthetic history entry when closed programmatically
+- ✅ does not call history.back() when another route navigation already replaced history.state
+- ✅ closes nested modals in LIFO order on successive back events
+- ✅ supports closeTopModalBreadcrumb and closeAllModalBreadcrumbs
+
+### ModalShell
+
+#### ModalShell
+
+- ✅ provides dialog semantics, Escape/backdrop dismissal, and Back-button closing
+- ✅ stays open under React StrictMode without firing spurious history.back()
+
 ### MonteCarloControls
 
 #### MonteCarloControls
@@ -2153,6 +2194,14 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ updates the URL and lets useUrlSync load the diagram
 - ✅ uses the diagram entityRef in the URL when the target is a diagram
 - ✅ returns false when the entity is not in the catalog
+
+### navigationController
+
+#### navigationController
+
+- ✅ builds unified diagram and modal breadcrumb frames in order
+- ✅ navigateBack closes the topmost modal before invoking diagram or history back
+- ✅ navigateToPath closes open modals before calling setLocation
 
 ### NodeCommentsSection
 
@@ -2316,6 +2365,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ returns true when any node has forensics
 - ✅ returns false when no forensics blocks exist
+- ✅ deduplicates repeated entityRefs and skips external-in-context proxies for owned nodes
+- ✅ computes fanInCount, hiddenCouplingCount, and isBusFactorRisk and filters by bus-factor and coupled
 
 #### offenderMatchesEntityScope
 
@@ -2325,7 +2376,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ ranks component hotspots by score and classification
 - ✅ filters hotspots and silos
-- ✅ ranks refactor candidates by complexity × churn × (1 - ownership)
+- ✅ ranks refactor candidates by complexity × churn with distributed-ownership boost
 - ✅ boosts refactor ranking when ChaosLens shows critical-path exposure
 - ✅ includes dependency count as structural context on ranked rows
 - ✅ ranks container rollups and ignores component diagrams in containers scope
@@ -2360,6 +2411,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not load a snapshot when drafts are unconfirmed
 - ✅ loads the new snapshot on the current diagram after drafts are cleared
 - ✅ keeps the canvas when the remote catalog falls back to bundled files
+- ✅ returns failed when opening the refreshed catalog throws
 
 ### remoteCatalogWorkspace
 
@@ -2499,6 +2551,16 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ maps importedFiles paths to nodes on the canvas
 
+### resolveFileDependencies
+
+#### resolveFileDependencies
+
+- ✅ resolves direct and transitive upstream and downstream file dependencies with hop counts
+- ✅ handles cycles without infinite loops and deduplicates by filepath
+- ✅ filters out test nodes when showTests is false
+- ✅ falls back to loadedSystems for cross-system provenance and filepaths
+- ✅ returns empty lists when filepath is missing or unmatched
+
 ### resolveLiveSchemaUrl
 
 #### parseLiveSchemaFence
@@ -2538,6 +2600,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### resolveDiagramPathsForEntityScope
 
 - ✅ collects home and child diagram paths from the workspace catalog
+- ✅ collects descendant container and component diagrams in the scoped subtree
 
 ### restoreEmptyWorkspaceDraft
 
@@ -2782,6 +2845,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not use a javascript: custom repo URL as a link href
 - ✅ builds an https viewer link from a custom GitHub repo URL
 - ✅ ignores javascript: viewer URLs returned by the loader
+- ✅ allows navigating to upstream and downstream dependency files with Back/Forward history
+- ✅ virtualizes huge dependency lists and filters instantly by search query
+- ✅ supports keyboard navigation (ArrowDown, Enter, Escape) inside the dependency drawer
 
 ### SourceCodeSection
 
@@ -2863,8 +2929,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ opens source dialog from deep link with source=1
 - ✅ shows chaos risk context when a ChaosLens simulation is active
 - ✅ shows estate recommendations when the recommendations tab is selected
-- ✅ switches to AdviceLens URL when the recommendations tab is selected
 - ✅ does not tell a browser-scan workspace that the tab cannot do git
+- ✅ auto-defaults to Containers when only container diagrams are loaded and shows Simulate only there
+- ✅ filters by Bus factor and Coupled pills and shows Hidden badge without duplicate owner cards in slide-over
+- ✅ paginates offender rows at 50 per page and loads more on click
 
 ### TraceLensScopePicker
 
@@ -3051,6 +3119,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should call onShortcutsOpen when ? is pressed (not typing)
 - ✅ should cleanup event listener on unmount
 
+### useModalBackNavigation
+
+#### useModalBackNavigation
+
+- ✅ registers while open and invokes onClose on popstate without leaving the route
+
 ### useModalFocusTrap
 
 #### useModalFocusTrap
@@ -3058,6 +3132,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ names the surface, wraps Tab, and leaves on Escape
 - ✅ leaves Escape and Tab to an open dialog above a side panel
 - ✅ still leaves a side panel on Escape when the other dialog is closed
+
+### useNavigation
+
+#### useNavigation
+
+- ✅ closes open modals when navigating with goTo or goToEntity
+- ✅ back() closes the topmost modal before diagram or history back
 
 ### useSourceCodeDialog
 
@@ -3383,6 +3464,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### formatBlueprintTreeDiff
 
 - ✅ renders added nodes in text mode
+- ✅ renders PR-ready markdown with TraceLens risk table
 
 #### formatValidationResult
 
@@ -3703,6 +3785,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ defaults baseline and current to blueprints when omitted
 - ✅ accepts positional baseline and current paths
 - ✅ accepts flag overrides
+- ✅ parses markdown format flags
 
 #### parsePublishArgv
 
@@ -3860,6 +3943,14 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not treat new informational cycles as deterioration
 - ✅ is not deteriorated when debt is unchanged or improved
 
+### architectureRecommendations
+
+#### buildArchitectureRecommendations
+
+- ✅ detects dependency cycles without requiring forensics
+- ✅ flags god hubs with high fan-in and fan-out, and volatile foundations with high churn
+- ✅ flags untested high-complexity hotspots only when test nodes exist in the diagram
+
 ### blastRadius
 
 #### computeBlastRadius
@@ -3882,6 +3973,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ emits caller-targeted circuit-breaker recommendations for structural SPOFs
 - ✅ skips circuit-breaker recommendations on component-level diagrams
+- ✅ skips circuit-breaker recommendations for in-process structural container/module targets
+- ✅ caps timeout/fallback recommendation actions and skips nodes without outbound network dependencies
 
 ### buildWorkspaceCatalogFromYaml
 
@@ -4108,6 +4201,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ reports added and removed files
 - ✅ reports unchanged files when schemas match
+- ✅ summarizes TraceLens risk for added and modified nodes in a tree diff
 
 ### compareByPriority
 
@@ -4828,8 +4922,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### computeRefactorScore
 
-- ✅ weights complexity, churn and distributed ownership
-- ✅ treats missing ownership as zero concentration
+- ✅ weights complexity and churn with a distributed-ownership boost without zeroing solo code
+- ✅ uses baseline 1x weight when ownership is missing
+- ✅ boosts score for cognitive complexity, recency, fan-in, and bus-factor risk
 
 ### refactorSuggestions
 
@@ -4840,6 +4935,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ suggests adding a second owner for knowledge silos or solo ownership
 - ✅ suggests coordinating ownership when ownership is distributed
 - ✅ orders suggestions by priority descending
+- ✅ adds function-complexity and import-cluster split hints for single-file hotspots
 
 ### remoteCatalogSnapshot
 
@@ -4889,6 +4985,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ excludes IaC-imported resources
 - ✅ excludes structural component and code-module nodes
 - ✅ excludes human actors and third-party vendors
+- ✅ excludes external proxy nodes even when their node type is an application role
 
 #### isResilienceSimulationDiagramLevel
 
@@ -5104,6 +5201,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ excludes pairs below shared-commit floor
 - ✅ skips commits that exceed maxFilesPerCommitForCoupling
 - ✅ does not cap commits when maxFilesPerCommitForCoupling is 0
+- ✅ identifies and prioritizes hidden temporal coupling without direct imports
 
 #### couplingScore
 
@@ -5141,6 +5239,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### parseTerraformToSchema - JSON
 
 - ✅ maps .tf.json resources like HCL
+
+### traceLensIndex
+
+#### traceLensIndex
+
+- ✅ builds a compact index from YAML files while preserving forensics and dependencies
+- ✅ returns null for invalid index payloads
 
 ### treeSitterLanguages
 
