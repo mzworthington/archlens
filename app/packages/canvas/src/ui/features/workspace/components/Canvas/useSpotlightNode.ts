@@ -12,26 +12,34 @@ function nodeMatches(node: { id: string; data?: unknown }, entityRef: string): b
   );
 }
 
+type SpotlightRetry = {
+  cancelled: boolean;
+  timer?: number;
+};
+
 function centerOnNode(
   reactFlow: ReturnType<typeof useReactFlow>,
   entityRef: string,
   nodes: BlueprintRFNode[],
   onDone: () => void,
+  retry: SpotlightRetry,
   attempt = 0
-): number | undefined {
+): void {
+  if (retry.cancelled) return;
   const liveNodes = reactFlow.getNodes?.() ?? [];
   const target =
     liveNodes.find(node => nodeMatches(node, entityRef)) ??
     nodes.find(node => nodeMatches(node, entityRef));
   if (!target) {
     if (attempt < 24) {
-      return window.setTimeout(
-        () => centerOnNode(reactFlow, entityRef, nodes, onDone, attempt + 1),
+      retry.timer = window.setTimeout(
+        () => centerOnNode(reactFlow, entityRef, nodes, onDone, retry, attempt + 1),
         50
       );
+      return;
     }
     onDone();
-    return undefined;
+    return;
   }
 
   try {
@@ -45,7 +53,6 @@ function centerOnNode(
     // ReactFlow may be unavailable in tests.
   }
   onDone();
-  return undefined;
 }
 
 export function useSpotlightNode(displayNodes: BlueprintRFNode[]): void {
@@ -55,22 +62,24 @@ export function useSpotlightNode(displayNodes: BlueprintRFNode[]): void {
 
   useEffect(() => {
     if (!focusNodeRequest) return;
-    let timer: number | undefined;
+    const retry: SpotlightRetry = { cancelled: false };
     let innerRaf = 0;
     const outerRaf = requestAnimationFrame(() => {
       innerRaf = requestAnimationFrame(() => {
-        timer = centerOnNode(
+        centerOnNode(
           reactFlow,
           focusNodeRequest.entityRef,
           displayNodes,
-          clearFocusNodeRequest
+          clearFocusNodeRequest,
+          retry
         );
       });
     });
     return () => {
+      retry.cancelled = true;
       cancelAnimationFrame(outerRaf);
       if (innerRaf) cancelAnimationFrame(innerRaf);
-      if (timer !== undefined) window.clearTimeout(timer);
+      if (retry.timer !== undefined) window.clearTimeout(retry.timer);
     };
   }, [focusNodeRequest, displayNodes, reactFlow, clearFocusNodeRequest]);
 }
