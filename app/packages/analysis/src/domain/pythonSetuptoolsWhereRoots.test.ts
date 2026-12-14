@@ -8,6 +8,8 @@ import {
   resolvePythonPackageRoots,
 } from './pythonDependencies';
 import { ModelExtractor } from './modelExtractor';
+import { CodebaseAnalyzer } from './analyzer';
+import type { AnalysisFileSystemPort } from './ports';
 import type { ParsedSourceFile } from './types';
 import { EntityRef } from '@archlens/core';
 
@@ -166,5 +168,130 @@ pythonpath = ["monitor/api", "monitor/device/menu-bar", "monitor/device/pi"]
         }),
       ])
     );
+  });
+
+  it('does not overstrip repeated package names or third-party module collisions', () => {
+    const files: ParsedSourceFile[] = [
+      ...gpioFiles,
+      file('monitor/api/monitor/monitor.py', [
+        { moduleSpecifier: 'github' },
+        { moduleSpecifier: 'redis' },
+      ]),
+      file('monitor/api/monitor/adapters/redis.py'),
+    ];
+
+    expect(inferPythonPackageRoots(files).sort()).toEqual(['monitor/api', 'monitor/device/pi']);
+
+    const extractor = new ModelExtractor('gpio-build-monitor');
+    const { containerDependencies } = extractor.extractGraph(files);
+    expect(containerDependencies).toContainEqual(
+      expect.objectContaining({
+        from: EntityRef.child('gpio-build-monitor', 'monitor'),
+        to: EntityRef.child('gpio-build-monitor', 'ci_gateway'),
+      })
+    );
+  });
+
+  it('aligns node containers and edges for nested src layouts with explicit or inferred roots', () => {
+    const nestedSrcFiles: ParsedSourceFile[] = [
+      file('backend/src/acme/api/routes.py', [{ moduleSpecifier: 'acme.domain.order' }]),
+      file('backend/src/acme/domain/order.py'),
+    ];
+
+    for (const options of [{ pythonPackageRoots: ['backend/src'] }, {}]) {
+      const extractor = new ModelExtractor('acme-app', options);
+      const { containerNodesMap, containerDependencies, componentDependencies } =
+        extractor.extractGraph(nestedSrcFiles);
+
+      expect([...containerNodesMap.keys()].sort()).toEqual(['api', 'domain']);
+      expect(containerDependencies).toContainEqual(
+        expect.objectContaining({
+          from: EntityRef.child('acme-app', 'api'),
+          to: EntityRef.child('acme-app', 'domain'),
+        })
+      );
+      expect(componentDependencies).toContainEqual(
+        expect.objectContaining({
+          from: EntityRef.child(EntityRef.child('acme-app', 'api'), 'acme'),
+          to: EntityRef.child(EntityRef.child('acme-app', 'domain'), 'domain'),
+        })
+      );
+    }
+  });
+
+  it('falls back to inference for files not covered by explicit pyproject roots', () => {
+    const nestedGpioFiles: ParsedSourceFile[] = [
+      file('src/root_app/main.py'),
+      file('nested/gpio/monitor/api/monitor/app.py', [{ moduleSpecifier: 'monitor.ci_gateway' }]),
+      file('nested/gpio/monitor/api/monitor/ci_gateway/__init__.py'),
+    ];
+
+    expect(resolvePythonPackageRoots(nestedGpioFiles, ['src']).sort()).toEqual([
+      'nested/gpio/monitor/api',
+      'src',
+    ]);
+
+    const extractor = new ModelExtractor('monorepo', { pythonPackageRoots: ['src'] });
+    const { containerDependencies } = extractor.extractGraph(nestedGpioFiles);
+    expect(containerDependencies).toContainEqual(
+      expect.objectContaining({
+        from: EntityRef.child('monorepo', 'monitor'),
+        to: EntityRef.child('monorepo', 'ci_gateway'),
+      })
+    );
+  });
+
+  it('resolves nested pyproject.toml roots relative to their directory in CodebaseAnalyzer', async () => {
+    expect(
+      parsePythonPackageRootsFromPyproject(
+        `
+[tool.setuptools.packages.find]
+where = ["monitor/api", "."]
+`,
+        'services/gpio'
+      ).sort()
+    ).toEqual(['services/gpio', 'services/gpio/monitor/api']);
+
+    const filesByPath = new Map<string, string>([
+      ['/repo/pyproject.toml', '[tool.ruff]\nsrc = ["src"]\n'],
+      [
+        '/repo/services/gpio/pyproject.toml',
+        '[tool.setuptools.packages.find]\nwhere = ["monitor/api"]\n',
+      ],
+    ]);
+    const written = new Map<string, string>();
+    const fileSystem: AnalysisFileSystemPort = {
+      writeSchema: async (filePath, yamlContent) => {
+        written.set(filePath, yamlContent);
+      },
+      readSchema: async filePath => written.get(filePath) ?? '',
+      exists: filePath => filesByPath.has(filePath) || written.has(filePath),
+      mkdir: () => {},
+      unlink: () => {},
+      readPackageJsonName: () => null,
+      readText: filePath => filesByPath.get(filePath) ?? null,
+      listDirectoryNames: () => [],
+      getRelativePath: (from, to) => to.replace(`${from}/`, ''),
+      getAbsolutePath: (...parts) => parts.join('/').replace(/\/+/g, '/'),
+      getCurrentWorkingDirectory: () => '/repo',
+    };
+
+    const analyzer = new CodebaseAnalyzer({
+      parser: {
+        parseSourceFiles: async () => [
+          file('services/gpio/monitor/api/monitor/app.py', [
+            { moduleSpecifier: 'monitor.ci_gateway' },
+          ]),
+          file('services/gpio/monitor/api/monitor/ci_gateway/__init__.py'),
+        ],
+      },
+      fileSystem,
+      logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
+    });
+
+    await analyzer.runAnalysis('monorepo', '/out', '**/*.py');
+    const containerYaml = [...written.entries()].find(([k]) => k.endsWith('containers.yaml'))?.[1];
+    expect(containerYaml).toContain('from: monorepo/repo/monitor');
+    expect(containerYaml).toContain('to: monorepo/repo/ci_gateway');
   });
 });

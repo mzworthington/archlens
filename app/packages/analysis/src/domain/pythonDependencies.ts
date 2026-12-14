@@ -82,7 +82,8 @@ const PYPROJECT_PACKAGE_ROOT_KEYS: ReadonlyArray<{
 ];
 
 /** Extract setuptools/pytest/ruff package roots from a pyproject.toml body. */
-export function parsePythonPackageRootsFromPyproject(text: string): string[] {
+export function parsePythonPackageRootsFromPyproject(text: string, baseDir = ''): string[] {
+  const normalizedBase = normalizePackageRoot(baseDir);
   const roots = new Set<string>();
   const sections = splitTomlSections(text);
   for (const { section, key } of PYPROJECT_PACKAGE_ROOT_KEYS) {
@@ -90,8 +91,15 @@ export function parsePythonPackageRootsFromPyproject(text: string): string[] {
     if (!body) continue;
     const values = readTomlStringArray(body, key);
     for (const value of values) {
-      const root = normalizePackageRoot(value);
-      if (root) roots.add(root);
+      const rawValue = value.trim();
+      if (!rawValue) continue;
+      const root = normalizePackageRoot(rawValue);
+      const resolved = root
+        ? normalizedBase
+          ? `${normalizedBase}/${root}`
+          : root
+        : normalizedBase;
+      if (resolved) roots.add(resolved);
     }
   }
   return [...roots];
@@ -133,28 +141,41 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/**
- * Infer setuptools-style package roots when pyproject is unavailable.
- * Aligns importable top-level packages (`monitor`, `gpio_pi`) with the path
- * prefix that sits above them (`monitor/api`, `monitor/device/pi`).
- */
-export function inferPythonPackageRoots(
+function collectPythonImportSpecifiers(
   sourceFiles: readonly { relativePath: string; imports?: readonly ParsedImport[] }[]
-): string[] {
-  const importRoots = new Set<string>();
+): Set<string> {
+  const specifiers = new Set<string>();
   for (const file of sourceFiles) {
     if (!isPythonSourcePath(file.relativePath)) continue;
     for (const imp of file.imports ?? []) {
       const specifier = imp.moduleSpecifier;
       if (!specifier || specifier.startsWith('.') || isPythonStdlibModule(specifier)) continue;
-      const root = specifier.split('.')[0];
-      if (root) importRoots.add(root);
+      if (specifier.includes('.')) {
+        specifiers.add(specifier);
+      }
+      for (const name of imp.importedNames ?? []) {
+        if (!name) continue;
+        specifiers.add(joinPythonSubmoduleSpecifier(specifier, name));
+      }
     }
   }
-  if (importRoots.size === 0) return [];
+  return specifiers;
+}
+
+/**
+ * Infer setuptools-style package roots when pyproject is unavailable.
+ * Matches multi-segment import specifiers against file/package suffixes so
+ * repeated package names or unresolved third-party imports do not overstrip.
+ */
+export function inferPythonPackageRoots(
+  sourceFiles: readonly { relativePath: string; imports?: readonly ParsedImport[] }[],
+  candidateFiles: readonly { relativePath: string }[] = sourceFiles
+): string[] {
+  const specifiers = collectPythonImportSpecifiers(sourceFiles);
+  if (specifiers.size === 0) return [];
 
   const roots = new Set<string>();
-  for (const file of sourceFiles) {
+  for (const file of candidateFiles) {
     if (!isPythonSourcePath(file.relativePath)) continue;
     let parts = file.relativePath
       .replace(/\\/g, '/')
@@ -164,12 +185,17 @@ export function inferPythonPackageRoots(
     if (parts[parts.length - 1] === '__init__') {
       parts = parts.slice(0, -1);
     }
-    let lastPackageIdx = -1;
-    for (let i = 0; i < parts.length; i++) {
-      if (importRoots.has(parts[i]!)) lastPackageIdx = i;
-    }
-    if (lastPackageIdx > 0) {
-      roots.add(parts.slice(0, lastPackageIdx).join('/'));
+    if (parts.length < 3) continue;
+
+    let matched = false;
+    for (let end = parts.length; end >= 3 && !matched; end--) {
+      for (let start = 1; start <= end - 2; start++) {
+        if (specifiers.has(parts.slice(start, end).join('.'))) {
+          roots.add(parts.slice(0, start).join('/'));
+          matched = true;
+          break;
+        }
+      }
     }
   }
   return [...roots];
@@ -179,7 +205,7 @@ function normalizePackageRoot(value: string): string {
   let root = value.replace(/\\/g, '/').trim();
   if (root.startsWith('./')) root = root.slice(2);
   while (root.endsWith('/')) root = root.slice(0, -1);
-  return root;
+  return root === '.' ? '' : root;
 }
 
 function stripPythonPackageRoot(parts: string[], packageRoots: readonly string[]): string[] {
@@ -437,26 +463,49 @@ function resolvePythonImportTargets(
   return fallback ? [fallback] : [];
 }
 
+function isPathUnderPackageRoot(relativePath: string, normalizedRoots: readonly string[]): boolean {
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\.\//, '');
+  return normalizedRoots.some(root => normalized === root || normalized.startsWith(`${root}/`));
+}
+
 /**
  * Merge pyproject roots with import-based inference.
  * Explicit roots only apply when they actually prefix a scanned Python file,
- * so a leftover root-level `src` entry cannot block nested `where` layouts.
+ * and inference fills in roots for uncovered files so a root-level `src` entry
+ * cannot block nested `where` layouts.
  */
 export function resolvePythonPackageRoots(
   sourceFiles: readonly { relativePath: string; imports?: readonly ParsedImport[] }[],
   explicitRoots: readonly string[] = []
 ): string[] {
-  const applicableExplicit = explicitRoots
-    .map(normalizePackageRoot)
-    .filter(Boolean)
-    .filter(root =>
-      sourceFiles.some(file => {
-        if (!isPythonSourcePath(file.relativePath)) return false;
-        const path = file.relativePath.replace(/\\/g, '/');
-        return path === root || path.startsWith(`${root}/`);
-      })
-    );
-  return [...new Set([...applicableExplicit, ...inferPythonPackageRoots(sourceFiles)])];
+  const applicableExplicit = [
+    ...new Set(
+      explicitRoots
+        .map(normalizePackageRoot)
+        .filter(Boolean)
+        .filter(root =>
+          sourceFiles.some(
+            file =>
+              isPythonSourcePath(file.relativePath) &&
+              isPathUnderPackageRoot(file.relativePath, [root])
+          )
+        )
+    ),
+  ];
+  if (applicableExplicit.length === 0) {
+    return inferPythonPackageRoots(sourceFiles);
+  }
+
+  const uncovered = sourceFiles.filter(
+    file =>
+      isPythonSourcePath(file.relativePath) &&
+      !isPathUnderPackageRoot(file.relativePath, applicableExplicit)
+  );
+  if (uncovered.length === 0) {
+    return applicableExplicit;
+  }
+
+  return [...new Set([...applicableExplicit, ...inferPythonPackageRoots(sourceFiles, uncovered)])];
 }
 
 function resolvePackageRootsForFiles(
