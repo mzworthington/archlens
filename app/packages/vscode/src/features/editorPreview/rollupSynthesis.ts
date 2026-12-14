@@ -56,6 +56,20 @@ export function blueprintWritePlan(input: {
   const rollupDocuments =
     input.analyzed ?? rollupBlueprintDocuments(input.root, folderPath, input.sourceFiles ?? []);
   const rollupPaths = new Set(rollupDocuments.map(document => document.path));
+  const analyzedContextDoc = input.analyzed?.find(document => {
+    if (!document.content) return false;
+    try {
+      return parseSchemaFromYaml(readableBlueprint(document.content)).level === 'context';
+    } catch {
+      return false;
+    }
+  });
+  const analyzedContext = analyzedContextDoc?.content
+    ? {
+        path: analyzedContextDoc.path,
+        schema: parseSchemaFromYaml(readableBlueprint(analyzedContextDoc.content)),
+      }
+    : undefined;
 
   for (const file of parsed) {
     if (input.sourceFiles && file.path !== targetPath) {
@@ -73,9 +87,13 @@ export function blueprintWritePlan(input: {
   }
 
   if (!parsed.some(file => file.path === targetPath)) {
-    const next = editedSchema(freshSchema(input.root), input.scanned, true);
-    diagram = diagramFrom(targetPath, next);
-    documents.push({ path: targetPath, content: renderBlueprint(next, undefined) });
+    if (analyzedContext) {
+      diagram = diagramFrom(analyzedContext.path, analyzedContext.schema);
+    } else {
+      const next = editedSchema(freshSchema(input.root), input.scanned, true);
+      diagram = diagramFrom(targetPath, next);
+      documents.push({ path: targetPath, content: renderBlueprint(next, undefined) });
+    }
   }
 
   for (const document of rollupDocuments) documents.push(document);

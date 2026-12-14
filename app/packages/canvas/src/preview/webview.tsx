@@ -1,5 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { useBlueprintStore } from '../application/store/store';
+import { createBrowserLayoutRegistry } from '../infrastructure/layout/createBrowserLayoutRegistry';
+import { reactFlowGraphChangeAdapter } from '../infrastructure/layout/reactFlowGraphChangeAdapter';
 import '../index.css';
 import { CanvasPreview } from './CanvasPreview';
 
@@ -21,6 +24,10 @@ export function readBlueprintPayload(): {
 
 const root = document.getElementById('root');
 if (root) {
+  useBlueprintStore.getState().setPorts({
+    graphChangePort: reactFlowGraphChangeAdapter,
+    layoutRegistry: createBrowserLayoutRegistry(),
+  });
   const payload = readBlueprintPayload();
   createRoot(root).render(
     <StrictMode>

@@ -10,6 +10,7 @@ import {
   readableBlueprint,
   safeBlueprintsFolder,
   sameEditorPath,
+  blueprintRelativeKey,
   trimTrailingSlashes,
 } from '../features/editorPreview/domain';
 import type { BlueprintFile, DiagramView } from '../features/editorPreview/ports';
@@ -22,9 +23,31 @@ import {
   setSessionSchema,
   showInSession,
 } from './diagramSession';
+import { listStoredBlueprintFiles } from './extensionStorage';
 import type { FileUri, VsCodeHostLike as VsCodeLike, WebviewPanel } from './vscodeTypes';
 
 export const panelPainters = new Map<number, () => void>();
+
+type MapPanel = Pick<WebviewPanel, 'webview' | 'reveal' | 'onDidDispose'>;
+
+type ActiveMapPanel = {
+  panel: MapPanel;
+  shown: { session: number; path: string; synced?: string; pendingFocusEntityRef?: string };
+  paint: (
+    blueprints?: readonly { name: string; content: string }[],
+    focusEntityRef?: string
+  ) => void;
+};
+
+const activePanels = new WeakMap<object, ActiveMapPanel>();
+
+export function postMapBusy<Uri extends FileUri>(api: VsCodeLike<Uri>, busy: boolean): void {
+  activePanels.get(panelKey(api))?.panel.webview.postMessage?.({ type: 'busy', busy });
+}
+
+function panelKey<Uri extends FileUri>(api: VsCodeLike<Uri>): object {
+  return api.extensionUri ?? api.window;
+}
 
 export async function readFile<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
@@ -50,12 +73,20 @@ export async function listBlueprintFiles<Uri extends FileUri>(
     base: folderPath,
     pattern: blueprintSearchPattern(folderPath, blueprintsFolder),
   });
-  const files: BlueprintFile[] = [];
-  for (const uri of uris) {
-    if (!isInsideEditorPath(uri.fsPath, folderPath)) continue;
-    files.push(await readFile(api, uri));
+  const insideUris = uris.filter(uri => isInsideEditorPath(uri.fsPath, folderPath));
+  const workspaceFiles = await Promise.all(insideUris.map(uri => readFile(api, uri)));
+  const storedFiles = api.storageUri?.fsPath
+    ? listStoredBlueprintFiles(api.storageUri.fsPath, blueprintsFolder)
+    : [];
+  const seen = new Set<string>();
+  const combined: BlueprintFile[] = [];
+  for (const file of [...storedFiles, ...workspaceFiles]) {
+    const key = blueprintRelativeKey(file.path, blueprintsFolder, api.storageUri?.fsPath);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combined.push(file);
   }
-  return files;
+  return combined;
 }
 
 function blueprintSearchPattern(folderPath: string, blueprintsFolder: string): string {
@@ -106,44 +137,77 @@ function canvasSources<Uri extends FileUri>(
 
 export async function showDiagram<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
-  diagram: DiagramView
+  diagram: DiagramView,
+  options?: { focusEntityRef?: string }
 ): Promise<void> {
   const document = await api.workspace.openTextDocument(api.Uri.file(diagram.sourcePath));
-  await api.window.showTextDocument(document, api.ViewColumn.Active);
+  const schema = schemaFrom(document.getText());
+  const workspaceRoot = workspaceRootFor(api, diagram.sourcePath);
+
+  const listed = workspaceRoot ? await listBlueprintFiles(api, workspaceRoot).catch(() => []) : [];
+  const blueprints = listed.map(file => ({
+    name: file.path,
+    content: readableBlueprint(file.content),
+  }));
+
+  const key = panelKey(api);
+  const existingPanel = activePanels.get(key);
+  if (existingPanel) {
+    existingPanel.shown.path = diagram.sourcePath;
+    existingPanel.shown.synced = undefined;
+    existingPanel.shown.pendingFocusEntityRef = options?.focusEntityRef;
+    if (schema) {
+      showInSession(existingPanel.shown.session, diagram, schema, []);
+    }
+    existingPanel.paint(blueprints, options?.focusEntityRef);
+    existingPanel.panel.reveal?.(api.ViewColumn.Active, false);
+    return;
+  }
+
   const mediaRoot = api.extensionUri
     ? api.Uri.file(path.join(api.extensionUri.fsPath, 'media'))
     : undefined;
   const panel = api.window.createWebviewPanel(
     'archlens.architectureMap',
     'Architecture map',
-    api.ViewColumn.Beside,
+    api.ViewColumn.Active,
     {
       enableScripts: true,
       ...(mediaRoot ? { localResourceRoots: [mediaRoot] } : {}),
     }
   );
-  const schema = schemaFrom(document.getText());
-  const shown: { session: number; path: string; synced?: string } = {
+  const shown: {
+    session: number;
+    path: string;
+    synced?: string;
+    pendingFocusEntityRef?: string;
+  } = {
     session: 0,
     path: diagram.sourcePath,
+    ...(options?.focusEntityRef ? { pendingFocusEntityRef: options.focusEntityRef } : {}),
   };
-  const workspaceRoot = workspaceRootFor(api, diagram.sourcePath);
   shown.session = openDiagramSession(diagram, workspaceRoot, schema);
-  const listed = workspaceRoot ? await listBlueprintFiles(api, workspaceRoot).catch(() => []) : [];
-  const blueprints = listed.map(file => ({
-    name: file.path,
-    content: readableBlueprint(file.content),
-  }));
   let ready = false;
-  const paint = () => {
+  let currentBlueprints = blueprints;
+  const paint = (
+    nextBlueprints?: readonly { name: string; content: string }[],
+    focusEntityRef?: string
+  ) => {
+    if (nextBlueprints) {
+      currentBlueprints = [...nextBlueprints];
+    }
     const view = readSessionView(shown.session);
     if (!view) return;
+    const resolvedFocus = focusEntityRef ?? shown.pendingFocusEntityRef;
     const update = {
       type: 'show' as const,
       yaml: view.schema ? serializeSchemaToYaml(view.schema) : '',
       hotspots: view.hotspotsOn,
+      ...(nextBlueprints ? { blueprints: currentBlueprints } : {}),
+      ...(ready && resolvedFocus ? { focusEntityRef: resolvedFocus } : {}),
     };
     if (ready) {
+      shown.pendingFocusEntityRef = undefined;
       panel.webview.postMessage?.(update);
       return;
     }
@@ -156,17 +220,27 @@ export async function showDiagram<Uri extends FileUri>(
       scriptSrc: sources.scriptSrc,
       styleSrc: sources.styleSrc,
       cspSource: sources.cspSource,
-      blueprints,
+      blueprints: currentBlueprints,
     });
   };
   panelPainters.set(shown.session, paint);
+  activePanels.set(key, {
+    panel,
+    shown,
+    paint,
+  });
   paint();
   const messages = panel.webview.onDidReceiveMessage(message => {
     if (isRecord(message) && message.type === 'ready') {
       ready = true;
+      if (shown.pendingFocusEntityRef) {
+        const entityRef = shown.pendingFocusEntityRef;
+        shown.pendingFocusEntityRef = undefined;
+        panel.webview.postMessage?.({ type: 'focusNode', entityRef });
+      }
       return;
     }
-    return onPanelMessage(api, shown, message, paint);
+    return onPanelMessage(api, panel, shown, message, paint);
   });
   const listener = api.workspace.onDidSaveTextDocument(saved => {
     if (!sameEditorPath(saved.uri.fsPath, shown.path)) return;
@@ -186,6 +260,9 @@ export async function showDiagram<Uri extends FileUri>(
     paint();
   });
   panel.onDidDispose(() => {
+    if (activePanels.get(key)?.shown.session === shown.session) {
+      activePanels.delete(key);
+    }
     panelPainters.delete(shown.session);
     closeDiagramSession(shown.session);
     messages.dispose();
@@ -195,6 +272,7 @@ export async function showDiagram<Uri extends FileUri>(
 
 async function onPanelMessage<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
+  panel: WebviewPanel<Uri>,
   shown: { session: number; path: string; synced?: string },
   message: unknown,
   paint: () => void
@@ -206,8 +284,26 @@ async function onPanelMessage<Uri extends FileUri>(
     return;
   }
   const view = readSessionView(shown.session);
-  if (!view) return;
+  if (!view) {
+    if (action.type === 'openSource') {
+      panel.webview.postMessage?.({
+        type: 'openSourceResult',
+        requestId: action.requestId,
+        opened: false,
+      });
+    }
+    return;
+  }
   const root = view.workspaceRoot;
+  if (action.type === 'openSource') {
+    const opened = await openWorkspaceSourceFile(api, root, action.filepath);
+    panel.webview.postMessage?.({
+      type: 'openSourceResult',
+      requestId: action.requestId,
+      opened,
+    });
+    return;
+  }
   if (!root) {
     if (action.type === 'drill') {
       void api.window.showInformationMessage(NO_LOWER_COPY, {});
@@ -278,6 +374,7 @@ function panelAction(
   | { type: 'back' }
   | { type: 'breadcrumb'; sourcePath: string }
   | { type: 'sync'; yaml: string }
+  | { type: 'openSource'; requestId: string; filepath: string }
   | undefined {
   if (!isRecord(message)) return undefined;
   if (message.type === 'drill' && typeof message.entityRef === 'string') {
@@ -290,7 +387,38 @@ function panelAction(
   if (message.type === 'sync' && typeof message.yaml === 'string') {
     return { type: 'sync', yaml: message.yaml };
   }
+  if (
+    message.type === 'openSource' &&
+    typeof message.requestId === 'string' &&
+    typeof message.filepath === 'string'
+  ) {
+    return { type: 'openSource', requestId: message.requestId, filepath: message.filepath };
+  }
   return undefined;
+}
+
+async function openWorkspaceSourceFile<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  workspaceRoot: string | undefined,
+  filepath: string
+): Promise<boolean> {
+  if (!workspaceRoot || !api.workspace.isTrusted) return false;
+  const clean = filepath.trim();
+  if (!clean) return false;
+  const resolved = path.isAbsolute(clean)
+    ? path.resolve(clean)
+    : path.resolve(workspaceRoot, clean);
+  if (!isInsideEditorPath(resolved, workspaceRoot)) return false;
+  try {
+    const uri = api.Uri.file(resolved);
+    const stat = await api.workspace.fs.stat(uri);
+    if ((stat.type & api.FileType.File) === 0) return false;
+    const document = await api.workspace.openTextDocument(uri);
+    await api.window.showTextDocument(document, api.ViewColumn.Active);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function writeSyncedBlueprint<Uri extends FileUri>(
@@ -335,5 +463,12 @@ function workspaceRootFor<Uri extends FileUri>(
       return file === root || file.startsWith(`${root}/`);
     })
     .sort((left, right) => right.length - left.length);
-  return matches[0];
+  if (matches[0]) return matches[0];
+  if (api.storageUri?.fsPath) {
+    const storageRoot = trimTrailingSlashes(api.storageUri.fsPath.replaceAll('\\', '/'));
+    if (file === storageRoot || file.startsWith(`${storageRoot}/`)) {
+      return folders[0]?.uri.fsPath;
+    }
+  }
+  return undefined;
 }

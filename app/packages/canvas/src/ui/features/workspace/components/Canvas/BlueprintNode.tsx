@@ -1,6 +1,8 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { useUpdateNodeInternals } from '@xyflow/react';
 import { useNavigation } from '../../../../hooks/useNavigation';
+import { useWorkspaceSurfacePolicy } from '../../extensionPreview';
+import { useOpenSourceHandler } from '../../hooks/useOpenSourceHandler';
 import type { NodeProps, Node } from '@xyflow/react';
 import type { NodeType } from '@archlens/core';
 import { useBlueprintStore } from '../../../../../application/store/store';
@@ -27,6 +29,7 @@ type CustomNode = Node<ComponentNodeData, 'blueprintNode'>;
 export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>) => {
   const { type, name } = data;
   const config = nodeTypeConfigs[type as NodeType] || nodeTypeConfigs['rest-api'];
+  const { showDiagramEditing } = useWorkspaceSurfacePolicy();
 
   const { goToEntity } = useNavigation();
   const selectNode = useBlueprintStore(state => state.selectNode);
@@ -35,7 +38,7 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
   const materializeCouplingGhost = useBlueprintStore(state => state.materializeCouplingGhost);
   const workspaceCatalog = useBlueprintStore(state => state.workspaceCatalog);
   const loadedSystems = useBlueprintStore(state => state.loadedSystems);
-  const openSourceCodeDialog = useBlueprintStore(state => state.openSourceCodeDialog);
+  const handleViewSource = useOpenSourceHandler();
   const dependencyViewMode = useBlueprintStore(state => state.dependencyViewMode);
   const setDependencyViewMode = useBlueprintStore(state => state.setDependencyViewMode);
   const setShowUpstreamExternals = useBlueprintStore(state => state.setShowUpstreamExternals);
@@ -167,7 +170,7 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
           </div>
         ) : null}
 
-        {liteCanvas && visual.canCreateZoom ? (
+        {showDiagramEditing && liteCanvas && visual.canCreateZoom ? (
           <div className="absolute top-2 right-2 pointer-events-auto">
             <BlueprintNodeCreateZoomButton name={name} liteCanvas onCreateZoom={createZoom} />
           </div>
@@ -180,7 +183,7 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
               name={name}
               entityRef={entityRef}
               canZoom={visual.canZoom}
-              canCreateZoom={visual.canCreateZoom}
+              canCreateZoom={showDiagramEditing && visual.canCreateZoom}
               childExternalsCount={visual.childExternalsCount}
               showSourceCodeButton={visual.showSourceCodeButton}
               sourceFilepath={visual.sourceFilepath}
@@ -190,9 +193,9 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
               hiddenExternalGhost={data.hiddenExternalGhost}
               isDependencyFocused={isFocusedOnThisNode}
               couplingGhostPosition={data.couplingGhostPosition}
-              onViewSource={openSourceCodeDialog}
+              onViewSource={handleViewSource}
               onToggleDependencies={toggleNodeDependencies}
-              onMaterializeGhost={materializeCouplingGhost}
+              onMaterializeGhost={showDiagramEditing ? materializeCouplingGhost : undefined}
               onZoom={zoomToChild}
               onCreateZoom={createZoom}
             />

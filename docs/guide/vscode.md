@@ -1,8 +1,6 @@
 # Editor extension
 
-ArchLens for Visual Studio Code previews a BlueprintSpec file beside the YAML. **Generate diagram from workspace** is off in this preview. The prompt says generation is off and offers `Tell us you want this`. That action opens the GitHub discussion. The command doesn't scan, and it doesn't write files.
-
-Turn on `archlens.generateFromWorkspace.enabled` when you want a scan. The command then shows **Review blueprint changes** with a count of added, changed, and removed systems. **Keep current files** writes nothing. **Write blueprint** saves that review.
+ArchLens for Visual Studio Code renders the Workspace Canvas beside your BlueprintSpec YAML (including the Explorer, TraceLens, ChaosLens, Compare Systems, and Mermaid import). **Generate diagram from workspace** scans the workspace with `@archlens/analysis`, shows **Review blueprint changes** (Added, Changed, and Removed systems), writes the blueprints when confirmed, and opens the map.
 
 The package is [app/packages/vscode](../../app/packages/vscode). The publisher id in `package.json` is `mzworthington`. `"preview": true` marks the listing as a preview. `"private": true` keeps the package off npm. A later manual `vsce` command can still package it.
 

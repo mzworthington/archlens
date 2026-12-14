@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  ADVICELENS_CHAOSLENS_FLAG_ID,
   FEATURE_FLAGS,
   featureStorageKey,
+  isAdviceLensChaosLensEnabled,
   isFeatureEnabled,
   setFeatureEnabled,
   subscribeFeatureFlags,
@@ -100,9 +100,36 @@ describe('subscribeFeatureFlags', () => {
 });
 
 describe('feature catalog', () => {
-  it('lists active preview flags and defaults them to disabled', () => {
-    expect(FEATURE_FLAGS.map(f => f.id)).toContain(ADVICELENS_CHAOSLENS_FLAG_ID);
-    expect(isFeatureEnabled(ADVICELENS_CHAOSLENS_FLAG_ID, memoryStorage())).toBe(false);
+  it('has no user-toggleable preview flags by default', () => {
+    expect(FEATURE_FLAGS).toEqual([]);
     expect(featureStorageKey('widgets')).toBe('archlens.feature.widgets');
+  });
+});
+
+describe('isAdviceLensChaosLensEnabled', () => {
+  it('is disabled when unset, empty, or falsy', () => {
+    expect(isAdviceLensChaosLensEnabled(undefined)).toBe(false);
+    expect(isAdviceLensChaosLensEnabled('')).toBe(false);
+    expect(isAdviceLensChaosLensEnabled('false')).toBe(false);
+    expect(isAdviceLensChaosLensEnabled('0')).toBe(false);
+    expect(isAdviceLensChaosLensEnabled('no')).toBe(false);
+  });
+
+  it('is enabled for truthy environment values', () => {
+    expect(isAdviceLensChaosLensEnabled('true')).toBe(true);
+    expect(isAdviceLensChaosLensEnabled('TRUE')).toBe(true);
+    expect(isAdviceLensChaosLensEnabled(' 1 ')).toBe(true);
+    expect(isAdviceLensChaosLensEnabled('yes')).toBe(true);
+    expect(isAdviceLensChaosLensEnabled('on')).toBe(true);
+  });
+
+  it('reads VITE_ADVICELENS_CHAOSLENS from import.meta.env', () => {
+    vi.stubEnv('VITE_ADVICELENS_CHAOSLENS', 'true');
+    expect(isAdviceLensChaosLensEnabled()).toBe(true);
+
+    vi.stubEnv('VITE_ADVICELENS_CHAOSLENS', 'false');
+    expect(isAdviceLensChaosLensEnabled()).toBe(false);
+
+    vi.unstubAllEnvs();
   });
 });

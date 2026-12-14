@@ -5,6 +5,7 @@ import { Canvas } from './components/Canvas/Canvas';
 import { TraceLensPanel } from '../tracelens/TraceLensPanel';
 import { PropertyPanel } from './components/PropertyPanel/PropertyPanel';
 import { Header } from './components/Header/Header';
+import { ExtensionReadOnlyBanner } from './components/Canvas/ExtensionReadOnlyBanner';
 import { CatalogRefreshOffer } from './components/CatalogRefreshOffer/CatalogRefreshOffer';
 import { useWorkspaceDialogs } from './hooks/useWorkspaceDialogs';
 import { useBundledWorkspaceBootstrap } from './hooks/useBundledWorkspaceBootstrap';
@@ -19,12 +20,12 @@ import { useBlueprintStore } from '../../../application/store/store';
 import { WorkspacePanelRail } from './layout/WorkspacePanelRail';
 import { useWorkspacePanelLayout } from './layout/useWorkspacePanelLayout';
 import { WORKSPACE_PANEL_WIDTH } from './layout/workspacePanelLayout';
-import { useExtensionPreview } from './extensionPreview';
+import { useWorkspaceSurfacePolicy } from './extensionPreview';
 export const WorkspacePage: React.FC = () => {
   const setIsShortcutsOpen = useBlueprintStore(s => s.setIsShortcutsOpen);
   const layout = useWorkspacePanelLayout();
   const workspaceDialogs = useWorkspaceDialogs();
-  const extensionPreview = useExtensionPreview();
+  const policy = useWorkspaceSurfacePolicy();
 
   useBundledWorkspaceBootstrap();
   useBlankCanvasUnloadGuard();
@@ -42,39 +43,45 @@ export const WorkspacePage: React.FC = () => {
   return (
     <ReactFlowProvider>
       <div className="flex flex-col h-dvh w-full bg-bp-canvas overflow-hidden text-slate-100">
-        {extensionPreview ? null : <Header />}
+        {policy.showSiteHeader ? <Header /> : null}
+        {policy.showReadOnlyBanner ? <ExtensionReadOnlyBanner /> : null}
         <CatalogRefreshOffer />
         <div className="flex-1 flex overflow-hidden relative min-h-0">
-          {showLeftPanel && !extensionPreview ? <LeftWorkspacePanel /> : null}
+          {showLeftPanel ? <LeftWorkspacePanel /> : null}
           {layout.isTraceLensMode ? <TraceLensPanel /> : <Canvas />}
-          {layout.showRightSlot ? <PropertyPanel /> : null}
+          {policy.showPropertiesPanel && layout.showRightSlot ? <PropertyPanel /> : null}
 
           {!layout.isTraceLensMode ? (
             <>
-              {extensionPreview ? null : (
-                <WorkspacePanelRail
-                  slot="left"
-                  collapsed={layout.leftCollapsed}
-                  onToggle={layout.toggleLeftSlot}
-                  panelWidthPx={WORKSPACE_PANEL_WIDTH.left}
-                  expandTitle={layout.leftRailTitle.expand}
-                  collapseTitle={layout.leftRailTitle.collapse}
-                />
-              )}
               <WorkspacePanelRail
-                slot="right"
-                collapsed={layout.rightCollapsed}
-                onToggle={layout.toggleRightSlot}
-                panelWidthPx={WORKSPACE_PANEL_WIDTH.right}
-                expandTitle="Show properties"
-                collapseTitle="Hide properties"
+                slot="left"
+                collapsed={layout.leftCollapsed}
+                onToggle={layout.toggleLeftSlot}
+                panelWidthPx={WORKSPACE_PANEL_WIDTH.left}
+                expandTitle={
+                  policy.showFullExplorer ? layout.leftRailTitle.expand : 'Show TraceLens'
+                }
+                collapseTitle={
+                  policy.showFullExplorer ? layout.leftRailTitle.collapse : 'Hide TraceLens'
+                }
+                alwaysVisible={!policy.showFullExplorer}
               />
+              {policy.showPropertiesPanel ? (
+                <WorkspacePanelRail
+                  slot="right"
+                  collapsed={layout.rightCollapsed}
+                  onToggle={layout.toggleRightSlot}
+                  panelWidthPx={WORKSPACE_PANEL_WIDTH.right}
+                  expandTitle="Show properties"
+                  collapseTitle="Hide properties"
+                />
+              ) : null}
             </>
           ) : null}
         </div>
       </div>
       {workspaceDialogs}
-      {extensionPreview ? null : (
+      {policy.showCollabFeatures ? (
         <CollabNameDialog
           isOpen={collabJoin.needsDisplayName}
           initialName={collabJoin.prefillName}
@@ -82,7 +89,7 @@ export const WorkspacePage: React.FC = () => {
           onConfirm={collabJoin.confirmJoin}
           onCancel={collabJoin.cancelJoin}
         />
-      )}
+      ) : null}
     </ReactFlowProvider>
   );
 };

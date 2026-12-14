@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { buildSystemsTree } from './systemsTree';
+
+const SCHEMA_VERSION = 'https://archlens.dev/schemas/v4/blueprint.schema.json';
+
+describe('buildSystemsTree', () => {
+  it('returns an empty tree when there are no files or only invalid YAML', () => {
+    expect(buildSystemsTree([])).toEqual([]);
+    expect(
+      buildSystemsTree([{ path: '/ws/blueprints/notes.yaml', content: 'not: valid: [' }])
+    ).toEqual([]);
+  });
+
+  it('nests context, container, and component blueprints using breadcrumb catalog logic', () => {
+    const tree = buildSystemsTree(
+      [
+        {
+          path: '/ws/blueprints/context.yaml',
+          content: `version: ${SCHEMA_VERSION}
+level: context
+metadata:
+  entityRef: thameslink-ticker
+  name: thameslink-ticker
+nodes:
+  - entityRef: thameslink-ticker/infra
+    type: software-system
+    name: infra
+dependencies: []
+`,
+        },
+        {
+          path: '/ws/blueprints/thameslink-ticker/infra/containers.yaml',
+          content: `version: ${SCHEMA_VERSION}
+level: container
+metadata:
+  entityRef: thameslink-ticker/infra
+  name: infra
+nodes:
+  - entityRef: thameslink-ticker/infra/api
+    type: container
+    name: api
+dependencies: []
+`,
+        },
+        {
+          path: '/ws/blueprints/thameslink-ticker/infra/api-components.yaml',
+          content: `version: ${SCHEMA_VERSION}
+level: component
+metadata:
+  entityRef: thameslink-ticker/infra/api
+  name: api-components
+nodes:
+  - entityRef: thameslink-ticker/infra/api/handler
+    type: component
+    name: handler
+dependencies: []
+`,
+        },
+      ],
+      'thameslink-ticker'
+    );
+
+    expect(tree).toHaveLength(1);
+    expect(tree[0]).toMatchObject({
+      name: 'thameslink-ticker',
+      level: 'context',
+      entityRef: 'thameslink-ticker',
+      path: '/ws/blueprints/context.yaml',
+    });
+    expect(tree[0]?.children).toHaveLength(1);
+    expect(tree[0]?.children[0]).toMatchObject({
+      name: 'infra',
+      level: 'container',
+      entityRef: 'thameslink-ticker/infra',
+      path: '/ws/blueprints/thameslink-ticker/infra/containers.yaml',
+    });
+    expect(tree[0]?.children[0]?.children).toHaveLength(1);
+    expect(tree[0]?.children[0]?.children[0]).toMatchObject({
+      name: 'api-components',
+      level: 'component',
+      entityRef: 'thameslink-ticker/infra/api',
+      path: '/ws/blueprints/thameslink-ticker/infra/api-components.yaml',
+      children: [],
+    });
+  });
+
+  it('nests a component diagram under its owning context diagram when no container diagram exists', () => {
+    const tree = buildSystemsTree([
+      {
+        path: '/ws/blueprints/context.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: context
+metadata:
+  entityRef: acme
+  name: Acme
+nodes:
+  - entityRef: acme/billing
+    type: software-system
+    name: Billing
+dependencies: []
+`,
+      },
+      {
+        path: '/ws/blueprints/billing/stripe-components.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: component
+metadata:
+  entityRef: acme/billing/stripe
+  name: Stripe Adapter
+nodes: []
+dependencies: []
+`,
+      },
+    ]);
+
+    expect(tree).toHaveLength(1);
+    expect(tree[0]?.name).toBe('Acme');
+    expect(tree[0]?.children.map(child => child.name)).toEqual(['Stripe Adapter']);
+  });
+
+  it('skips invalid YAML files and keeps valid systems sorted at each level', () => {
+    const tree = buildSystemsTree([
+      {
+        path: '/ws/blueprints/broken.yaml',
+        content: 'invalid: [',
+      },
+      {
+        path: '/ws/blueprints/zeta.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: context
+metadata:
+  entityRef: zeta
+  name: Zeta
+nodes: []
+dependencies: []
+`,
+      },
+      {
+        path: '/ws/blueprints/alpha.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: context
+metadata:
+  entityRef: alpha
+  name: Alpha
+nodes: []
+dependencies: []
+`,
+      },
+    ]);
+
+    expect(tree.map(node => node.name)).toEqual(['Alpha', 'Zeta']);
+  });
+});

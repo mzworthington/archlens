@@ -1,6 +1,7 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BlueprintNode } from './BlueprintNode';
+import { ExtensionPreviewProvider } from '../../extensionPreview';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import type { ComponentNodeData } from '../../../../../application/store/store';
 import { commentAuthorSwatch, type ForensicClassification, type NodeComment } from '@archlens/core';
@@ -189,6 +190,26 @@ describe('BlueprintNode Component', () => {
     expect(screen.getByTestId('handle-target-top')).toBeInTheDocument();
     expect(screen.getByTestId('blueprint-node')).not.toHaveStyle({ backdropFilter: 'blur(8px)' });
     expect(screen.queryByTestId('node-comment-marker')).not.toBeInTheDocument();
+  });
+
+  it('hides connection ports when diagram editing is off', () => {
+    render(
+      <ExtensionPreviewProvider>
+        <BlueprintNode {...defaultProps} />
+      </ExtensionPreviewProvider>
+    );
+
+    for (const port of [
+      'handle-target-left',
+      'handle-source-right',
+      'handle-target-top',
+      'handle-source-bottom',
+    ]) {
+      const handle = screen.getByTestId(port);
+      expect(handle).toBeInTheDocument();
+      expect(handle).not.toHaveClass('blueprint-port');
+      expect(handle).toHaveClass('pointer-events-none');
+    }
   });
 
   it('uses a quiet port instead of a filled connection handle', () => {
@@ -714,6 +735,33 @@ describe('BlueprintNode Component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /view source code/i }));
     expect(openSourceCodeDialog).toHaveBeenCalledWith('src/service.ts', undefined);
+  });
+
+  it('opens the workspace file instead of the modal when the Code button is clicked in the extension preview', async () => {
+    const openSourceCodeDialog = vi.fn();
+    const onOpenSource = vi.fn().mockResolvedValue(true);
+    useBlueprintStore.setState({ openSourceCodeDialog });
+
+    const props = {
+      ...defaultProps,
+      data: {
+        ...defaultProps.data,
+        properties: { filepath: 'src/service.ts' },
+      },
+    };
+
+    render(
+      <ExtensionPreviewProvider onOpenSource={onOpenSource}>
+        <BlueprintNode {...props} />
+      </ExtensionPreviewProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /view source code/i }));
+
+    await waitFor(() => {
+      expect(onOpenSource).toHaveBeenCalledWith('src/service.ts');
+    });
+    expect(openSourceCodeDialog).not.toHaveBeenCalled();
   });
 
   it('hides the Code button when the node can zoom into a child diagram', () => {

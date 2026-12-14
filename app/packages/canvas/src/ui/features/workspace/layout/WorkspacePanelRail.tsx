@@ -9,6 +9,8 @@ export interface WorkspacePanelRailProps {
   panelWidthPx: string;
   expandTitle: string;
   collapseTitle: string;
+  /** Keep the edge control on narrow panes, where `sm:flex` would hide it. */
+  alwaysVisible?: boolean;
 }
 
 export const WorkspacePanelRail: React.FC<WorkspacePanelRailProps> = ({
@@ -18,6 +20,7 @@ export const WorkspacePanelRail: React.FC<WorkspacePanelRailProps> = ({
   panelWidthPx,
   expandTitle,
   collapseTitle,
+  alwaysVisible = false,
 }) => {
   const isLeft = slot === 'left';
   const positionStyle = isLeft
@@ -33,7 +36,7 @@ export const WorkspacePanelRail: React.FC<WorkspacePanelRailProps> = ({
     <button
       type="button"
       onClick={onToggle}
-      className={`hidden sm:flex absolute top-1/2 -translate-y-1/2 z-50 bg-slate-900 border border-slate-850 hover:border-accent/40 text-slate-400 hover:text-accent hover:bg-slate-850 p-2.5 ${roundedClass} shadow-2xl transition-all duration-300 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer items-center justify-center`}
+      className={`${alwaysVisible ? 'flex' : 'hidden sm:flex'} absolute top-1/2 -translate-y-1/2 z-50 bg-slate-900 border border-slate-850 hover:border-accent/40 text-slate-400 hover:text-accent hover:bg-slate-850 p-2.5 ${roundedClass} shadow-2xl transition-all duration-300 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer items-center justify-center`}
       style={positionStyle}
       aria-label={label}
       aria-expanded={!collapsed}

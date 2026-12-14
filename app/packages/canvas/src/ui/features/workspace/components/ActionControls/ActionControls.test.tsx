@@ -222,16 +222,10 @@ describe('ActionControls Component', () => {
     confirmSpy.mockRestore();
   });
 
-  it('opens feature flags from the overflow menu when flags are catalogued', () => {
-    const setIsFeatureFlagsOpen = vi.fn();
-    useBlueprintStore.setState({ setIsFeatureFlagsOpen });
-
+  it('hides feature flags from the overflow menu when no flags are catalogued', () => {
     renderToolbarActions();
     openMoreMenu();
-    const item = screen.getByRole('menuitem', { name: 'Feature flags' });
-    expect(item).toBeInTheDocument();
-    fireEvent.click(item);
-    expect(setIsFeatureFlagsOpen).toHaveBeenCalledWith(true);
+    expect(screen.queryByRole('menuitem', { name: 'Feature flags' })).not.toBeInTheDocument();
   });
 
   it('disables buttons when isLoading is true', () => {

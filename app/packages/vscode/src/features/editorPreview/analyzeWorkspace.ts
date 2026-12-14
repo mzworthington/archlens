@@ -3,29 +3,85 @@ import path from 'node:path';
 import { CodebaseAnalyzer } from '@archlens/analysis/analyzer';
 import { IacAnalyzer } from '@archlens/analysis/iac';
 import { DEFAULT_ANALYSIS_OPTIONS } from '@archlens/analysis/options';
+import type { FileMetrics } from '@archlens/analysis/forensics';
 import type { AnalysisFileSystemPort, LoggerPort } from '@archlens/analysis/ports';
 import type { ParsedSourceFile } from '@archlens/analysis/types';
 import { trimTrailingSeparators } from './copyConstants';
+import { collectWorkspaceFileMetrics } from './workspaceForensics';
+
+type BlueprintRepoConfig = {
+  context?: unknown;
+  ignore?: unknown;
+  include?: unknown;
+  rollupModules?: unknown;
+  systems?: unknown;
+  systemName?: unknown;
+};
+
+function readRepoBlueprintConfig(fileSystem: CaptureFileSystem, root: string): BlueprintRepoConfig {
+  for (const filename of ['blueprint.config.json', 'archlens.config.json']) {
+    const raw = fileSystem.readText(path.join(root, filename));
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as BlueprintRepoConfig;
+      }
+    } catch {
+      // Ignore malformed config file and fall back to defaults.
+    }
+  }
+  return {};
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
 
 /** Blueprint files from the shared codebase and infrastructure analyzers. */
 export async function analyzeWorkspace(input: {
   root: string;
   outputDir: string;
   files: readonly ParsedSourceFile[];
+  forensicsByPath?: ReadonlyMap<string, FileMetrics>;
 }): Promise<{ path: string; content: string }[]> {
   const fileSystem = new CaptureFileSystem(input.root);
+  const config = readRepoBlueprintConfig(fileSystem, input.root);
   const logger = silentLogger;
   const parser = {
     parseSourceFiles: async () => [...input.files],
   };
+  const configIgnore = stringArray(config.ignore);
+  const configInclude = stringArray(config.include);
+  const configSystems = stringArray(config.systems);
   const analyzer = new CodebaseAnalyzer({
     parser,
     fileSystem,
     logger,
-    analysisOptions: DEFAULT_ANALYSIS_OPTIONS,
+    analysisOptions: {
+      ...DEFAULT_ANALYSIS_OPTIONS,
+      ...(configIgnore.length > 0 ? { ignore: configIgnore } : {}),
+      ...(configInclude.length > 0 ? { include: configInclude } : {}),
+      ...(typeof config.rollupModules === 'boolean' ? { rollupModules: config.rollupModules } : {}),
+      ...(configSystems.length > 0 ? { systems: configSystems } : {}),
+      ...(typeof config.systemName === 'string' && config.systemName.trim().length > 0
+        ? { systemName: config.systemName.trim() }
+        : {}),
+    },
   });
-  const contextName = workspaceName(input.root);
-  const discovered = await analyzer.runAnalysis(contextName, input.outputDir, '**/*');
+  const contextName =
+    typeof config.context === 'string' && config.context.trim().length > 0
+      ? config.context.trim().toLowerCase()
+      : workspaceName(input.root);
+  const forensicsByPath =
+    input.forensicsByPath ?? (await collectWorkspaceFileMetrics(input.root, input.files));
+  const discovered = await analyzer.runAnalysis(
+    contextName,
+    input.outputDir,
+    '**/*',
+    undefined,
+    forensicsByPath.size > 0 ? { forensicsByPath } : undefined
+  );
   await new IacAnalyzer({ fileSystem, logger, parser }).run(contextName, input.outputDir, {
     scanRoot: input.root,
     discoveredSystems: discovered,

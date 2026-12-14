@@ -8,6 +8,7 @@ import { WorkspacePanelShell } from './WorkspacePanelShell';
 import { LeftPanelTabs } from './LeftPanelTabs';
 import { CodeViewerContent } from '../components/CodeViewer/CodeViewerContent';
 import { TraceLensSidePanelContent } from '../../tracelens/TraceLensSidePanelContent';
+import { useWorkspaceSurfacePolicy } from '../extensionPreview';
 import { ResilienceSection } from '../components/PropertyPanel/ResilienceSection';
 import { usePropertyPanelModel } from '../components/PropertyPanel/usePropertyPanelModel';
 
@@ -39,6 +40,7 @@ export const LeftWorkspacePanel: React.FC = () => {
   });
 
   const model = usePropertyPanelModel();
+  const { showFullExplorer } = useWorkspaceSurfacePolicy();
 
   const handleTabChange = (panel: typeof activeLeftPanel) => {
     if (isResilienceMode && panel !== 'chaosLens') {
@@ -47,20 +49,22 @@ export const LeftWorkspacePanel: React.FC = () => {
     setActiveLeftPanel(panel);
   };
 
-  const activeTab = activeLeftPanel;
+  const activeTab = showFullExplorer ? activeLeftPanel : 'traceLens';
 
   return (
     <WorkspacePanelShell
       panelId="codeViewer"
       slot="left"
-      title="Explorer"
+      title={showFullExplorer ? 'Explorer' : 'TraceLens'}
       collapsed={leftCollapsed}
       onToggleCollapse={toggleLeftCollapsed}
-      closeAriaLabel="Close Explorer"
+      closeAriaLabel={showFullExplorer ? 'Close Explorer' : 'Hide TraceLens'}
       testId="left-panel"
       bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
     >
-      <LeftPanelTabs activeTab={activeTab} onTabChange={handleTabChange} />
+      {showFullExplorer ? (
+        <LeftPanelTabs activeTab={activeTab} onTabChange={handleTabChange} />
+      ) : null}
       <div
         ref={resilienceRef}
         className="flex-1 min-h-0 flex flex-col overflow-hidden"

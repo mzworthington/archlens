@@ -33,6 +33,7 @@
     "onCommand:archlens.openArchitectureMap",
     "onCommand:archlens.generateFromWorkspace",
     "onCommand:archlens.copyDiagram",
+    "onCommand:archlens.revealNodeInMap",
     "onLanguage:yaml"
   ],
   "contributes": {
@@ -40,20 +41,58 @@
       {
         "command": "archlens.openArchitectureMap",
         "title": "Open architecture map",
-        "category": "ArchLens"
+        "category": "ArchLens",
+        "icon": "$(map)"
       },
       {
         "command": "archlens.generateFromWorkspace",
         "title": "Generate diagram from workspace",
-        "category": "ArchLens"
+        "category": "ArchLens",
+        "icon": "$(sparkle)"
       },
       {
         "command": "archlens.copyDiagram",
         "title": "Copy diagram as Mermaid",
         "category": "ArchLens"
+      },
+      {
+        "command": "archlens.revealNodeInMap",
+        "title": "Reveal node in ArchLens",
+        "category": "ArchLens",
+        "icon": "$(target)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "archlens",
+          "title": "ArchLens",
+          "icon": "media/archlens-activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "archlens": [
+        {
+          "id": "archlens.systems",
+          "name": "Systems"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "archlens.systems",
+        "contents": "No blueprints found in this workspace yet.\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)"
       }
     ],
     "menus": {
+      "editor/title/context": [
+        {
+          "command": "archlens.revealNodeInMap",
+          "when": "resourceScheme == file",
+          "group": "navigation@20"
+        }
+      ],
       "explorer/context": [
         {
           "command": "archlens.openArchitectureMap",
@@ -70,6 +109,13 @@
         {
           "command": "archlens.copyDiagram",
           "when": "webviewId == 'archlens.architectureMap'",
+          "group": "navigation@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "archlens.generateFromWorkspace",
+          "when": "view == archlens.systems",
           "group": "navigation@2"
         }
       ]

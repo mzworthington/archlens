@@ -1,7 +1,7 @@
 import React from 'react';
 import { Code2, ExternalLink } from 'lucide-react';
 import { buildSourceFileUrl, type SourceProvenance } from '@archlens/core';
-import { useBlueprintStore } from '../../../../../application/store/store';
+import { useOpenSourceHandler } from '../../hooks/useOpenSourceHandler';
 
 interface SourceCodeSectionProps {
   filepath?: string;
@@ -9,10 +9,13 @@ interface SourceCodeSectionProps {
 }
 
 export const SourceCodeSection: React.FC<SourceCodeSectionProps> = ({ filepath, source }) => {
-  const openSourceCodeDialog = useBlueprintStore(state => state.openSourceCodeDialog);
+  const handleViewSource = useOpenSourceHandler();
   if (!filepath) return null;
 
   const viewerUrl = source ? buildSourceFileUrl(source, filepath) : undefined;
+  const handleViewCode = () => {
+    handleViewSource(filepath, source);
+  };
 
   return (
     <div className="border-t border-slate-900 pt-4" data-testid="source-code-property-section">
@@ -27,7 +30,7 @@ export const SourceCodeSection: React.FC<SourceCodeSectionProps> = ({ filepath, 
         <div className="flex items-center gap-2 pt-1 border-t border-slate-900/80">
           <button
             type="button"
-            onClick={() => openSourceCodeDialog(filepath, source)}
+            onClick={() => void handleViewCode()}
             className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-accent/15 border border-accent/30 text-accent hover:bg-accent/25 text-xs font-semibold transition cursor-pointer"
           >
             <Code2 className="w-3.5 h-3.5" />

@@ -10,6 +10,7 @@ import {
   configuredBlueprintsFolder,
   listBlueprintFiles,
   panelPainters,
+  postMapBusy,
   readFile,
   showDiagram,
   showEmptyMap,
@@ -39,7 +40,8 @@ export interface VsCodeLike<
 
 export async function createEditorHost<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
-  resource?: Uri
+  resource?: Uri,
+  options?: { onBlueprintsChanged?: () => void }
 ): Promise<EditorHost> {
   const selection = api.workspace.isTrusted ? await describeResource(api, resource) : {};
 
@@ -54,10 +56,11 @@ export async function createEditorHost<Uri extends FileUri>(
     readSelectedFile: () => readSelected(api, selection.filePath),
     listBlueprintFiles: folderPath => listBlueprintFiles(api, folderPath),
     blueprintsFolder: () => configuredBlueprintsFolder(api),
+    blueprintsRoot: workspaceRoot => api.storageUri?.fsPath ?? workspaceRoot,
     showMessage: message => {
       void api.window.showInformationMessage(message, {});
     },
-    showDiagram: diagram => showDiagram(api, diagram),
+    showDiagram: (diagram, diagramOptions) => showDiagram(api, diagram, diagramOptions),
     showEmptyMap: () => showEmptyMap(api),
     askGenerateInterest: () => askGenerateInterest(api),
     openDiscussion: async url => {
@@ -108,7 +111,23 @@ export async function createEditorHost<Uri extends FileUri>(
         }
       ),
     showReview: rows => showReview(api, rows),
-    applyBlueprintWrite: documents => applyBlueprintWrite(api, documents),
+    withProgress: async (title, task) => {
+      postMapBusy(api, true);
+      try {
+        return await Promise.resolve(
+          api.window.withProgress({ title, cancellable: false }, () => task())
+        );
+      } finally {
+        postMapBusy(api, false);
+      }
+    },
+    applyBlueprintWrite: async documents => {
+      const result = await applyBlueprintWrite(api, documents);
+      if (result === 'written') {
+        options?.onBlueprintsChanged?.();
+      }
+      return result;
+    },
   };
 }
 
@@ -117,10 +136,11 @@ async function describeResource<Uri extends FileUri>(
   resource: Uri | undefined
 ): Promise<{ filePath?: string; folderPath?: string; hintPath?: string }> {
   const target = resource ?? activeEditorUri(api);
-  if (!target) return {};
+  if (!target || typeof target.fsPath !== 'string' || target.fsPath.length === 0) return {};
   if (!resource && isYamlPath(target.fsPath)) return { filePath: target.fsPath };
   if (!resource) return { hintPath: target.fsPath };
-  const stat = await api.workspace.fs.stat(target);
+  const uri = target.fsPath ? api.Uri.file(target.fsPath) : target;
+  const stat = await api.workspace.fs.stat(uri);
   if ((stat.type & api.FileType.Directory) !== 0) {
     return { folderPath: target.fsPath };
   }

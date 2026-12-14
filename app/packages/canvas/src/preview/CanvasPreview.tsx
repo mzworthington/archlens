@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Router } from 'wouter';
 import { buildWorkspaceCatalog, parseSchemaFromYaml } from '@archlens/core';
 import { workspaceEntityRefFromPath } from '../application/navigation/workspaceUrl';
@@ -11,6 +11,16 @@ type PreviewBlueprint = { name: string; content: string };
 type WebviewHost = {
   postMessage: (message: unknown) => void;
 };
+
+function isTrustedWebviewOrigin(origin: string): boolean {
+  if (origin === window.location.origin || origin === '' || origin === 'null') return true;
+  if (origin.startsWith('vscode-')) return true;
+  try {
+    return new URL(origin).hostname.endsWith('.vscode-cdn.net');
+  } catch {
+    return false;
+  }
+}
 
 function extensionHost(): WebviewHost | undefined {
   const host = window as Window & {
@@ -35,67 +45,154 @@ function previewLocation(): [string, (path: string) => void] {
   return ['/preview', previewNavigate];
 }
 
-/** Property edits already refresh the in-memory YAML. Send that YAML to the open file. */
-function useSyncBlueprintEdits(): void {
+const BUSY_CURSOR_STYLE_ID = 'archlens-busy-cursor';
+
+function ensureBusyCursorStyle(): void {
+  if (document.getElementById(BUSY_CURSOR_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = BUSY_CURSOR_STYLE_ID;
+  // `progress` draws as the normal arrow on macOS. `wait` is the spinning cursor,
+  // and it has to beat per-control `cursor: pointer` rules.
+  style.textContent = 'html.archlens-busy, html.archlens-busy * { cursor: wait !important; }';
+  document.head.appendChild(style);
+}
+
+function useMapBusyCursor(hostBusy: boolean): void {
+  const isLoading = useBlueprintStore(s => Boolean(s.isLoading));
   useEffect(() => {
-    let pending = 0;
-    let last = useBlueprintStore.getState().yamlCode;
-    const stop = useBlueprintStore.subscribe(state => {
-      if (state.yamlCode === last) return;
-      last = state.yamlCode;
-      window.clearTimeout(pending);
-      const yaml = state.yamlCode;
-      pending = window.setTimeout(() => {
-        extensionHost()?.postMessage({ type: 'sync', yaml });
-      }, 200);
-    });
+    const root = document.documentElement;
+    const busy = isLoading || hostBusy;
+    ensureBusyCursorStyle();
+    root.classList.toggle('archlens-busy', busy);
+    if (busy) root.style.setProperty('cursor', 'wait', 'important');
+    else root.style.removeProperty('cursor');
     return () => {
-      window.clearTimeout(pending);
-      stop();
+      root.classList.remove('archlens-busy');
+      root.style.removeProperty('cursor');
     };
-  }, []);
+  }, [hostBusy, isLoading]);
 }
 
 /** The architecture map is the workspace page, loaded from one blueprint. */
 export function CanvasPreview({
   yaml: initialYaml,
   hotspots: initialHotspots = false,
-  blueprints = [],
+  blueprints: initialBlueprints = [],
 }: {
   yaml: string;
   hotspots?: boolean;
   blueprints?: readonly PreviewBlueprint[];
 }) {
+  const [hostBusy, setHostBusy] = useState(false);
+  useMapBusyCursor(hostBusy);
   const [yaml, setYaml] = useState(initialYaml);
   const [hotspots, setHotspots] = useState(initialHotspots);
+  const [blueprints, setBlueprints] = useState<readonly PreviewBlueprint[]>(initialBlueprints);
+  const pendingOpenSource = useRef(new Map<string, (opened: boolean) => void>());
+  const pendingFocusEntityRef = useRef<string | null>(null);
+  const seenRef = useRef<string | null>(null);
+  const lastBlueprintsRef = useRef<readonly PreviewBlueprint[] | null>(null);
+
+  if (seenRef.current !== yaml) {
+    seenRef.current = yaml;
+    useBlueprintStore.getState().importYaml(yaml);
+    useBlueprintStore.setState({ isStartupOpen: false, isWorkspaceOpen: true });
+    if (pendingFocusEntityRef.current) {
+      const target = pendingFocusEntityRef.current;
+      pendingFocusEntityRef.current = null;
+      useBlueprintStore.getState().selectNode(target);
+      useBlueprintStore.getState().requestFocusNode(target);
+    }
+  }
+
+  const openWorkspaceSource = useCallback((filepath: string): Promise<boolean> => {
+    const host = extensionHost();
+    if (!host) return Promise.resolve(false);
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return new Promise(resolve => {
+      const timer = window.setTimeout(() => {
+        pendingOpenSource.current.delete(requestId);
+        resolve(false);
+      }, 600);
+      pendingOpenSource.current.set(requestId, opened => {
+        window.clearTimeout(timer);
+        resolve(opened);
+      });
+      host.postMessage({ type: 'openSource', requestId, filepath });
+    });
+  }, []);
+
   useEffect(() => {
+    const pending = pendingOpenSource.current;
     extensionHost()?.postMessage({ type: 'ready' });
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      const data = event.data as { type?: unknown; yaml?: unknown; hotspots?: unknown } | null;
-      if (!data || data.type !== 'show' || typeof data.yaml !== 'string') return;
+      if (!isTrustedWebviewOrigin(event.origin)) return;
+      const data = event.data as {
+        type?: unknown;
+        busy?: unknown;
+        yaml?: unknown;
+        hotspots?: unknown;
+        blueprints?: unknown;
+        focusEntityRef?: unknown;
+        entityRef?: unknown;
+        requestId?: unknown;
+        opened?: unknown;
+      } | null;
+      if (!data) return;
+      if (data.type === 'busy') {
+        setHostBusy(data.busy === true);
+        return;
+      }
+      if (data.type === 'focusNode' && typeof data.entityRef === 'string' && data.entityRef) {
+        const store = useBlueprintStore.getState();
+        store.selectNode(data.entityRef);
+        store.requestFocusNode(data.entityRef);
+        return;
+      }
+      if (data.type === 'openSourceResult' && typeof data.requestId === 'string') {
+        const resolve = pending.get(data.requestId);
+        if (resolve) {
+          pending.delete(data.requestId);
+          resolve(data.opened === true);
+        }
+        return;
+      }
+      if (data.type !== 'show' || typeof data.yaml !== 'string') return;
+      const focusRef =
+        typeof data.focusEntityRef === 'string' && data.focusEntityRef.length > 0
+          ? data.focusEntityRef
+          : null;
+      if (focusRef) {
+        if (seenRef.current === data.yaml) {
+          const store = useBlueprintStore.getState();
+          store.selectNode(focusRef);
+          store.requestFocusNode(focusRef);
+        } else {
+          pendingFocusEntityRef.current = focusRef;
+        }
+      }
       setYaml(data.yaml);
       if (typeof data.hotspots === 'boolean') setHotspots(data.hotspots);
+      if (Array.isArray(data.blueprints)) {
+        const nextBlueprints = data.blueprints.filter(
+          (item): item is PreviewBlueprint =>
+            typeof item === 'object' &&
+            item !== null &&
+            typeof (item as { name?: unknown }).name === 'string' &&
+            typeof (item as { content?: unknown }).content === 'string'
+        );
+        setBlueprints(nextBlueprints);
+      }
     };
     window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      for (const resolve of pending.values()) resolve(false);
+      pending.clear();
+    };
   }, []);
-  const seen = useRef<string | null>(null);
-  const catalogKey = useRef('');
-  if (seen.current === null) {
-    seen.current = yaml;
-    useBlueprintStore.getState().importYaml(yaml);
-    useBlueprintStore.setState({ isStartupOpen: false, isWorkspaceOpen: true });
-  }
-  useEffect(() => {
-    if (seen.current === yaml) return;
-    seen.current = yaml;
-    useBlueprintStore.getState().importYaml(yaml);
-    useBlueprintStore.setState({ isStartupOpen: false, isWorkspaceOpen: true });
-  }, [yaml]);
-  const nextCatalogKey = blueprints.map(file => `${file.name}\0${file.content}`).join('\n');
-  if (catalogKey.current !== nextCatalogKey && blueprints.length > 0) {
-    catalogKey.current = nextCatalogKey;
+  if (lastBlueprintsRef.current !== blueprints && blueprints.length > 0) {
+    lastBlueprintsRef.current = blueprints;
     const loaded = blueprints.flatMap(file => {
       try {
         const schema = parseSchemaFromYaml(file.content);
@@ -123,12 +220,10 @@ export function CanvasPreview({
     seenHotspots.current = hotspots;
     useBlueprintStore.setState({ showHotspotHeatmap: hotspots });
   }, [hotspots]);
-  useSyncBlueprintEdits();
-
   return (
     <div className="h-screen w-screen">
       <Router hook={previewLocation}>
-        <ExtensionPreviewProvider>
+        <ExtensionPreviewProvider onOpenSource={openWorkspaceSource}>
           <WorkspacePage />
         </ExtensionPreviewProvider>
       </Router>

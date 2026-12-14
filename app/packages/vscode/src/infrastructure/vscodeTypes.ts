@@ -8,6 +8,7 @@ export interface WebviewPanel<Uri extends FileUri = FileUri> {
       dispose(): void;
     };
   };
+  reveal?(viewColumn?: number, preserveFocus?: boolean): void;
   onDidDispose(listener: () => void): void;
 }
 
@@ -86,4 +87,5 @@ export interface VsCodeHostLike<
     clipboard: { writeText(value: string): Thenable<void> };
   };
   extensionUri?: Uri;
+  storageUri?: Uri;
 }

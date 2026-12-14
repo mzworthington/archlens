@@ -13,8 +13,7 @@ import type { Recommendation, RecommendationAction } from '@archlens/core/recomm
 import { RecommendationsList } from '../recommendations/RecommendationsList';
 import { useAdviceLensExport } from './useAdviceLensExport';
 import { DemoGraduateCtas } from '../onboarding/DemoGraduateCtas';
-import { ADVICELENS_CHAOSLENS_FLAG_ID } from '../../../application/navigation/featureGate';
-import { useFeatureFlag } from '../../hooks/useFeatureFlag';
+import { isAdviceLensChaosLensEnabled } from '../../../application/navigation/featureGate';
 
 type SourceFilter = 'all' | Recommendation['source'];
 
@@ -80,7 +79,7 @@ export const EstateRecommendationsPanel: React.FC<Props> = ({
 }) => {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const showChaosLens = useFeatureFlag(ADVICELENS_CHAOSLENS_FLAG_ID);
+  const showChaosLens = isAdviceLensChaosLensEnabled();
   const { canExport, copying, downloading, handleCopy, handleDownload } =
     useAdviceLensExport(report);
 

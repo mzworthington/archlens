@@ -2,7 +2,7 @@ import React from 'react';
 import { Download, Folder, GitMerge, ScanSearch, ShieldAlert, Upload } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { useBlueprintStore } from '../../../../../application/store/store';
-import { useExtensionPreview } from '../../extensionPreview';
+import { useWorkspaceSurfacePolicy } from '../../extensionPreview';
 import { navigateToActiveWorkspaceEntity } from '../../hooks/navigateToActiveWorkspaceEntity';
 
 export type ToolbarOpenMenuItemsProps = {
@@ -38,7 +38,7 @@ export const ToolbarOpenMenuItems: React.FC<ToolbarOpenMenuItemsProps> = ({
   const openBrowserLiteScan = useBlueprintStore(s => s.openBrowserLiteScan);
   const loadSchema = useBlueprintStore(s => s.loadSchema);
   const setIsStartupOpen = useBlueprintStore(s => s.setIsStartupOpen);
-  const extensionPreview = useExtensionPreview();
+  const { showChaosLens, showDiagramEditing, showLocalFileActions } = useWorkspaceSurfacePolicy();
 
   const folderTitle = isWorkspaceOpen
     ? 'Open another folder workspace'
@@ -82,7 +82,7 @@ export const ToolbarOpenMenuItems: React.FC<ToolbarOpenMenuItemsProps> = ({
 
   return (
     <>
-      {extensionPreview ? null : (
+      {showLocalFileActions ? (
         <button
           type="button"
           role="menuitem"
@@ -99,36 +99,40 @@ export const ToolbarOpenMenuItems: React.FC<ToolbarOpenMenuItemsProps> = ({
           <ScanSearch className="w-3.5 h-3.5 text-accent shrink-0" />
           Browser lite scan
         </button>
-      )}
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onClose();
-          void handleOpenFolder();
-        }}
-        disabled={disabled}
-        className={menuItemClass}
-        title={folderTitle}
-      >
-        <Folder className="w-3.5 h-3.5 text-brand-500 shrink-0" />
-        Open Folder
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onClose();
-          void handleLoad();
-        }}
-        disabled={disabled}
-        className={menuItemClass}
-        title="Open single YAML from disk"
-      >
-        <Upload className="w-3.5 h-3.5 shrink-0" />
-        Open File
-      </button>
-      {extensionPreview ? null : (
+      ) : null}
+      {showLocalFileActions ? (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              void handleOpenFolder();
+            }}
+            disabled={disabled}
+            className={menuItemClass}
+            title={folderTitle}
+          >
+            <Folder className="w-3.5 h-3.5 text-brand-500 shrink-0" />
+            Open Folder
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              void handleLoad();
+            }}
+            disabled={disabled}
+            className={menuItemClass}
+            title="Open single YAML from disk"
+          >
+            <Upload className="w-3.5 h-3.5 shrink-0" />
+            Open File
+          </button>
+        </>
+      ) : null}
+      {showDiagramEditing ? (
         <button
           type="button"
           role="menuitem"
@@ -144,8 +148,8 @@ export const ToolbarOpenMenuItems: React.FC<ToolbarOpenMenuItemsProps> = ({
           <GitMerge className="w-3.5 h-3.5 text-accent shrink-0" />
           Import Mermaid
         </button>
-      )}
-      {extensionPreview ? null : (
+      ) : null}
+      {showChaosLens ? (
         <>
           <button
             type="button"
@@ -196,7 +200,7 @@ export const ToolbarOpenMenuItems: React.FC<ToolbarOpenMenuItemsProps> = ({
             Export ChaosSpec
           </button>
         </>
-      )}
+      ) : null}
     </>
   );
 };

@@ -1,9 +1,18 @@
 import * as vscode from 'vscode';
-import { copyDiagram, generateFromWorkspace, openArchitectureMap } from './features/editorPreview';
+import {
+  copyDiagram,
+  generateFromWorkspace,
+  openArchitectureMap,
+  revealNodeInMap,
+} from './features/editorPreview';
 import { watchBlueprintProblems } from './infrastructure/blueprintDiagnostics';
+import { SystemsTreeProvider } from './infrastructure/blueprintsTree';
 import { createEditorHost, type VsCodeLike } from './infrastructure/vscodeHost';
 
-function vscodeApi(extensionUri: vscode.Uri): VsCodeLike<vscode.Uri, vscode.TextDocument> {
+function vscodeApi(
+  extensionUri: vscode.Uri,
+  storageUri?: vscode.Uri
+): VsCodeLike<vscode.Uri, vscode.TextDocument> {
   return {
     FileType: vscode.FileType,
     ViewColumn: {
@@ -73,13 +82,49 @@ function vscodeApi(extensionUri: vscode.Uri): VsCodeLike<vscode.Uri, vscode.Text
       },
     },
     extensionUri,
+    storageUri,
   };
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  const storageUri = context.storageUri ?? context.globalStorageUri;
   const problems = vscode.languages.createDiagnosticCollection('archlens');
+  const systemsTree = new SystemsTreeProvider(storageUri);
+  const refreshTrees = () => {
+    systemsTree.refresh();
+  };
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  const scheduleTreeRefresh = () => {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshTimer = undefined;
+      refreshTrees();
+    }, 150);
+  };
+  const yamlWatcher = vscode.workspace.createFileSystemWatcher('**/*.{yaml,yml}');
+  yamlWatcher.onDidCreate(scheduleTreeRefresh);
+  yamlWatcher.onDidDelete(scheduleTreeRefresh);
+  yamlWatcher.onDidChange(scheduleTreeRefresh);
+  const refreshDisposable = {
+    dispose: () => {
+      if (refreshTimer) {
+        clearTimeout(refreshTimer);
+        refreshTimer = undefined;
+      }
+    },
+  };
+  const configWatcher = vscode.workspace.onDidChangeConfiguration(event => {
+    if (event.affectsConfiguration('archlens.blueprintsFolder')) {
+      refreshTrees();
+    }
+  });
   context.subscriptions.push(
     problems,
+    systemsTree,
+    yamlWatcher,
+    refreshDisposable,
+    configWatcher,
+    vscode.window.registerTreeDataProvider('archlens.systems', systemsTree),
     watchBlueprintProblems<vscode.Uri>({
       isTrusted: () => vscode.workspace.isTrusted,
       onDidOpenTextDocument: listener =>
@@ -115,25 +160,66 @@ export function activate(context: vscode.ExtensionContext): void {
         },
       },
     }),
-    vscode.commands.registerCommand('archlens.openArchitectureMap', (resource?: vscode.Uri) => {
-      void run(context.extensionUri, () => openArchitectureMap, resource);
+    vscode.commands.registerCommand('archlens.openArchitectureMap', (resource?: unknown) => {
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => openArchitectureMap,
+        toResourceUri(resource),
+        refreshTrees
+      );
     }),
-    vscode.commands.registerCommand('archlens.generateFromWorkspace', (resource?: vscode.Uri) => {
-      void run(context.extensionUri, () => generateFromWorkspace, resource);
+    vscode.commands.registerCommand('archlens.generateFromWorkspace', (resource?: unknown) => {
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => generateFromWorkspace,
+        toResourceUri(resource),
+        refreshTrees
+      );
     }),
     vscode.commands.registerCommand('archlens.copyDiagram', () => {
-      void run(context.extensionUri, () => copyDiagram, undefined);
+      void run(context.extensionUri, storageUri, () => copyDiagram, undefined, refreshTrees);
+    }),
+    vscode.commands.registerCommand('archlens.revealNodeInMap', (resource?: unknown) => {
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => revealNodeInMap,
+        toResourceUri(resource),
+        refreshTrees
+      );
     })
   );
 }
 
+function toResourceUri(resource: unknown): vscode.Uri | undefined {
+  if (!resource) return undefined;
+  if (resource instanceof vscode.Uri) return resource;
+  if (typeof resource === 'string') return vscode.Uri.file(resource);
+  if (typeof resource === 'object') {
+    const candidate = resource as { fsPath?: unknown; path?: unknown; scheme?: unknown };
+    if (typeof candidate.fsPath === 'string' && candidate.fsPath.length > 0) {
+      return vscode.Uri.file(candidate.fsPath);
+    }
+    if (typeof candidate.path === 'string' && candidate.path.length > 0) {
+      return vscode.Uri.file(candidate.path);
+    }
+  }
+  return undefined;
+}
+
 async function run(
   extensionUri: vscode.Uri,
+  storageUri: vscode.Uri | undefined,
   command: () => (host: Awaited<ReturnType<typeof createEditorHost>>) => Promise<void>,
-  resource: vscode.Uri | undefined
+  resource: vscode.Uri | undefined,
+  onBlueprintsChanged: () => void
 ): Promise<void> {
   try {
-    const host = await createEditorHost(vscodeApi(extensionUri), resource);
+    const host = await createEditorHost(vscodeApi(extensionUri, storageUri), resource, {
+      onBlueprintsChanged,
+    });
     await command()(host);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

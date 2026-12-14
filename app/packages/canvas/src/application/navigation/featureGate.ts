@@ -10,16 +10,16 @@ export type FeatureFlagDefinition = {
   description: string;
 };
 
-export const ADVICELENS_CHAOSLENS_FLAG_ID = 'advicelens-chaoslens';
+export const FEATURE_FLAGS: readonly FeatureFlagDefinition[] = [];
 
-export const FEATURE_FLAGS: readonly FeatureFlagDefinition[] = [
-  {
-    id: ADVICELENS_CHAOSLENS_FLAG_ID,
-    label: 'ChaosLens findings in AdviceLens',
-    description:
-      'Include resilience and circuit-breaker suggestions from ChaosLens in AdviceLens. Suggestions still appear during ChaosLens simulations when off.',
-  },
-];
+const TRUTHY_ENV_VALUES = new Set(['1', 'true', 'yes', 'on']);
+
+export function isAdviceLensChaosLensEnabled(
+  envValue: string | undefined = import.meta.env.VITE_ADVICELENS_CHAOSLENS
+): boolean {
+  if (!envValue) return false;
+  return TRUTHY_ENV_VALUES.has(envValue.trim().toLowerCase());
+}
 
 const listeners = new Set<() => void>();
 

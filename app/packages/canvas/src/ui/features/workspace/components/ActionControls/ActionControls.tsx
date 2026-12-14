@@ -18,7 +18,7 @@ import {
   markFolderWorkspacePreferred,
 } from '../../../../../application/store/workspaceOpenSession';
 import { EMPTY_WORKSPACE_ENTITY_REF } from '../../../../../application/store/states/diagramState/resetToEmptyWorkspace';
-import { useExtensionPreview } from '../../extensionPreview';
+import { useWorkspaceSurfacePolicy } from '../../extensionPreview';
 import { useToolbarMenu } from '../WorkspaceToolbar/useToolbarMenu';
 import { ToolbarMenuPortal } from '../WorkspaceToolbar/ToolbarMenuPortal';
 import { DiagramExportMenuItems } from '../WorkspaceToolbar/DiagramExportMenuItems';
@@ -123,6 +123,7 @@ export const ToolbarPendingChangesButton: React.FC = () => {
 };
 
 export const ToolbarEditActions: React.FC = () => {
+  const { showDiagramEditing } = useWorkspaceSurfacePolicy();
   const controlsDisabled = useControlsDisabled();
   const undo = useBlueprintStore(s => s.undo);
   const redo = useBlueprintStore(s => s.redo);
@@ -131,6 +132,8 @@ export const ToolbarEditActions: React.FC = () => {
   const collabActive = useBlueprintStore(s => s.collabSessionPort.isActive());
   const undoDisabled = past.length === 0 || controlsDisabled || collabActive;
   const redoDisabled = future.length === 0 || controlsDisabled || collabActive;
+
+  if (!showDiagramEditing) return null;
 
   return (
     <div className="flex items-center gap-1 shrink-0">
@@ -168,7 +171,7 @@ export const ToolbarOverflowMenu: React.FC = () => {
     isWorkspaceOpen,
     isMemoryScanWorkspace,
   } = useSaveAction();
-  const extensionPreview = useExtensionPreview();
+  const { showDiagramEditing, showLocalFileActions } = useWorkspaceSurfacePolicy();
   const setIsCompareOpen = useBlueprintStore(s => s.setIsCompareOpen);
   const setIsFeatureFlagsOpen = useBlueprintStore(s => s.setIsFeatureFlagsOpen);
   const loadedSystems = useBlueprintStore(s => s.loadedSystems);
@@ -195,7 +198,7 @@ export const ToolbarOverflowMenu: React.FC = () => {
         menuRef={menuRef}
         menuClassName={menuPanelClass}
       >
-        {extensionPreview ? null : (
+        {showLocalFileActions ? (
           <button
             type="button"
             role="menuitem"
@@ -217,7 +220,7 @@ export const ToolbarOverflowMenu: React.FC = () => {
             <Download className="w-3.5 h-3.5 shrink-0" />
             {isMemoryScanWorkspace ? 'Save map to folder' : 'Save'}
           </button>
-        )}
+        ) : null}
 
         <DiagramExportMenuItems menuItemClass={menuItemClass} onClose={close} />
 
@@ -229,7 +232,7 @@ export const ToolbarOverflowMenu: React.FC = () => {
           browseTestId="browse-chaos-spec-action-overflow"
         />
 
-        {extensionPreview ? null : (
+        {showLocalFileActions ? (
           <button
             type="button"
             role="menuitem"
@@ -245,7 +248,7 @@ export const ToolbarOverflowMenu: React.FC = () => {
             <GitCompare className="w-3.5 h-3.5 shrink-0" />
             Compare Systems
           </button>
-        )}
+        ) : null}
 
         {FEATURE_FLAGS.length > 0 ? (
           <button
@@ -265,20 +268,22 @@ export const ToolbarOverflowMenu: React.FC = () => {
           </button>
         ) : null}
 
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            close();
-            void handleClear();
-          }}
-          disabled={controlsDisabled}
-          className={`${menuItemClass} text-red-400 hover:text-red-300 hover:bg-red-950/20`}
-          title="Clear canvas"
-        >
-          <RefreshCcw className="w-3.5 h-3.5 shrink-0" />
-          Clear Canvas
-        </button>
+        {showDiagramEditing ? (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              void handleClear();
+            }}
+            disabled={controlsDisabled}
+            className={`${menuItemClass} text-red-400 hover:text-red-300 hover:bg-red-950/20`}
+            title="Clear canvas"
+          >
+            <RefreshCcw className="w-3.5 h-3.5 shrink-0" />
+            Clear Canvas
+          </button>
+        ) : null}
       </ToolbarMenuPortal>
     </div>
   );

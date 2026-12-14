@@ -106,6 +106,9 @@ export interface UiState {
   setLayoutEngine: (engine: LayoutEngineId | null) => void;
   fitViewRequestId: number;
   requestFitView: () => void;
+  focusNodeRequest: { entityRef: string; requestId: number } | null;
+  requestFocusNode: (entityRef: string) => void;
+  clearFocusNodeRequest: () => void;
   setFocusedCyclePath: (path: string[] | null) => void;
   setIsLoading: (loading: boolean | string) => void;
 }
@@ -152,6 +155,7 @@ export const createUiState = (
   browserLiteBannerOpen: false,
   isScanMapPersistOpen: false,
   fitViewRequestId: 0,
+  focusNodeRequest: null,
   focusedCyclePath: null,
   isLoading: false,
   diagramLoadCount: 0,
@@ -273,6 +277,14 @@ export const createUiState = (
   setIsScanMapPersistOpen: open => set({ isScanMapPersistOpen: open }),
   setLayoutEngine: engine => set({ layoutEngine: engine }),
   requestFitView: () => set(state => ({ fitViewRequestId: state.fitViewRequestId + 1 })),
+  requestFocusNode: entityRef =>
+    set(state => ({
+      focusNodeRequest: {
+        entityRef,
+        requestId: (state.focusNodeRequest?.requestId ?? 0) + 1,
+      },
+    })),
+  clearFocusNodeRequest: () => set({ focusNodeRequest: null }),
   setFocusedCyclePath: path => set({ focusedCyclePath: path }),
   setIsLoading: loading => set({ isLoading: loading }),
 });

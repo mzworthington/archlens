@@ -15,13 +15,16 @@ import {
   REVIEW_NOTE,
   SCAN_FAILED_COPY,
   NO_LOWER_COPY,
+  NO_NODE_FOR_FILE_COPY,
   NOTHING_TO_COPY,
   blueprintProblems,
+  blueprintRelativeKey,
   chooseWorkspaceFolder,
   decideBack,
   decideCopyMermaid,
   decideDrill,
   decideOpenMap,
+  decideRevealNode,
   decideShowHotspots,
   foundLine,
   generateDecision,
@@ -72,6 +75,21 @@ nodes:
     name: playwright.config
 dependencies: []
 `;
+
+describe('blueprint relative key', () => {
+  it('keys stored and workspace blueprints by the path under the blueprints folder', () => {
+    expect(
+      blueprintRelativeKey(
+        '/ext/storage/blueprints/checkout/context.yaml',
+        'blueprints',
+        '/ext/storage'
+      )
+    ).toBe('checkout/context.yaml');
+    expect(blueprintRelativeKey('/repo/blueprints/checkout/context.yaml', 'blueprints')).toBe(
+      'checkout/context.yaml'
+    );
+  });
+});
 
 describe('open architecture map', () => {
   it('opens a scan whose file name left a dot in the entity ref', () => {
@@ -355,6 +373,45 @@ describe('generate diagram from workspace', () => {
     );
     expect(drillDown.level).toBe('component');
     expect(drillDown.nodes).toHaveLength(2);
+  });
+
+  it('does not synthesize a duplicate root context.yaml when analyzed output already includes a context blueprint', () => {
+    const analyzedContext = [
+      'version: https://archlens.dev/schemas/v4/blueprint.schema.json',
+      'level: context',
+      'metadata:',
+      '  entityRef: archlens',
+      '  name: Archlens',
+      'nodes:',
+      '  - entityRef: archlens/app',
+      '    type: software-system',
+      '    name: App System',
+      'dependencies: []',
+    ].join('\n');
+
+    const plan = blueprintWritePlan({
+      root: '/ext-storage/mzworthington.archlens',
+      blueprintsFolder: 'blueprints',
+      files: [],
+      scanned: [{ name: 'App System', entityRef: 'archlens/app' }],
+      sourceFiles: ['/repo/app/src/index.ts'],
+      analyzed: [
+        {
+          path: '/ext-storage/mzworthington.archlens/blueprints/archlens/context.yaml',
+          content: analyzedContext,
+        },
+      ],
+    });
+
+    expect(plan.documents).toEqual([
+      {
+        path: '/ext-storage/mzworthington.archlens/blueprints/archlens/context.yaml',
+        content: analyzedContext,
+      },
+    ]);
+    expect(plan.diagram.sourcePath).toBe(
+      '/ext-storage/mzworthington.archlens/blueprints/archlens/context.yaml'
+    );
   });
 
   it('records an import as a call when the analyzers run', async () => {
@@ -803,5 +860,61 @@ describe('show hotspots', () => {
     expect(decideShowHotspots({ trusted: true, hasGitHistory: false, showing: true }).kind).toBe(
       'hide'
     );
+  });
+});
+
+describe('reveal node in ArchLens', () => {
+  it('matches a workspace file to its non-external component node before external stubs', () => {
+    const contextMap = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Checkout
+  entityRef: checkout
+nodes:
+  - entityRef: checkout/api
+    type: software-system
+    name: Checkout API
+    external: true
+    properties:
+      filepath: src/api/handler.ts
+dependencies: []
+`;
+    const componentMap = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: API
+  entityRef: checkout/api
+nodes:
+  - entityRef: checkout/api/handler
+    type: component
+    name: Handler
+    properties:
+      filepath: ./src/api/handler.ts
+dependencies: []
+`;
+
+    const decision = decideRevealNode({
+      files: [
+        { path: '/repo/blueprints/context.yaml', content: contextMap },
+        { path: '/repo/blueprints/api.yaml', content: componentMap },
+      ],
+      targetPath: '/repo/src/api/handler.ts',
+      workspaceRoot: '/repo',
+    });
+
+    expect(decision.kind).toBe('diagram');
+    if (decision.kind !== 'diagram') return;
+    expect(decision.diagram.sourcePath).toBe('/repo/blueprints/api.yaml');
+    expect(decision.entityRef).toBe('checkout/api/handler');
+  });
+
+  it('returns not-found when no blueprint node owns the file', () => {
+    const decision = decideRevealNode({
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      targetPath: '/repo/src/unmapped.ts',
+      workspaceRoot: '/repo',
+    });
+
+    expect(decision).toEqual({ kind: 'not-found', message: NO_NODE_FOR_FILE_COPY });
   });
 });

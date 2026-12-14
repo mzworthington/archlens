@@ -13,6 +13,7 @@ import {
   compareWithScan,
   generateFromWorkspace,
   openArchitectureMap,
+  revealNodeInMap,
   showHotspots,
 } from '../features/editorPreview/handler';
 import { resetDiagramSession } from './diagramSession';
@@ -325,10 +326,16 @@ describe('editor host', () => {
       { base: '/repo', pattern: 'blueprints/**/*.{yaml,yml}' },
     ]);
     expect(fake.calls).toContain('read:/repo/blueprints/context.yaml');
-    expect(fake.calls).toContain('text:1');
-    expect(fake.calls).toContain('panel:2');
+    expect(fake.calls.some(call => call.startsWith('text:'))).toBe(false);
+    expect(fake.calls).toContain('panel:1');
     expect(fake.html[0]).toContain('Checkout API');
     expect(fake.html[0]).toContain('canvas-preview.js');
+
+    await openArchitectureMap(host);
+
+    expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:1']);
+    expect(fake.calls.some(call => call.startsWith('text:'))).toBe(false);
+    expect(fake.html).toHaveLength(2);
   });
 
   it('reads blueprints in the folder that was right-clicked', async () => {
@@ -378,6 +385,31 @@ describe('editor host', () => {
     expect(fake.calls).not.toContain('read:/other/secret.yaml');
     expect(fake.html[0]).not.toContain('Secret');
     expect(fake.html[0]).toContain('Checkout API');
+  });
+
+  it('tells the open map to use a progress cursor while host work is in progress', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+
+    let busyDuringTask = false;
+    const result = await host.withProgress?.('Generating architecture blueprints…', async () => {
+      busyDuringTask = fake.posted.some(
+        message =>
+          typeof message === 'object' &&
+          message !== null &&
+          (message as { type?: string; busy?: boolean }).type === 'busy' &&
+          (message as { busy?: boolean }).busy === true
+      );
+      return 'done';
+    });
+
+    expect(busyDuringTask).toBe(true);
+    expect(fake.posted.at(-1)).toEqual({ type: 'busy', busy: false });
+    expect(result).toBe('done');
   });
 
   it('refreshes the diagram when the save path uses backslashes', async () => {
@@ -501,6 +533,40 @@ describe('editor host', () => {
     expect(fake.calls).toContain(`message:${NO_LOWER_COPY}`);
     expect(fake.html.at(-1)).toContain('Billing');
     expect(fake.html.at(-1)).not.toContain('Handler');
+  });
+
+  it('opens a workspace source file on openSource and reports opened=false when missing or outside workspace', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [
+        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/infra/envResolve.ts', content: 'export const x = 1;' },
+      ],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+
+    await fake.send({ type: 'openSource', requestId: 'req-1', filepath: 'infra/envResolve.ts' });
+    expect(fake.calls).toContain('show:/repo/infra/envResolve.ts');
+    expect(fake.posted.at(-1)).toEqual({
+      type: 'openSourceResult',
+      requestId: 'req-1',
+      opened: true,
+    });
+
+    await fake.send({ type: 'openSource', requestId: 'req-2', filepath: 'infra/missing.ts' });
+    expect(fake.posted.at(-1)).toEqual({
+      type: 'openSourceResult',
+      requestId: 'req-2',
+      opened: false,
+    });
+
+    await fake.send({ type: 'openSource', requestId: 'req-3', filepath: '../outside.ts' });
+    expect(fake.posted.at(-1)).toEqual({
+      type: 'openSourceResult',
+      requestId: 'req-3',
+      opened: false,
+    });
   });
 
   it('copies the open diagram as Mermaid without writing the YAML', async () => {
@@ -816,5 +882,77 @@ dependencies: []
 
     expect(fake.calls).toEqual([`message:${TRUST_COPY}`]);
     expect(fake.opened).toEqual([]);
+  });
+
+  it('writes generated blueprints into extension storage instead of the workspace when storageUri is set', async () => {
+    const fake = editor({
+      trusted: true,
+      enabled: true,
+      files: [{ path: '/repo/src/orders/handler.ts', content: 'export const ok = true;' }],
+      scope: 'workspace',
+      confirmGenerate: true,
+      writeBlueprint: true,
+    });
+    let refreshedCount = 0;
+    const apiWithStorage = {
+      ...fake.api,
+      storageUri: { fsPath: '/ext-storage' },
+    };
+    const host = await createEditorHost(apiWithStorage, undefined, {
+      onBlueprintsChanged: () => {
+        refreshedCount += 1;
+      },
+    });
+
+    await generateFromWorkspace(host);
+
+    expect(fake.calls).toContain('message:Generate diagram');
+    expect(fake.calls).toContain('message:Review blueprint changes');
+    const writtenCalls = fake.calls.filter(call => call.startsWith('blueprint:'));
+    expect(writtenCalls.some(call => call.startsWith('blueprint:/ext-storage/blueprints/'))).toBe(
+      true
+    );
+    expect(writtenCalls.some(call => call.startsWith('blueprint:/repo/blueprints/'))).toBe(false);
+    expect(refreshedCount).toBe(1);
+  });
+
+  it('reveals a matching node in an open or newly opened architecture map panel', async () => {
+    const componentBlueprint = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: API
+  entityRef: checkout/api
+nodes:
+  - entityRef: checkout/api/handler
+    type: component
+    name: Handler
+    properties:
+      filepath: src/handler.ts
+dependencies: []
+`;
+    const fake = editor({
+      trusted: true,
+      files: [
+        { path: '/repo/blueprints/api.yaml', content: componentBlueprint },
+        { path: '/repo/src/handler.ts', content: 'export const ok = true;' },
+      ],
+    });
+    const host = await createEditorHost(fake.api, { fsPath: '/repo/src/handler.ts' });
+
+    await revealNodeInMap(host);
+
+    await fake.send({ type: 'ready' });
+    expect(fake.posted).toContainEqual({
+      type: 'focusNode',
+      entityRef: 'checkout/api/handler',
+    });
+
+    await revealNodeInMap(host);
+    expect(fake.posted).toContainEqual(
+      expect.objectContaining({
+        type: 'show',
+        focusEntityRef: 'checkout/api/handler',
+      })
+    );
   });
 });

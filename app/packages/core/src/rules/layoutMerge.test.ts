@@ -39,6 +39,10 @@ describe('hasCompleteSavedLayout', () => {
     expect(hasCompleteSavedLayout([node('a', 1, 2), node('b', 3, 4)])).toBe(true);
     expect(hasCompleteSavedLayout([])).toBe(false);
   });
+
+  it('keeps a saved layout when two nodes share a non-zero coordinate', () => {
+    expect(hasCompleteSavedLayout([node('a', 40, 40), node('b', 40, 40)])).toBe(true);
+  });
 });
 
 describe('seedPreservedPositions', () => {

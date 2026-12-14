@@ -2,11 +2,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Canvas } from './Canvas';
+import { ExtensionPreviewProvider } from '../../extensionPreview';
 import { useBlueprintStore } from '../../../../../application/store/store';
 import type { GraphChangePort } from '../../../../../core';
 
 const mockSetLocation = vi.fn();
 let flowNodesChange: ((changes: { toArray: () => unknown[] }) => void) | undefined;
+let lastFlowProps: { nodesDraggable?: boolean; onDrop?: unknown } = {};
 
 vi.mock('wouter', () => ({
   useLocation: () => ['/workspace/application', mockSetLocation],
@@ -22,6 +24,8 @@ vi.mock('@xyflow/react', () => {
     edges: unknown[];
     onNodesChange?: (changes: { toArray: () => unknown[] }) => void;
     onNodeDoubleClick?: (event: MouseEvent | null, node: MockFlowNode) => void;
+    nodesDraggable?: boolean;
+    onDrop?: unknown;
   };
   type MockPanelProps = {
     children?: ReactNode;
@@ -36,8 +40,11 @@ vi.mock('@xyflow/react', () => {
       edges,
       onNodeDoubleClick,
       onNodesChange,
+      nodesDraggable,
+      onDrop,
     }: MockReactFlowProps) => {
       flowNodesChange = onNodesChange;
+      lastFlowProps = { nodesDraggable, onDrop };
       return (
         <div data-testid="react-flow">
           <div data-testid="nodes-count">{nodes.length}</div>
@@ -75,6 +82,7 @@ vi.mock('@xyflow/react', () => {
     useReactFlow: () => ({
       fitView: vi.fn(),
       setViewport: vi.fn(),
+      getNodes: () => [],
       getInternalNode: () => undefined,
       screenToFlowPosition: (pos: { x: number; y: number }) => pos,
     }),
@@ -539,5 +547,16 @@ describe('Canvas Component', () => {
 
     fireEvent.click(clearButton);
     expect(useBlueprintStore.getState().selectedNodeId).toBeNull();
+  });
+
+  it('does not drag or drop nodes in the extension preview', () => {
+    render(
+      <ExtensionPreviewProvider>
+        <Canvas />
+      </ExtensionPreviewProvider>
+    );
+
+    expect(lastFlowProps.nodesDraggable).toBe(false);
+    expect(lastFlowProps.onDrop).toBeUndefined();
   });
 });

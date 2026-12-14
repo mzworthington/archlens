@@ -16,6 +16,9 @@ export const TELL_US_COPY = 'Tell us you want this';
 export const CANCEL_COPY = 'Cancel';
 export const INTEREST_DISCUSSION_URL = 'https://github.com/mzworthington/archlens/discussions';
 export const NO_LOWER_COPY = 'No lower diagram for this system.';
+export const NO_NODE_FOR_FILE_COPY = 'No ArchLens node matches this file yet.';
+export const NO_ACTIVE_FILE_COPY = 'Open a file to reveal its node in ArchLens.';
+export const OUTSIDE_WORKSPACE_COPY = 'This file is outside the open workspace.';
 export const NOTHING_TO_COPY = 'Nothing to copy.';
 export const NO_GIT_HOTSPOTS_COPY = 'Hotspots need a git history for this folder.';
 export const NO_SOURCE_FILES_COPY = 'No supported source files in this folder.';
@@ -35,7 +38,7 @@ export const CUSTOM_GLOB_HINT =
 export const NO_CHANGES_COPY = 'No changes.';
 export const UNSAVED_BLUEPRINT_COPY =
   'This blueprint has unsaved editor changes. Save or revert before a compare.';
-export const DEFAULT_SOURCE_GLOB = '**/*.{ts,tsx,js,jsx,mjs,cjs,cs,py,go,java,tf}';
+export const DEFAULT_SOURCE_GLOB = '**/*.{ts,tsx,js,jsx,mjs,cjs,cs,py,go,java,rs,tf,tfvars,hcl}';
 
 export const DEFAULT_BLUEPRINTS_FOLDER = 'blueprints';
 
@@ -98,6 +101,21 @@ export function trimTrailingSlashes(value: string): string {
 export function joinEditorPath(root: string, ...parts: string[]): string {
   const slash = root.includes('\\') ? '\\' : '/';
   return [trimTrailingSeparators(root), ...parts].join(slash);
+}
+
+export function blueprintRelativeKey(
+  filePath: string,
+  folder: string,
+  storageRoot?: string
+): string {
+  const normalized = filePath.replaceAll('\\', '/');
+  if (storageRoot) {
+    const prefix = `${trimTrailingSlashes(joinEditorPath(storageRoot, folder).replaceAll('\\', '/'))}/`;
+    if (normalized.startsWith(prefix)) return normalized.slice(prefix.length);
+  }
+  const marker = `/${folder}/`;
+  const idx = normalized.lastIndexOf(marker);
+  return idx >= 0 ? normalized.slice(idx + marker.length) : normalized;
 }
 
 export function workspaceSlug(root: string): string {
@@ -209,10 +227,9 @@ export interface ParsedBlueprint {
 }
 
 export function readBlueprint(file: BlueprintFile): ParsedBlueprint | undefined {
-  const diagram = projectFile(file);
-  if (!diagram) return undefined;
   try {
-    return { diagram, schema: parseSchemaFromYaml(readableBlueprint(file.content)) };
+    const schema = parseSchemaFromYaml(readableBlueprint(file.content));
+    return { diagram: diagramFrom(file.path, schema), schema };
   } catch {
     return undefined;
   }

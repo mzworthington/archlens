@@ -26,6 +26,12 @@ describe('marketplace pre-release', () => {
     activationEvents: string[];
     contributes: {
       commands: { command: string; title: string }[];
+      menus?: Record<string, { command: string; when?: string; group?: string }[]>;
+      viewsWelcome?: { view: string; contents: string }[];
+      viewsContainers?: {
+        activitybar?: { id: string; title: string; icon: string }[];
+      };
+      views?: Record<string, { id: string; name: string }[]>;
       configuration: {
         properties: Record<string, { type: string; default: boolean | string }>;
       };
@@ -49,15 +55,47 @@ describe('marketplace pre-release', () => {
       'Open architecture map',
       'Generate diagram from workspace',
       'Copy diagram as Mermaid',
+      'Reveal node in ArchLens',
     ]);
     expect(manifest.activationEvents).toEqual([
       'onCommand:archlens.openArchitectureMap',
       'onCommand:archlens.generateFromWorkspace',
       'onCommand:archlens.copyDiagram',
+      'onCommand:archlens.revealNodeInMap',
       'onLanguage:yaml',
+    ]);
+    expect(manifest.contributes.menus?.['editor/title/context']).toEqual([
+      {
+        command: 'archlens.revealNodeInMap',
+        when: 'resourceScheme == file',
+        group: 'navigation@20',
+      },
     ]);
     expect(JSON.stringify(manifest)).not.toContain('showHotspots');
     expect(JSON.stringify(manifest)).not.toContain('compareWithScan');
+  });
+
+  it('offers generate on an empty systems view and omits Open architecture map', () => {
+    expect(manifest.contributes.viewsWelcome).toEqual([
+      {
+        view: 'archlens.systems',
+        contents:
+          'No blueprints found in this workspace yet.\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)',
+      },
+    ]);
+  });
+
+  it('registers an Activity Bar container with an SVG icon', () => {
+    const bar = manifest.contributes.viewsContainers?.activitybar ?? [];
+    expect(bar).toEqual([
+      { id: 'archlens', title: 'ArchLens', icon: 'media/archlens-activity.svg' },
+    ]);
+    expect(manifest.contributes.views?.archlens).toEqual([
+      { id: 'archlens.systems', name: 'Systems' },
+    ]);
+    expect(JSON.stringify(manifest)).not.toContain('archlens.files');
+    const iconSvg = readFileSync(path.join(packageRoot, 'media/archlens-activity.svg'), 'utf8');
+    expect(iconSvg).toContain('<svg');
   });
 
   it('ships no generate-from-workspace setting and refuses to read an untrusted folder', () => {

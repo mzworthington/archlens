@@ -14,7 +14,19 @@ export function nodesNeedingLayout(nodes: SystemNode[]): SystemNode[] {
 
 /** True when every node has saved coordinates (intentional persisted layout). */
 export function hasCompleteSavedLayout(nodes: SystemNode[]): boolean {
-  return nodes.length > 0 && nodesNeedingLayout(nodes).length === 0;
+  if (nodes.length === 0 || nodesNeedingLayout(nodes).length > 0) return false;
+  // Several top-level nodes stacked at the origin are an unlaid-out graph.
+  const refs = new Set(nodes.map(n => n.entityRef).filter(Boolean));
+  const seenCoords = new Set<string>();
+  for (const node of nodes) {
+    if (node.parentEntityRef && refs.has(node.parentEntityRef)) continue;
+    const pos = getNodePosition(node);
+    if (!pos) continue;
+    const key = `${pos.x},${pos.y}`;
+    if (seenCoords.has(key) && pos.x === 0 && pos.y === 0) return false;
+    seenCoords.add(key);
+  }
+  return true;
 }
 
 /**

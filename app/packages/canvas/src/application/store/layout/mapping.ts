@@ -167,9 +167,19 @@ export function sortNodesForReactFlow(nodes: BlueprintRFNode[]): BlueprintRFNode
 }
 
 export const mapDomainNodesToRFNodes = (nodes: SystemNode[]): BlueprintRFNode[] => {
-  const onDiagramRefs = new Set(nodes.map(n => n.entityRef).filter(Boolean));
-  const childrenByParent = new Map<string, SystemNode[]>();
+  const dedupedNodes: SystemNode[] = [];
+  const seenRefs = new Set<string>();
   for (const node of nodes) {
+    if (node.entityRef) {
+      if (seenRefs.has(node.entityRef)) continue;
+      seenRefs.add(node.entityRef);
+    }
+    dedupedNodes.push(node);
+  }
+
+  const onDiagramRefs = new Set(dedupedNodes.map(n => n.entityRef).filter(Boolean));
+  const childrenByParent = new Map<string, SystemNode[]>();
+  for (const node of dedupedNodes) {
     // Only treat parentEntityRef as a React Flow group when the parent is on this diagram.
     // IaC writers also stamp diagram membership (e.g. parentEntityRef: archlens/cloudflare)
     // which must not become parentId - that triggers xyflow "Parent node not found" warnings.
@@ -184,7 +194,9 @@ export const mapDomainNodesToRFNodes = (nodes: SystemNode[]): BlueprintRFNode[] 
     groupLayouts.set(parentRef, resolveGroupContentLayout(children));
   }
 
-  const sorted = [...nodes].sort((a, b) => parentDepth(a, nodes) - parentDepth(b, nodes));
+  const sorted = [...dedupedNodes].sort(
+    (a, b) => parentDepth(a, dedupedNodes) - parentDepth(b, dedupedNodes)
+  );
   const rfNodes: BlueprintRFNode[] = [];
 
   for (const node of sorted) {

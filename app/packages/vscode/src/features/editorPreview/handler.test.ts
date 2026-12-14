@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { SystemSchema } from '@archlens/core';
 import {
   INTEREST_DISCUSSION_URL,
+  NO_ACTIVE_FILE_COPY,
   NO_CHANGES_COPY,
   NO_GIT_HOTSPOTS_COPY,
+  NO_NODE_FOR_FILE_COPY,
   NO_SOURCE_FILES_COPY,
+  OUTSIDE_WORKSPACE_COPY,
   REVIEW_TITLE,
   SCAN_FAILED_COPY,
   WRITE_FAILED_COPY,
@@ -18,6 +21,7 @@ import {
   copyDiagram,
   generateFromWorkspace,
   openArchitectureMap,
+  revealNodeInMap,
   showHotspots,
 } from './handler';
 import type { BlueprintDocument } from './domain';
@@ -84,6 +88,7 @@ function host(input: {
   writeResult?: 'written' | 'failed';
   unsaved?: boolean;
   sourceText?: Readonly<Record<string, string>>;
+  blueprintsRoot?: string;
 }): RecordedHost {
   const calls: string[] = [];
   const messages: string[] = [];
@@ -124,6 +129,7 @@ function host(input: {
       return files.filter(file => file.path.replaceAll('\\', '/').startsWith(`${root}/`));
     },
     blueprintsFolder: () => 'blueprints',
+    ...(input.blueprintsRoot ? { blueprintsRoot: () => input.blueprintsRoot ?? '/repo' } : {}),
     showMessage: message => {
       messages.push(message);
     },
@@ -397,6 +403,30 @@ describe('generate diagram command', () => {
     await generateFromWorkspace(editor);
 
     expect(editor.reviews).toEqual([[{ status: 'Added', name: 'core' }]]);
+  });
+
+  it('reviews systems before writing into extension storage', async () => {
+    const editor = host({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      confirm: 'generate',
+      review: 'keep',
+      blueprintsRoot: '/extension-storage',
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      sourceFiles: ['/repo/src/catalog.ts'],
+    });
+
+    await generateFromWorkspace(editor);
+
+    expect(editor.reviews).toEqual([
+      [
+        { status: 'Added', name: 'core' },
+        { status: 'Removed', name: 'Checkout API' },
+        { status: 'Removed', name: 'Billing' },
+      ],
+    ]);
+    expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
   });
 
   it('shows added, changed and removed rows and writes nothing', async () => {
@@ -680,5 +710,63 @@ describe('show hotspots command', () => {
 
     expect(editor.calls).toContain('hotspots:false');
     expect(editor.calls).not.toContain('git:/repo');
+  });
+});
+
+describe('reveal node in ArchLens', () => {
+  it('opens the diagram containing the matching node and passes focusEntityRef', async () => {
+    const componentBlueprint = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: API
+  entityRef: checkout/api
+nodes:
+  - entityRef: checkout/api/handler
+    type: component
+    name: Handler
+    properties:
+      filepath: src/handler.ts
+dependencies: []
+`;
+    const focused: { sourcePath: string; focusEntityRef?: string }[] = [];
+    const editor = host({
+      trusted: true,
+      selectedPath: '/repo/src/handler.ts',
+      files: [{ path: '/repo/blueprints/api.yaml', content: componentBlueprint }],
+    });
+    const baseShowDiagram = editor.showDiagram;
+    editor.showDiagram = async (diagram, options) => {
+      focused.push({ sourcePath: diagram.sourcePath, focusEntityRef: options?.focusEntityRef });
+      await baseShowDiagram(diagram, options);
+    };
+
+    await revealNodeInMap(editor);
+
+    expect(focused).toEqual([
+      { sourcePath: '/repo/blueprints/api.yaml', focusEntityRef: 'checkout/api/handler' },
+    ]);
+    expect(editor.messages).toEqual([]);
+  });
+
+  it('reports when there is no active file or it is outside the workspace', async () => {
+    const noFile = host({ trusted: true });
+    await revealNodeInMap(noFile);
+    expect(noFile.messages).toEqual([NO_ACTIVE_FILE_COPY]);
+
+    const outside = host({ trusted: true, selectedPath: '/elsewhere/file.ts' });
+    await revealNodeInMap(outside);
+    expect(outside.messages).toEqual([OUTSIDE_WORKSPACE_COPY]);
+  });
+
+  it('reports when no node in workspace blueprints matches the file', async () => {
+    const editor = host({
+      trusted: true,
+      selectedPath: '/repo/src/unknown.ts',
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+
+    await revealNodeInMap(editor);
+
+    expect(editor.messages).toEqual([NO_NODE_FOR_FILE_COPY]);
   });
 });

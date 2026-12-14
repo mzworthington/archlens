@@ -23,8 +23,7 @@ import {
 import { buildTraceLensScopeOptions } from '../../../application/forensics/build/buildTraceLensScopeOptions';
 import { useTraceLensUrlSync } from '../forensics/useTraceLensUrlSync';
 import { useTraceLensScopeLoad } from '../forensics/useTraceLensScopeLoad';
-import { ADVICELENS_CHAOSLENS_FLAG_ID } from '../../../application/navigation/featureGate';
-import { useFeatureFlag } from '../../hooks/useFeatureFlag';
+import { isAdviceLensChaosLensEnabled } from '../../../application/navigation/featureGate';
 import { useTraceLensScopeFromUrl } from '../forensics/useTraceLensScopeFromUrl';
 import { parseTraceLensUrl, buildTraceLensUrl } from '../forensics/traceLensUrl';
 import {
@@ -180,7 +179,7 @@ export function useTraceLensPanelModel() {
     [loadedSystems, resilienceSimulationResult, resilienceSafeguards]
   );
 
-  const includeChaosLensInAdvice = useFeatureFlag(ADVICELENS_CHAOSLENS_FLAG_ID);
+  const includeChaosLensInAdvice = isAdviceLensChaosLensEnabled();
 
   const estateRanking = useMemo(() => {
     const ranking = rankEstateItems(rankingSystems, {

@@ -1,0 +1,122 @@
+import {
+  buildCatalogAncestorChain,
+  buildWorkspaceCatalogFromYamlFiles,
+  type C4Level,
+  type WorkspaceCatalogEntry,
+} from '@archlens/core';
+import type { BlueprintFile } from './ports';
+
+export interface SystemTreeNode {
+  readonly id: string;
+  readonly name: string;
+  readonly level: C4Level;
+  readonly entityRef: string;
+  readonly path: string;
+  readonly children: readonly SystemTreeNode[];
+}
+
+function findCatalogParent(
+  entry: WorkspaceCatalogEntry,
+  catalog: readonly WorkspaceCatalogEntry[],
+  contextEntries: readonly WorkspaceCatalogEntry[]
+): WorkspaceCatalogEntry | undefined {
+  const chain = buildCatalogAncestorChain(catalog, entry.entityRef);
+  if (chain.length > 1) {
+    const parent = chain[chain.length - 2];
+    if (parent && parent.path !== entry.path) {
+      return parent;
+    }
+  }
+
+  if (entry.parentEntityRef) {
+    const directParent = catalog.find(
+      candidate => candidate.entityRef === entry.parentEntityRef && candidate.path !== entry.path
+    );
+    if (directParent) return directParent;
+  }
+
+  // Match useBreadcrumbs fallback: a context diagram whose node entityRef owns or prefixes this entry.
+  if (entry.level !== 'context') {
+    const owningContext = contextEntries.find(
+      ctx =>
+        ctx.path !== entry.path &&
+        ctx.nodeEntityRefs.some(
+          nodeRef => entry.entityRef === nodeRef || entry.entityRef.startsWith(`${nodeRef}/`)
+        )
+    );
+    if (owningContext) return owningContext;
+  }
+
+  return undefined;
+}
+
+function wouldCreateCycle(
+  childPath: string,
+  parentPath: string,
+  parentByPath: ReadonlyMap<string, string>
+): boolean {
+  const seen = new Set<string>([childPath]);
+  let current: string | undefined = parentPath;
+  while (current) {
+    if (seen.has(current)) return true;
+    seen.add(current);
+    current = parentByPath.get(current);
+  }
+  return false;
+}
+
+function compareEntries(left: WorkspaceCatalogEntry, right: WorkspaceCatalogEntry): number {
+  const byName = left.name.localeCompare(right.name);
+  if (byName !== 0) return byName;
+  return left.path.localeCompare(right.path);
+}
+
+export function buildSystemsTree(
+  files: readonly BlueprintFile[],
+  workspaceName?: string | null
+): SystemTreeNode[] {
+  if (files.length === 0) return [];
+
+  let catalog: WorkspaceCatalogEntry[];
+  try {
+    catalog = buildWorkspaceCatalogFromYamlFiles(
+      files.map(file => ({ path: file.path, content: file.content })),
+      workspaceName
+    );
+  } catch {
+    return [];
+  }
+
+  const byPath = new Map(catalog.map(entry => [entry.path, entry]));
+  const contextEntries = catalog.filter(entry => entry.level === 'context');
+  const parentByPath = new Map<string, string>();
+  const childrenByPath = new Map<string, WorkspaceCatalogEntry[]>();
+
+  for (const entry of catalog) {
+    const parent = findCatalogParent(entry, catalog, contextEntries);
+    if (!parent || wouldCreateCycle(entry.path, parent.path, parentByPath)) {
+      continue;
+    }
+    parentByPath.set(entry.path, parent.path);
+    const siblings = childrenByPath.get(parent.path) ?? [];
+    siblings.push(entry);
+    childrenByPath.set(parent.path, siblings);
+  }
+
+  const toNode = (entry: WorkspaceCatalogEntry): SystemTreeNode => {
+    const children = [...(childrenByPath.get(entry.path) ?? [])].sort(compareEntries).map(toNode);
+    return {
+      id: entry.path,
+      name: entry.name,
+      level: entry.level,
+      entityRef: entry.entityRef,
+      path: entry.path,
+      children,
+    };
+  };
+
+  return catalog
+    .filter(entry => !parentByPath.has(entry.path) && byPath.has(entry.path))
+    .sort(compareEntries)
+    .map(toNode);
+}

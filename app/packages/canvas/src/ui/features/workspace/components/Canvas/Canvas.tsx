@@ -21,6 +21,7 @@ import { MermaidEnrichBanner } from './MermaidEnrichBanner';
 import { SampleMapScanOffer } from '../../../onboarding/SampleMapScanOffer';
 import { BrowserLiteScanBanner } from './BrowserLiteScanBanner';
 import { SchemaImportErrorBanner } from './SchemaImportErrorBanner';
+import { useWorkspaceSurfacePolicy } from '../../extensionPreview';
 import { useCanvasLoadLayout } from './useCanvasLoadLayout';
 import { useCanvasDropNode } from './useCanvasDropNode';
 import { useCanvasExternalSummary } from './useCanvasExternalSummary';
@@ -31,6 +32,7 @@ import { CanvasMiniMap } from './CanvasMiniMap';
 import { CanvasZoomReadout } from './CanvasZoomReadout';
 import { DependencyFocusChip } from './DependencyFocusChip';
 import { useSpotlightEdge } from './useSpotlightEdge';
+import { useSpotlightNode } from './useSpotlightNode';
 import { BLANK_CANVAS_ZOOM } from '../../../../../application/canvas/diagramViewport';
 import type {
   BlueprintRFEdge,
@@ -39,6 +41,7 @@ import type {
 
 export const Canvas: React.FC = () => {
   const { goToEntity } = useNavigation();
+  const policy = useWorkspaceSurfacePolicy();
 
   const {
     nodes,
@@ -174,8 +177,8 @@ export const Canvas: React.FC = () => {
 
   useKeyboardNavigation({
     onZoomOut: parentEntityRef ? zoomOutToParent : undefined,
-    onUndo: undo,
-    onRedo: redo,
+    onUndo: policy.showDiagramEditing ? undo : undefined,
+    onRedo: policy.showDiagramEditing ? redo : undefined,
   });
 
   useTraceLensOnboarding();
@@ -209,6 +212,7 @@ export const Canvas: React.FC = () => {
   });
 
   useSpotlightEdge(selectedEdgeId, displayEdges, displayNodes);
+  useSpotlightNode(displayNodes);
 
   const { onDragOver, onDrop } = useCanvasDropNode(addNode);
   const collabCursors = useBlueprintStore(s => s.collabPresence.cursors);
@@ -252,16 +256,21 @@ export const Canvas: React.FC = () => {
           selectEdge(null);
           setExpandedExternalHub(null);
         }}
-        onNodeDragStart={() => recordHistory()}
+        onNodeDragStart={policy.showDiagramEditing ? () => recordHistory() : undefined}
         onNodeDoubleClick={(_, node) => {
-          selectNode(node.id, { expandPanel: true });
-          useBlueprintStore.getState().setRightPanelTab('properties');
+          if (policy.showPropertiesPanel) {
+            selectNode(node.id, { expandPanel: true });
+            useBlueprintStore.getState().setRightPanelTab('properties');
+          }
           const entityRef = node.data?.entityRef as string | undefined;
           if (!entityRef || !resolveChildDiagramEntry(workspaceCatalog, entityRef)) return;
           goToEntity(entityRef, { workspaceCatalog });
         }}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
+        nodesDraggable={policy.showDiagramEditing}
+        nodesConnectable={policy.showDiagramEditing}
+        deleteKeyCode={policy.showDiagramEditing ? undefined : null}
+        onDragOver={policy.showDiagramEditing ? onDragOver : undefined}
+        onDrop={policy.showDiagramEditing ? onDrop : undefined}
         onPointerMove={onPointerMove}
         onPointerLeave={onPointerLeave}
         nodeTypes={nodeTypes}

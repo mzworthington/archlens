@@ -36,7 +36,9 @@ export function useCanvasLoadLayout(
     let innerRaf = 0;
     const outerRaf = requestAnimationFrame(() => {
       innerRaf = requestAnimationFrame(() => {
-        const nodeCount = useBlueprintStore.getState().schema.nodes.length;
+        const { focusNodeRequest, schema } = useBlueprintStore.getState();
+        if (focusNodeRequest) return;
+        const nodeCount = schema.nodes.length;
         const viewport = viewportForLoadedDiagram(nodeCount);
         if (viewport.kind === 'blank') return;
         fitViewRef.current({
@@ -64,6 +66,7 @@ export function useCanvasLoadLayout(
         shouldAutoLayoutOnLoad(schema) && !hasSessionLayout(activePath, fingerprint);
 
       let layoutStarted = false;
+      let fittedAfterLayout = false;
       try {
         if (needsLayout) {
           beginDiagramLoad(
@@ -73,6 +76,7 @@ export function useCanvasLoadLayout(
           );
           layoutStarted = true;
           await yieldToUi();
+          if (controller.signal.aborted) return;
           const { layoutEngine: currentEngine } = useBlueprintStore.getState();
           if (currentEngine !== 'dagre') {
             useBlueprintStore.setState({ layoutEngine: 'dagre' });
@@ -82,6 +86,11 @@ export function useCanvasLoadLayout(
             engine: 'dagre',
             recordHistory: false,
           });
+          if (controller.signal.aborted) return;
+          // Fit after the laid-out nodes commit. An inline fitView here still sees the
+          // stacked positions and leaves every node but one outside the viewport.
+          useBlueprintStore.getState().requestFitView();
+          fittedAfterLayout = true;
         }
       } finally {
         if (layoutStarted) {
@@ -95,11 +104,13 @@ export function useCanvasLoadLayout(
       const stillCurrent =
         useBlueprintStore.getState().layoutSessionId === layoutSessionAtStart &&
         useBlueprintStore.getState().currentFilePath === filePathAtStart;
-      if (!stillCurrent || controller.signal.aborted) return;
+      if (!stillCurrent || controller.signal.aborted || fittedAfterLayout) return;
 
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          const nodeCount = useBlueprintStore.getState().schema.nodes.length;
+          const { focusNodeRequest, schema } = useBlueprintStore.getState();
+          if (focusNodeRequest) return;
+          const nodeCount = schema.nodes.length;
           const viewport = viewportForLoadedDiagram(nodeCount);
           if (viewport.kind === 'blank') {
             void setViewportRef.current?.({ x: 0, y: 0, zoom: viewport.zoom });

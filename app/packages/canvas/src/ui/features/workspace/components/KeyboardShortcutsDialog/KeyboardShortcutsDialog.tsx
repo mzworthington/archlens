@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Keyboard } from 'lucide-react';
 import { ModalShell } from '../../../../components/ModalShell/ModalShell';
+import { useWorkspaceSurfacePolicy } from '../../extensionPreview';
 
 interface KeyboardShortcutsDialogProps {
   isOpen: boolean;
@@ -55,6 +56,21 @@ export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = (
   isOpen,
   onClose,
 }) => {
+  const policy = useWorkspaceSurfacePolicy();
+  const sections = SHORTCUTS.filter(
+    group => policy.showDiagramEditing || group.section !== 'Editing'
+  ).map(group =>
+    group.section === 'Panels' && !policy.showPropertiesPanel
+      ? {
+          ...group,
+          rows: [
+            { keys: ['Explorer'], description: 'Open explorer on mobile (toolbar chip)' },
+            { keys: ['Edge arrow'], description: 'Collapse or expand explorer on desktop' },
+          ],
+        }
+      : group
+  );
+
   return (
     <ModalShell
       isOpen={isOpen}
@@ -82,7 +98,7 @@ export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = (
         </div>
 
         <div className="p-4 space-y-5 max-h-[min(70vh,480px)] overflow-y-auto">
-          {SHORTCUTS.map(group => (
+          {sections.map(group => (
             <div key={group.section}>
               <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 {group.section}

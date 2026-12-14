@@ -1,1 +1,6 @@
-export { copyDiagram, generateFromWorkspace, openArchitectureMap } from './handler';
+export {
+  copyDiagram,
+  generateFromWorkspace,
+  openArchitectureMap,
+  revealNodeInMap,
+} from './handler';

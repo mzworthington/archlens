@@ -275,6 +275,21 @@ describe('shouldAutoLayoutOnLoad', () => {
     ).toBe(true);
   });
 
+  it('runs auto layout when multiple top-level nodes are stacked at (0, 0)', () => {
+    expect(
+      shouldAutoLayoutOnLoad({
+        name: 'Context',
+        version: '1.0.0',
+        level: 'context',
+        nodes: [
+          { entityRef: 'ctx/a', type: 'person', name: 'A', position: { x: 0, y: 0 } },
+          { entityRef: 'ctx/b', type: 'group', name: 'B', position: { x: 0, y: 0 } },
+        ],
+        dependencies: [],
+      })
+    ).toBe(true);
+  });
+
   it('runs auto layout when nodes are missing coordinates', () => {
     expect(
       shouldAutoLayoutOnLoad({

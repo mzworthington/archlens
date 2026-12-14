@@ -1,5 +1,7 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { ExtensionPreviewProvider } from '../../extensionPreview';
+import { useBlueprintStore } from '../../../../../application/store/store';
 import { SourceCodeSection } from './SourceCodeSection';
 import type { SourceProvenance } from '@archlens/core';
 
@@ -26,5 +28,25 @@ describe('SourceCodeSection', () => {
       'href',
       'https://github.com/org/repo/blob/main/src/services/api.ts'
     );
+  });
+
+  it('opens in editor when extension handles the file, and falls back to dialog when not found', async () => {
+    const openDialog = vi.fn();
+    useBlueprintStore.setState({ openSourceCodeDialog: openDialog });
+
+    const onOpenSource = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    render(
+      <ExtensionPreviewProvider onOpenSource={onOpenSource}>
+        <SourceCodeSection filepath="infra/envResolve.ts" source={source} />
+      </ExtensionPreviewProvider>
+    );
+
+    const button = screen.getByRole('button', { name: /View Code/i });
+    fireEvent.click(button);
+    await waitFor(() => expect(onOpenSource).toHaveBeenCalledTimes(1));
+    expect(openDialog).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+    await waitFor(() => expect(openDialog).toHaveBeenCalledWith('infra/envResolve.ts', source));
   });
 });

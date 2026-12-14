@@ -1186,3 +1186,10 @@ html[data-theme='light'] .blueprint-port::before {
 .docs-prose-static td {
   color: color-mix(in srgb, var(--color-ink) 82%, transparent);
 }
+
+/* Extension map: a wait pointer across every panel while a load is in flight.
+   `progress` draws as the normal arrow on macOS. */
+html.archlens-busy,
+html.archlens-busy * {
+  cursor: wait !important;
+}

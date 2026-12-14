@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { LeftWorkspacePanel } from './LeftWorkspacePanel';
+import { ExtensionPreviewProvider } from '../extensionPreview';
 import { useBlueprintStore } from '../../../../application/store/store';
 
 vi.mock('wouter', () => ({
@@ -35,5 +36,20 @@ describe('LeftWorkspacePanel', () => {
     fireEvent.click(screen.getByTestId('left-tab-tracelens'));
     expect(useBlueprintStore.getState().activeLeftPanel).toBe('traceLens');
     expect(screen.getByTestId('tracelens-worst-offenders-cta')).toBeInTheDocument();
+  });
+
+  it('shows only TraceLens in the extension explorer, without ChaosLens, Schema, or worst offenders', () => {
+    useBlueprintStore.setState({ activeLeftPanel: 'chaosLens' });
+    render(
+      <ExtensionPreviewProvider>
+        <LeftWorkspacePanel />
+      </ExtensionPreviewProvider>
+    );
+
+    expect(screen.queryByTestId('left-tab-chaoslens')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('left-tab-schema')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('left-tab-tracelens')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tracelens-worst-offenders-cta')).not.toBeInTheDocument();
+    expect(screen.getByTestId('workspace-display-controls')).toBeInTheDocument();
   });
 });

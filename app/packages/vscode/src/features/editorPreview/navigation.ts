@@ -1,4 +1,10 @@
-import { serializeSchemaToMermaid, type NodeForensics, type SystemSchema } from '@archlens/core';
+import {
+  normalizeWorkspaceFilepath,
+  resolveRepoRelativeFilePath,
+  serializeSchemaToMermaid,
+  type NodeForensics,
+  type SystemSchema,
+} from '@archlens/core';
 import type { BlueprintFile, DiagramCrumb, DiagramView } from './ports';
 import {
   DEFAULT_BLUEPRINTS_FOLDER,
@@ -6,6 +12,7 @@ import {
   isInsideEditorPath,
   NO_GIT_HOTSPOTS_COPY,
   NO_LOWER_COPY,
+  NO_NODE_FOR_FILE_COPY,
   normalizeEditorPath,
   NOTHING_TO_COPY,
   type ParsedBlueprint,
@@ -76,6 +83,93 @@ export function decideOpenMap(input: {
     diagrams.find(diagram => isContextFile(diagram.sourcePath)) ??
     diagrams[0];
   return context ? { kind: 'diagram', diagram: context } : { kind: 'empty' };
+}
+
+export type RevealNodeDecision =
+  | { readonly kind: 'diagram'; readonly diagram: DiagramView; readonly entityRef: string }
+  | { readonly kind: 'not-found'; readonly message: string };
+
+const LEVEL_PRIORITY: Record<DiagramView['level'], number> = {
+  code: 0,
+  component: 1,
+  container: 2,
+  context: 3,
+};
+
+function relativeToRoot(root: string, target: string): string {
+  const normalizedRoot = normalizeEditorPath(root);
+  const normalizedTarget = normalizeEditorPath(target);
+  if (normalizedTarget === normalizedRoot) return '';
+  const prefix = normalizedRoot.endsWith('/') ? normalizedRoot : `${normalizedRoot}/`;
+  return normalizedTarget.startsWith(prefix)
+    ? normalizedTarget.slice(prefix.length)
+    : normalizedTarget;
+}
+
+/** Find the blueprint diagram and node whose filepath matches the given workspace file. */
+export function decideRevealNode(input: {
+  files: readonly BlueprintFile[];
+  targetPath: string;
+  workspaceRoot: string;
+}): RevealNodeDecision {
+  const normalizedTarget = normalizeEditorPath(input.targetPath);
+  const relativeTarget = normalizeWorkspaceFilepath(
+    relativeToRoot(input.workspaceRoot, input.targetPath)
+  );
+  if (!relativeTarget) {
+    return { kind: 'not-found', message: NO_NODE_FOR_FILE_COPY };
+  }
+
+  const matches: {
+    diagram: DiagramView;
+    entityRef: string;
+    external: boolean;
+    levelRank: number;
+  }[] = [];
+
+  for (const file of input.files) {
+    const blueprint = readBlueprint(file);
+    if (!blueprint) continue;
+    const scanRoot = blueprint.schema.source?.scanRoot;
+    for (const node of blueprint.schema.nodes) {
+      const rawFilepath = node.properties?.filepath;
+      if (typeof rawFilepath !== 'string' || rawFilepath.trim().length === 0) continue;
+
+      const normalizedNodePath = normalizeWorkspaceFilepath(rawFilepath);
+      const repoRelativePath =
+        blueprint.schema.source && scanRoot
+          ? normalizeWorkspaceFilepath(
+              resolveRepoRelativeFilePath(blueprint.schema.source, rawFilepath)
+            )
+          : normalizedNodePath;
+
+      const matched =
+        normalizedNodePath === relativeTarget ||
+        repoRelativePath === relativeTarget ||
+        normalizeEditorPath(rawFilepath) === normalizedTarget;
+
+      if (!matched) continue;
+      matches.push({
+        diagram: blueprint.diagram,
+        entityRef: node.entityRef,
+        external: Boolean(node.external),
+        levelRank: LEVEL_PRIORITY[blueprint.diagram.level] ?? 99,
+      });
+    }
+  }
+
+  matches.sort(
+    (left, right) =>
+      Number(left.external) - Number(right.external) ||
+      left.levelRank - right.levelRank ||
+      left.diagram.sourcePath.localeCompare(right.diagram.sourcePath) ||
+      left.entityRef.localeCompare(right.entityRef)
+  );
+
+  const best = matches[0];
+  return best
+    ? { kind: 'diagram', diagram: best.diagram, entityRef: best.entityRef }
+    : { kind: 'not-found', message: NO_NODE_FOR_FILE_COPY };
 }
 
 export type DrillDecision =

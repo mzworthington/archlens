@@ -1,7 +1,9 @@
 import {
   DEFAULT_SOURCE_GLOB,
+  NO_ACTIVE_FILE_COPY,
   NO_CHANGES_COPY,
   NO_SOURCE_FILES_COPY,
+  OUTSIDE_WORKSPACE_COPY,
   SCAN_FAILED_COPY,
   TRUST_COPY,
   UNSAVED_BLUEPRINT_COPY,
@@ -9,9 +11,11 @@ import {
   chooseWorkspaceFolder,
   decideCopyMermaid,
   decideOpenMap,
+  decideRevealNode,
   decideShowHotspots,
   foundLine,
   generateDecision,
+  isInsideEditorPath,
   languagesInPaths,
   analyzeWorkspace,
   blueprintWritePlan,
@@ -50,6 +54,51 @@ export async function openArchitectureMap(host: EditorHost): Promise<void> {
       host.showEmptyMap();
       return;
     case 'not-blueprint':
+      return;
+    default: {
+      const unexpected: never = decision;
+      return unexpected;
+    }
+  }
+}
+
+export async function revealNodeInMap(host: EditorHost): Promise<void> {
+  if (!host.isTrusted()) {
+    host.showMessage(TRUST_COPY);
+    return;
+  }
+
+  const targetPath = host.selectedPath() ?? host.hintPath();
+  if (!targetPath) {
+    host.showMessage(NO_ACTIVE_FILE_COPY);
+    return;
+  }
+
+  const folders = host.workspaceFolders();
+  const choice = chooseWorkspaceFolder({
+    folders: folders.map(folder => folder.path),
+    hintPath: targetPath,
+  });
+  if (choice.kind !== 'folder') {
+    host.showMessage(OUTSIDE_WORKSPACE_COPY);
+    return;
+  }
+
+  const workspaceRoot =
+    folders.find(folder => sameEditorPath(folder.path, choice.path))?.path ?? choice.path;
+  if (!isInsideEditorPath(targetPath, workspaceRoot)) {
+    host.showMessage(OUTSIDE_WORKSPACE_COPY);
+    return;
+  }
+  const files = await host.listBlueprintFiles(workspaceRoot);
+  const decision = decideRevealNode({ files, targetPath, workspaceRoot });
+
+  switch (decision.kind) {
+    case 'diagram':
+      await host.showDiagram(decision.diagram, { focusEntityRef: decision.entityRef });
+      return;
+    case 'not-found':
+      host.showMessage(decision.message);
       return;
     default: {
       const unexpected: never = decision;
@@ -140,6 +189,7 @@ async function reviewWorkspaceScan(
   );
   if (!files) return;
 
+  const blueprintsRoot = host.blueprintsRoot?.(workspaceRoot) ?? workspaceRoot;
   if (confirm && (await host.confirmGenerate()) !== 'generate') return;
 
   const scanRoot = scope === 'folder' ? (selectedFolder ?? workspaceRoot) : workspaceRoot;
@@ -181,31 +231,40 @@ async function reviewWorkspaceScan(
   }
   if ((await host.showReview(rows)) !== 'write') return;
 
-  const sources: { path: string; content: string }[] = [];
-  for (const file of files) {
-    const content = await host.readSource(file);
-    if (content === null) continue;
-    sources.push({ path: file, content });
-  }
-  const outputDir = `${trimTrailingSeparators(workspaceRoot)}/${host.blueprintsFolder()}`;
-  const analyzed = await analyzeWorkspace({
-    root: workspaceRoot,
-    outputDir,
-    files: await parseWorkspaceSources(workspaceRoot, sources),
+  const runWithProgress = <T>(title: string, task: () => Promise<T>): Promise<T> =>
+    host.withProgress ? host.withProgress(title, task) : task();
+
+  const writeOutcome = await runWithProgress('Generating architecture blueprints…', async () => {
+    const sources: { path: string; content: string }[] = [];
+    for (const file of files) {
+      const content = await host.readSource(file);
+      if (content === null) continue;
+      sources.push({ path: file, content });
+    }
+    const outputDir = `${trimTrailingSeparators(blueprintsRoot)}/${host.blueprintsFolder()}`;
+    const analyzed = await analyzeWorkspace({
+      root: workspaceRoot,
+      outputDir,
+      files: await parseWorkspaceSources(workspaceRoot, sources),
+    });
+    const plan = blueprintWritePlan({
+      root: blueprintsRoot,
+      blueprintsFolder: host.blueprintsFolder(),
+      files: existing,
+      scanned,
+      sourceFiles: files,
+      analyzed,
+    });
+    if ((await host.applyBlueprintWrite(plan.documents)) === 'failed') {
+      return { ok: false as const };
+    }
+    await host.showDiagram(plan.diagram);
+    return { ok: true as const };
   });
-  const plan = blueprintWritePlan({
-    root: workspaceRoot,
-    blueprintsFolder: host.blueprintsFolder(),
-    files: existing,
-    scanned,
-    sourceFiles: files,
-    analyzed,
-  });
-  if ((await host.applyBlueprintWrite(plan.documents)) === 'failed') {
+
+  if (!writeOutcome.ok) {
     host.showMessage(WRITE_FAILED_COPY);
-    return;
   }
-  await host.showDiagram(plan.diagram);
 }
 
 export async function copyDiagram(host: EditorHost): Promise<void> {

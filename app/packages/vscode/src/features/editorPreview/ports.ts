@@ -58,8 +58,10 @@ export interface EditorHost {
   readSelectedFile(): Promise<readonly BlueprintFile[]>;
   listBlueprintFiles(folderPath: string): Promise<readonly BlueprintFile[]>;
   blueprintsFolder(): string;
+  /** Optional root directory for generated blueprints (defaults to workspaceRoot). */
+  blueprintsRoot?(workspaceRoot: string): string;
   showMessage(message: string): void;
-  showDiagram(diagram: DiagramView): Promise<void>;
+  showDiagram(diagram: DiagramView, options?: { focusEntityRef?: string }): Promise<void>;
   showEmptyMap(): void;
   askGenerateInterest(): Promise<GenerateChoice>;
   openDiscussion(url: string): Promise<void>;
@@ -77,5 +79,6 @@ export interface EditorHost {
   scanFolder(root: string): Promise<ScanOutcome>;
   unsavedBlueprint(): boolean;
   showReview(rows: readonly ReviewRow[]): Promise<ReviewChoice>;
+  withProgress?<T>(title: string, task: () => Promise<T>): Promise<T>;
   applyBlueprintWrite(documents: readonly BlueprintDocument[]): Promise<'written' | 'failed'>;
 }

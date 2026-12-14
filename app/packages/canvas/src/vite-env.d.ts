@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_COLLAB_WS_URL?: string;
   /** Public base for guide GIFs, e.g. https://media.archlens.dev/guides. Unset serves /docs-assets. */
   readonly VITE_DOCS_MEDIA_BASE_URL?: string;
+  /** Enables ChaosLens findings in AdviceLens when set to a truthy value (e.g. true, 1). */
+  readonly VITE_ADVICELENS_CHAOSLENS?: string;
   readonly POSTHOG_TOKEN?: string;
   readonly POSTHOG_HOST?: string;
 }

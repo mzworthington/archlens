@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React from 'react';
 import { Handle, Position } from '@xyflow/react';
 import { Code, GitBranch, ZoomIn } from 'lucide-react';
@@ -8,31 +9,34 @@ import {
 } from '@archlens/core';
 import { GoToEntityButton } from '../GoToEntityButton';
 import { ViewChildExternalsButton } from '../ViewChildExternalsButton';
+import { useWorkspaceSurfacePolicy } from '../../extensionPreview';
 import type { BlueprintNodeTypeConfig } from './blueprintNodeTypeConfigs';
 
-export const BlueprintNodeHandles: React.FC = () => (
-  <>
-    {/* Always mount every handle - edges keep layout handle ids; unmounting orphans paths. */}
-    <Handle type="target" position={Position.Left} id="left-target" className="blueprint-port" />
-    <Handle type="source" position={Position.Right} id="right-source" className="blueprint-port" />
-    <Handle type="target" position={Position.Top} id="top-target" className="blueprint-port" />
-    <Handle type="source" position={Position.Top} id="top-source" className="blueprint-port" />
-    <Handle
-      type="target"
-      position={Position.Bottom}
-      id="bottom-target"
-      className="blueprint-port"
-    />
-    <Handle
-      type="source"
-      position={Position.Bottom}
-      id="bottom-source"
-      className="blueprint-port"
-    />
-    <Handle type="source" position={Position.Left} id="left-source" className="blueprint-port" />
-    <Handle type="target" position={Position.Right} id="right-target" className="blueprint-port" />
-  </>
-);
+/** Keeps edge endpoints mounted. The dot and drag target appear only while editing. */
+export function useConnectionPortProps(): { className: string; isConnectable: boolean } {
+  const { showDiagramEditing } = useWorkspaceSurfacePolicy();
+  return {
+    className: showDiagramEditing ? 'blueprint-port' : 'pointer-events-none',
+    isConnectable: showDiagramEditing,
+  };
+}
+
+export const BlueprintNodeHandles: React.FC = () => {
+  const port = useConnectionPortProps();
+  return (
+    <>
+      {/* Always mount every handle - edges keep layout handle ids; unmounting orphans paths. */}
+      <Handle type="target" position={Position.Left} id="left-target" {...port} />
+      <Handle type="source" position={Position.Right} id="right-source" {...port} />
+      <Handle type="target" position={Position.Top} id="top-target" {...port} />
+      <Handle type="source" position={Position.Top} id="top-source" {...port} />
+      <Handle type="target" position={Position.Bottom} id="bottom-target" {...port} />
+      <Handle type="source" position={Position.Bottom} id="bottom-source" {...port} />
+      <Handle type="source" position={Position.Left} id="left-source" {...port} />
+      <Handle type="target" position={Position.Right} id="right-target" {...port} />
+    </>
+  );
+};
 
 function zoomActionClass(liteCanvas: boolean): string {
   return liteCanvas
@@ -109,7 +113,7 @@ type HeaderChromeProps = {
   couplingGhostPosition?: { x: number; y: number };
   onViewSource: (filepath: string, source?: SourceProvenance) => void;
   onToggleDependencies: (e: React.MouseEvent) => void;
-  onMaterializeGhost: (args: {
+  onMaterializeGhost?: (args: {
     entityRef?: string;
     filepath: string;
     position: { x: number; y: number };
@@ -147,7 +151,7 @@ export const BlueprintNodeHeaderChrome: React.FC<HeaderChromeProps> = ({
     <BlueprintNodeCreateZoomButton name={name} liteCanvas={false} onCreateZoom={onCreateZoom} />
   ) : null;
   const addGhostButton =
-    isCouplingGhost && sourceFilepath ? (
+    isCouplingGhost && sourceFilepath && onMaterializeGhost ? (
       <button
         type="button"
         onClick={event => {
@@ -302,6 +306,7 @@ export const BlueprintNodeExternalSummaryHub: React.FC<ExternalSummaryHubProps> 
   count,
   onClick,
 }) => {
+  const port = useConnectionPortProps();
   const bandLabel = band === 'callers' ? 'External callers' : 'External targets';
   return (
     <button
@@ -315,13 +320,8 @@ export const BlueprintNodeExternalSummaryHub: React.FC<ExternalSummaryHubProps> 
           : 'border-cyan-500/60 bg-cyan-950/40 hover:border-cyan-400'
       }`}
     >
-      <Handle type="target" position={Position.Top} id="top-target" className="blueprint-port" />
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        id="bottom-source"
-        className="blueprint-port"
-      />
+      <Handle type="target" position={Position.Top} id="top-target" {...port} />
+      <Handle type="source" position={Position.Bottom} id="bottom-source" {...port} />
       <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">{bandLabel}</p>
       <h4 className="mt-1 text-2xl font-bold text-slate-100 tabular-nums">{count}</h4>
       <p className="mt-2 text-xs text-slate-400">Click to expand cross-diagram dependencies</p>
