@@ -70,6 +70,24 @@ pythonpath = ["monitor/api", "monitor/device/menu-bar", "monitor/device/pi"]
     ]);
   });
 
+  it('parses package roots when TOML section headers have trailing comments', () => {
+    const text = `
+[tool.setuptools.packages.find] # package discovery
+where = ["monitor/api", "monitor/device/pi"]
+
+[tool.pytest.ini_options] # tests
+pythonpath = ["monitor/device/menu-bar"]
+
+[tool.ruff] # lint
+src = ["monitor/api"]
+`;
+    expect(parsePythonPackageRootsFromPyproject(text).sort()).toEqual([
+      'monitor/api',
+      'monitor/device/menu-bar',
+      'monitor/device/pi',
+    ]);
+  });
+
   it('infers package roots from importable top-level packages under where-style paths', () => {
     expect(inferPythonPackageRoots(gpioFiles).sort()).toEqual(['monitor/api', 'monitor/device/pi']);
   });

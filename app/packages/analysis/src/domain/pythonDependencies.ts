@@ -114,7 +114,8 @@ function splitTomlSections(text: string): Map<string, string> {
     buf = [];
   };
   for (const line of text.split(/\r?\n/)) {
-    const header = line.match(/^\s*\[([^\]]+)\]\s*$/);
+    // Allow trailing comments: `[tool.setuptools.packages.find] # roots`
+    const header = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
     if (header) {
       flush();
       current = (header[1] ?? '').trim().toLowerCase();
