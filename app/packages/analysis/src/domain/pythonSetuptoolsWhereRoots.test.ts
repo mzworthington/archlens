@@ -5,6 +5,7 @@ import {
   modulePathFromPythonFile,
   parsePythonPackageRootsFromPyproject,
   resolvePythonImport,
+  resolvePythonPackageRoots,
 } from './pythonDependencies';
 import { ModelExtractor } from './modelExtractor';
 import type { ParsedSourceFile } from './types';
@@ -129,6 +130,39 @@ pythonpath = ["monitor/api", "monitor/device/menu-bar", "monitor/device/pi"]
         expect.objectContaining({
           from: EntityRef.child('gpio-build-monitor', 'gpio_pi'),
           to: EntityRef.child('gpio-build-monitor', 'gpio'),
+        }),
+      ])
+    );
+  });
+
+  it('keeps the importable package after a repeated path segment (monitor/api/monitor)', () => {
+    expect(inferPythonPackageRoots(gpioFiles).sort()).toEqual(['monitor/api', 'monitor/device/pi']);
+    expect(
+      modulePathFromPythonFile('monitor/api/monitor/ci_gateway/github.py', ['monitor/api'])
+    ).toBe('monitor.ci_gateway.github');
+  });
+
+  it('unions applicable explicit roots with inference instead of suppressing it', () => {
+    const roots = resolvePythonPackageRoots(gpioFiles, ['src', 'monitor/api']);
+    expect(roots.sort()).toEqual(['monitor/api', 'monitor/device/pi']);
+  });
+
+  it('aligns node containers with edges for nested where + src layouts', () => {
+    const nested: ParsedSourceFile[] = [
+      file('vendor/code/src/acme/composition/dashboard.py', [
+        { moduleSpecifier: 'acme.features.library.add_track' },
+      ]),
+      file('vendor/code/src/acme/features/library/add_track.py'),
+    ];
+    const extractor = new ModelExtractor('demo', { pythonPackageRoots: ['vendor/code'] });
+    const { containerDependencies, containerNodesMap } = extractor.extractGraph(nested);
+
+    expect([...containerNodesMap.keys()].sort()).toEqual(['composition', 'features']);
+    expect(containerDependencies).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          from: EntityRef.child('demo', 'composition'),
+          to: EntityRef.child('demo', 'features'),
         }),
       ])
     );

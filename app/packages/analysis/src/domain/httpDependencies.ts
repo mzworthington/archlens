@@ -11,6 +11,7 @@ import { componentEntityRef, pushUniqueDependency } from './modelExtractorHelper
 import {
   isPythonSourcePath,
   resolvePythonContainerFromPath,
+  resolvePythonPackageRoots,
   sharedPythonDistributionPackage,
 } from './pythonDependencies';
 import { isTypeScriptSourcePath } from './typescriptGrouping';
@@ -214,7 +215,14 @@ export function appendOutboundHttpDependencies(
   fileLevelDependencies?: SystemDependency[],
   filepathToFileEntityRef?: ReadonlyMap<string, string>
 ): void {
-  const pythonDistributionPackage = sharedPythonDistributionPackage(sourceFiles);
+  const pythonPackageRoots = resolvePythonPackageRoots(
+    sourceFiles,
+    resolveOptions.pythonPackageRoots
+  );
+  const pythonDistributionPackage = sharedPythonDistributionPackage(
+    sourceFiles,
+    pythonPackageRoots
+  );
 
   for (const file of sourceFiles) {
     if (file.isTestFile || !isHttpSourcePath(file.relativePath)) continue;

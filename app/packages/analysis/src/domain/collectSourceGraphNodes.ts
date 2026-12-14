@@ -12,6 +12,7 @@ import { classifyCSharpContainer, isCSharpSourcePath } from './csharpGrouping';
 import {
   isPythonSourcePath,
   resolvePythonContainerFromPath,
+  resolvePythonPackageRoots,
   sharedPythonDistributionPackage,
 } from './pythonDependencies';
 import { fileLeafEntityRef } from '../writers/rollupDrillDown';
@@ -151,7 +152,14 @@ export function collectSourceGraphNodes(
     filepathToFileEntityRef: new Map(),
   };
 
-  const pythonDistributionPackage = sharedPythonDistributionPackage(sourceFiles);
+  const pythonPackageRoots = resolvePythonPackageRoots(
+    sourceFiles,
+    resolveOptions.pythonPackageRoots
+  );
+  const pythonDistributionPackage = sharedPythonDistributionPackage(
+    sourceFiles,
+    pythonPackageRoots
+  );
 
   for (const file of sourceFiles) {
     const { containerId, displayName } = isPythonSourcePath(file.relativePath)

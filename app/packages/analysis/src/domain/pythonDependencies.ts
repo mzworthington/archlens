@@ -437,14 +437,33 @@ function resolvePythonImportTargets(
   return fallback ? [fallback] : [];
 }
 
+/**
+ * Merge pyproject roots with import-based inference.
+ * Explicit roots only apply when they actually prefix a scanned Python file,
+ * so a leftover root-level `src` entry cannot block nested `where` layouts.
+ */
+export function resolvePythonPackageRoots(
+  sourceFiles: readonly { relativePath: string; imports?: readonly ParsedImport[] }[],
+  explicitRoots: readonly string[] = []
+): string[] {
+  const applicableExplicit = explicitRoots
+    .map(normalizePackageRoot)
+    .filter(Boolean)
+    .filter(root =>
+      sourceFiles.some(file => {
+        if (!isPythonSourcePath(file.relativePath)) return false;
+        const path = file.relativePath.replace(/\\/g, '/');
+        return path === root || path.startsWith(`${root}/`);
+      })
+    );
+  return [...new Set([...applicableExplicit, ...inferPythonPackageRoots(sourceFiles)])];
+}
+
 function resolvePackageRootsForFiles(
   sourceFiles: ParsedSourceFile[],
   explicitRoots?: readonly string[]
 ): string[] {
-  if (explicitRoots && explicitRoots.length > 0) {
-    return [...new Set(explicitRoots.map(normalizePackageRoot).filter(Boolean))];
-  }
-  return inferPythonPackageRoots(sourceFiles);
+  return resolvePythonPackageRoots(sourceFiles, explicitRoots ?? []);
 }
 
 export function buildPythonModuleIndex(
