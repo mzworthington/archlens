@@ -24,6 +24,7 @@ import type { FileMetrics } from '../forensics/types';
 import { applyExternalDependenciesPass } from '../writers/externalDependenciesPass';
 import { discoverCsprojFiles } from './discoverCsprojFiles';
 import { buildWorkspacePackageEntryIndex, buildWorkspacePackageIndex } from './workspacePackages';
+import { isPythonSourcePath, parsePythonPackageRootsFromPyproject } from './pythonDependencies';
 export interface CodebaseAnalyzerDependencies {
   parser: CodebaseParserPort;
   fileSystem: AnalysisFileSystemPort;
@@ -182,6 +183,39 @@ export class CodebaseAnalyzer {
     return componentNodes;
   }
 
+  private collectPythonPackageRoots(
+    cwd: string,
+    systemRootPath: string,
+    files: readonly ParsedSourceFile[]
+  ): string[] {
+    const pythonFiles = files.filter(file => isPythonSourcePath(file.relativePath));
+    if (pythonFiles.length === 0) return [];
+
+    const candidateDirs = new Set<string>(['']);
+    const normalizedSystemRoot = systemRootPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    if (normalizedSystemRoot) candidateDirs.add(normalizedSystemRoot);
+
+    for (const file of pythonFiles) {
+      const segments = file.relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
+      for (let i = 1; i < segments.length; i++) {
+        candidateDirs.add(segments.slice(0, i).join('/'));
+      }
+    }
+
+    const roots = new Set<string>();
+    for (const dir of candidateDirs) {
+      const pyprojectPath = dir
+        ? this.deps.fileSystem.getAbsolutePath(cwd, dir, 'pyproject.toml')
+        : this.deps.fileSystem.getAbsolutePath(cwd, 'pyproject.toml');
+      const pyprojectText = this.deps.fileSystem.readText(pyprojectPath);
+      if (!pyprojectText) continue;
+      for (const root of parsePythonPackageRootsFromPyproject(pyprojectText, dir)) {
+        roots.add(root);
+      }
+    }
+    return [...roots];
+  }
+
   async runAnalysis(
     contextName: string,
     outputDir: string,
@@ -286,10 +320,12 @@ export class CodebaseAnalyzer {
         sourcePaths,
         resolveOptions
       );
+      const pythonPackageRoots = this.collectPythonPackageRoots(cwd, system.rootPath, files);
       const extractor = new ModelExtractor(parentRef, {
         ...resolveOptions,
         workspacePackageIndex,
         workspacePackageEntryIndex,
+        ...(pythonPackageRoots.length > 0 ? { pythonPackageRoots } : {}),
       });
       const {
         componentNodesMap,

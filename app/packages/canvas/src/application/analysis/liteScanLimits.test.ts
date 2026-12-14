@@ -31,6 +31,7 @@ describe('liteScanLimits', () => {
     expect(isLiteScanMetadataPath('package.json')).toBe(true);
     expect(isLiteScanMetadataPath('pnpm-workspace.yaml')).toBe(true);
     expect(isLiteScanMetadataPath('Cargo.toml')).toBe(true);
+    expect(isLiteScanMetadataPath('pyproject.toml')).toBe(true);
     expect(isLiteScanMetadataPath('src/Acme.API.csproj')).toBe(true);
     expect(isLiteScanMetadataPath('README.md')).toBe(false);
   });

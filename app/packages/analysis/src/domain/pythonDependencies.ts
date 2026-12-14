@@ -72,6 +72,159 @@ export function isPythonSourcePath(relativePath: string): boolean {
   return relativePath.replace(/\\/g, '/').toLowerCase().endsWith('.py');
 }
 
+const PYPROJECT_PACKAGE_ROOT_KEYS: ReadonlyArray<{
+  section: string;
+  key: string;
+}> = [
+  { section: 'tool.setuptools.packages.find', key: 'where' },
+  { section: 'tool.pytest.ini_options', key: 'pythonpath' },
+  { section: 'tool.ruff', key: 'src' },
+];
+
+/** Extract setuptools/pytest/ruff package roots from a pyproject.toml body. */
+export function parsePythonPackageRootsFromPyproject(text: string, baseDir = ''): string[] {
+  const normalizedBase = normalizePackageRoot(baseDir);
+  const roots = new Set<string>();
+  const sections = splitTomlSections(text);
+  for (const { section, key } of PYPROJECT_PACKAGE_ROOT_KEYS) {
+    const body = sections.get(section.toLowerCase());
+    if (!body) continue;
+    const values = readTomlStringArray(body, key);
+    for (const value of values) {
+      const rawValue = value.trim();
+      if (!rawValue) continue;
+      const root = normalizePackageRoot(rawValue);
+      const resolved = root
+        ? normalizedBase
+          ? `${normalizedBase}/${root}`
+          : root
+        : normalizedBase;
+      if (resolved) roots.add(resolved);
+    }
+  }
+  return [...roots];
+}
+
+function splitTomlSections(text: string): Map<string, string> {
+  const sections = new Map<string, string>();
+  let current: string | null = null;
+  let buf: string[] = [];
+  const flush = () => {
+    if (current) sections.set(current, buf.join('\n'));
+    buf = [];
+  };
+  for (const line of text.split(/\r?\n/)) {
+    // Allow trailing comments: `[tool.setuptools.packages.find] # roots`
+    const header = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
+    if (header) {
+      flush();
+      current = (header[1] ?? '').trim().toLowerCase();
+      continue;
+    }
+    if (current) buf.push(line);
+  }
+  flush();
+  return sections;
+}
+
+function readTomlStringArray(sectionBody: string, key: string): string[] {
+  const keyPattern = new RegExp(`^\\s*${escapeRegExp(key)}\\s*=\\s*\\[([^\\]]*)\\]`, 'im');
+  const match = sectionBody.match(keyPattern);
+  if (!match?.[1]) return [];
+  const values: string[] = [];
+  for (const raw of match[1].matchAll(/["']([^"']+)["']/g)) {
+    if (raw[1]) values.push(raw[1]);
+  }
+  return values;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function collectPythonImportSpecifiers(
+  sourceFiles: readonly { relativePath: string; imports?: readonly ParsedImport[] }[]
+): Set<string> {
+  const specifiers = new Set<string>();
+  for (const file of sourceFiles) {
+    if (!isPythonSourcePath(file.relativePath)) continue;
+    for (const imp of file.imports ?? []) {
+      const specifier = imp.moduleSpecifier;
+      if (!specifier || specifier.startsWith('.') || isPythonStdlibModule(specifier)) continue;
+      if (specifier.includes('.')) {
+        specifiers.add(specifier);
+      }
+      for (const name of imp.importedNames ?? []) {
+        if (!name) continue;
+        specifiers.add(joinPythonSubmoduleSpecifier(specifier, name));
+      }
+    }
+  }
+  return specifiers;
+}
+
+/**
+ * Infer setuptools-style package roots when pyproject is unavailable.
+ * Matches multi-segment import specifiers against file/package suffixes so
+ * repeated package names or unresolved third-party imports do not overstrip.
+ */
+export function inferPythonPackageRoots(
+  sourceFiles: readonly { relativePath: string; imports?: readonly ParsedImport[] }[],
+  candidateFiles: readonly { relativePath: string }[] = sourceFiles
+): string[] {
+  const specifiers = collectPythonImportSpecifiers(sourceFiles);
+  if (specifiers.size === 0) return [];
+
+  const roots = new Set<string>();
+  for (const file of candidateFiles) {
+    if (!isPythonSourcePath(file.relativePath)) continue;
+    let parts = file.relativePath
+      .replace(/\\/g, '/')
+      .replace(/\.py$/i, '')
+      .split('/')
+      .filter(Boolean);
+    if (parts[parts.length - 1] === '__init__') {
+      parts = parts.slice(0, -1);
+    }
+    if (parts.length < 3) continue;
+
+    let matched = false;
+    for (let end = parts.length; end >= 3 && !matched; end--) {
+      for (let start = 1; start <= end - 2; start++) {
+        if (specifiers.has(parts.slice(start, end).join('.'))) {
+          roots.add(parts.slice(0, start).join('/'));
+          matched = true;
+          break;
+        }
+      }
+    }
+  }
+  return [...roots];
+}
+
+function normalizePackageRoot(value: string): string {
+  let root = value.replace(/\\/g, '/').trim();
+  if (root.startsWith('./')) root = root.slice(2);
+  while (root.endsWith('/')) root = root.slice(0, -1);
+  return root === '.' ? '' : root;
+}
+
+function stripPythonPackageRoot(parts: string[], packageRoots: readonly string[]): string[] {
+  if (packageRoots.length === 0 || parts.length === 0) return parts;
+  const path = parts.join('/');
+  const sorted = [...packageRoots]
+    .map(normalizePackageRoot)
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  for (const root of sorted) {
+    if (path === root) return [];
+    if (path.startsWith(`${root}/`)) {
+      return parts.slice(root.split('/').filter(Boolean).length);
+    }
+  }
+  return parts;
+}
+
 /** Container identity for Python: skip a shared src-layout distribution package so layers become peers. */
 export function resolvePythonContainerFromPath(
   relativePath: string,
@@ -95,12 +248,13 @@ export function resolvePythonContainerFromPath(
 }
 
 export function sharedPythonDistributionPackage(
-  sourceFiles: readonly { relativePath: string }[]
+  sourceFiles: readonly { relativePath: string }[],
+  packageRoots: readonly string[] = []
 ): string | null {
   const layersByRoot = new Map<string, Set<string>>();
   for (const file of sourceFiles) {
     if (!isPythonSourcePath(file.relativePath)) continue;
-    const modulePath = modulePathFromPythonFile(file.relativePath);
+    const modulePath = modulePathFromPythonFile(file.relativePath, packageRoots);
     if (!modulePath) continue;
     const parts = modulePath.split('.').filter(Boolean);
     const root = parts[0];
@@ -115,7 +269,10 @@ export function sharedPythonDistributionPackage(
   return layers.size >= 2 ? root : null;
 }
 
-export function modulePathFromPythonFile(relativePath: string): string | null {
+export function modulePathFromPythonFile(
+  relativePath: string,
+  packageRoots: readonly string[] = []
+): string | null {
   const normalized = relativePath.replace(/\\/g, '/');
   if (!normalized.endsWith('.py')) return null;
 
@@ -123,6 +280,8 @@ export function modulePathFromPythonFile(relativePath: string): string | null {
   if (parts[parts.length - 1] === '__init__') {
     parts = parts.slice(0, -1);
   }
+
+  parts = stripPythonPackageRoot(parts, packageRoots);
 
   while (parts.length > 0 && PYTHON_LAYOUT_ROOTS.has(parts[0]!.toLowerCase())) {
     parts.shift();
@@ -243,11 +402,12 @@ function resolvePythonSpecifier(
   relativePath: string,
   moduleSpecifier: string,
   index: Map<string, PythonModuleTarget>,
-  exactOnly = false
+  exactOnly = false,
+  packageRoots: readonly string[] = []
 ): PythonModuleTarget | undefined {
   if (isPythonStdlibModule(moduleSpecifier)) return undefined;
 
-  const currentModule = modulePathFromPythonFile(relativePath);
+  const currentModule = modulePathFromPythonFile(relativePath, packageRoots);
   if (!currentModule) return undefined;
 
   let resolvedSpecifier = moduleSpecifier;
@@ -264,9 +424,10 @@ function resolvePythonSpecifier(
 export function resolvePythonImport(
   relativePath: string,
   moduleSpecifier: string,
-  index: Map<string, PythonModuleTarget>
+  index: Map<string, PythonModuleTarget>,
+  packageRoots: readonly string[] = []
 ): PythonModuleTarget | undefined {
-  return resolvePythonSpecifier(relativePath, moduleSpecifier, index, false);
+  return resolvePythonSpecifier(relativePath, moduleSpecifier, index, false, packageRoots);
 }
 
 function joinPythonSubmoduleSpecifier(baseSpecifier: string, importedName: string): string {
@@ -279,7 +440,8 @@ function joinPythonSubmoduleSpecifier(baseSpecifier: string, importedName: strin
 function resolvePythonImportTargets(
   relativePath: string,
   imp: ParsedImport,
-  index: Map<string, PythonModuleTarget>
+  index: Map<string, PythonModuleTarget>,
+  packageRoots: readonly string[] = []
 ): PythonModuleTarget[] {
   if (isPythonStdlibModule(imp.moduleSpecifier)) return [];
 
@@ -288,7 +450,7 @@ function resolvePythonImportTargets(
     const seen = new Set<string>();
     for (const name of imp.importedNames) {
       const candidate = joinPythonSubmoduleSpecifier(imp.moduleSpecifier, name);
-      const target = resolvePythonSpecifier(relativePath, candidate, index, true);
+      const target = resolvePythonSpecifier(relativePath, candidate, index, true, packageRoots);
       if (!target) continue;
       const key = `${target.containerId}/${target.componentId}/${target.fileEntityRef ?? ''}`;
       if (seen.has(key)) continue;
@@ -298,22 +460,76 @@ function resolvePythonImportTargets(
     if (matched.length > 0) return matched;
   }
 
-  const fallback = resolvePythonImport(relativePath, imp.moduleSpecifier, index);
+  const fallback = resolvePythonImport(relativePath, imp.moduleSpecifier, index, packageRoots);
   return fallback ? [fallback] : [];
+}
+
+function isPathUnderPackageRoot(relativePath: string, normalizedRoots: readonly string[]): boolean {
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\.\//, '');
+  return normalizedRoots.some(root => normalized === root || normalized.startsWith(`${root}/`));
+}
+
+/**
+ * Merge pyproject roots with import-based inference.
+ * Explicit roots only apply when they actually prefix a scanned Python file,
+ * and inference fills in roots for uncovered files so a root-level `src` entry
+ * cannot block nested `where` layouts.
+ */
+export function resolvePythonPackageRoots(
+  sourceFiles: readonly { relativePath: string; imports?: readonly ParsedImport[] }[],
+  explicitRoots: readonly string[] = []
+): string[] {
+  const applicableExplicit = [
+    ...new Set(
+      explicitRoots
+        .map(normalizePackageRoot)
+        .filter(Boolean)
+        .filter(root =>
+          sourceFiles.some(
+            file =>
+              isPythonSourcePath(file.relativePath) &&
+              isPathUnderPackageRoot(file.relativePath, [root])
+          )
+        )
+    ),
+  ];
+  if (applicableExplicit.length === 0) {
+    return inferPythonPackageRoots(sourceFiles);
+  }
+
+  const uncovered = sourceFiles.filter(
+    file =>
+      isPythonSourcePath(file.relativePath) &&
+      !isPathUnderPackageRoot(file.relativePath, applicableExplicit)
+  );
+  if (uncovered.length === 0) {
+    return applicableExplicit;
+  }
+
+  return [...new Set([...applicableExplicit, ...inferPythonPackageRoots(sourceFiles, uncovered)])];
+}
+
+function resolvePackageRootsForFiles(
+  sourceFiles: ParsedSourceFile[],
+  explicitRoots?: readonly string[]
+): string[] {
+  return resolvePythonPackageRoots(sourceFiles, explicitRoots ?? []);
 }
 
 export function buildPythonModuleIndex(
   sourceFiles: ParsedSourceFile[],
   resolveOptions: ResolveContainerOptions,
-  filepathToFileEntityRef?: ReadonlyMap<string, string>
+  filepathToFileEntityRef?: ReadonlyMap<string, string>,
+  packageRoots?: readonly string[]
 ): Map<string, PythonModuleTarget> {
   const index = new Map<string, PythonModuleTarget>();
-  const distributionPackage = sharedPythonDistributionPackage(sourceFiles);
+  const roots = resolvePackageRootsForFiles(sourceFiles, packageRoots);
+  const distributionPackage = sharedPythonDistributionPackage(sourceFiles, roots);
 
   for (const file of sourceFiles) {
     if (!isPythonSourcePath(file.relativePath)) continue;
 
-    const modulePath = modulePathFromPythonFile(file.relativePath);
+    const modulePath = modulePathFromPythonFile(file.relativePath, roots);
     if (!modulePath) continue;
 
     const componentIdentity = resolvePythonComponent(file.relativePath, file.baseName);
@@ -358,7 +574,8 @@ export function extractPythonDependencies(
   sourceFiles: ParsedSourceFile[],
   componentNodesMap: Map<string, SystemNode>,
   resolveOptions: ResolveContainerOptions,
-  filepathToFileEntityRef?: ReadonlyMap<string, string>
+  filepathToFileEntityRef?: ReadonlyMap<string, string>,
+  packageRoots?: readonly string[]
 ): {
   componentDependencies: SystemDependency[];
   containerDependencies: SystemDependency[];
@@ -367,8 +584,14 @@ export function extractPythonDependencies(
   const componentDependencies: SystemDependency[] = [];
   const containerDependencies: SystemDependency[] = [];
   const fileLevelDependencies: SystemDependency[] = [];
-  const moduleIndex = buildPythonModuleIndex(sourceFiles, resolveOptions, filepathToFileEntityRef);
-  const distributionPackage = sharedPythonDistributionPackage(sourceFiles);
+  const roots = resolvePackageRootsForFiles(sourceFiles, packageRoots);
+  const moduleIndex = buildPythonModuleIndex(
+    sourceFiles,
+    resolveOptions,
+    filepathToFileEntityRef,
+    roots
+  );
+  const distributionPackage = sharedPythonDistributionPackage(sourceFiles, roots);
 
   for (const file of sourceFiles) {
     if (!isPythonSourcePath(file.relativePath)) continue;
@@ -388,7 +611,7 @@ export function extractPythonDependencies(
     const fromFileRef = filepathToFileEntityRef?.get(file.relativePath);
 
     for (const imp of file.imports) {
-      for (const target of resolvePythonImportTargets(file.relativePath, imp, moduleIndex)) {
+      for (const target of resolvePythonImportTargets(file.relativePath, imp, moduleIndex, roots)) {
         const toComponent = componentNodesMap.get(
           componentMapKey(target.containerId, target.componentId)
         );
