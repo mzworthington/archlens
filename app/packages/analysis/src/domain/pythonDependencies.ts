@@ -72,23 +72,65 @@ export function isPythonSourcePath(relativePath: string): boolean {
   return relativePath.replace(/\\/g, '/').toLowerCase().endsWith('.py');
 }
 
+const PYPROJECT_PACKAGE_ROOT_KEYS: ReadonlyArray<{
+  section: string;
+  key: string;
+}> = [
+  { section: 'tool.setuptools.packages.find', key: 'where' },
+  { section: 'tool.pytest.ini_options', key: 'pythonpath' },
+  { section: 'tool.ruff', key: 'src' },
+];
+
 /** Extract setuptools/pytest/ruff package roots from a pyproject.toml body. */
 export function parsePythonPackageRootsFromPyproject(text: string): string[] {
   const roots = new Set<string>();
-  const arrayBlocks = [
-    /\[tool\.setuptools\.packages\.find\][\s\S]*?where\s*=\s*\[([^\]]*)\]/i,
-    /\[tool\.pytest\.ini_options\][\s\S]*?pythonpath\s*=\s*\[([^\]]*)\]/i,
-    /\[tool\.ruff\][\s\S]*?src\s*=\s*\[([^\]]*)\]/i,
-  ];
-  for (const pattern of arrayBlocks) {
-    const match = text.match(pattern);
-    if (!match?.[1]) continue;
-    for (const raw of match[1].matchAll(/["']([^"']+)["']/g)) {
-      const root = normalizePackageRoot(raw[1] ?? '');
+  const sections = splitTomlSections(text);
+  for (const { section, key } of PYPROJECT_PACKAGE_ROOT_KEYS) {
+    const body = sections.get(section.toLowerCase());
+    if (!body) continue;
+    const values = readTomlStringArray(body, key);
+    for (const value of values) {
+      const root = normalizePackageRoot(value);
       if (root) roots.add(root);
     }
   }
   return [...roots];
+}
+
+function splitTomlSections(text: string): Map<string, string> {
+  const sections = new Map<string, string>();
+  let current: string | null = null;
+  let buf: string[] = [];
+  const flush = () => {
+    if (current) sections.set(current, buf.join('\n'));
+    buf = [];
+  };
+  for (const line of text.split(/\r?\n/)) {
+    const header = line.match(/^\s*\[([^\]]+)\]\s*$/);
+    if (header) {
+      flush();
+      current = (header[1] ?? '').trim().toLowerCase();
+      continue;
+    }
+    if (current) buf.push(line);
+  }
+  flush();
+  return sections;
+}
+
+function readTomlStringArray(sectionBody: string, key: string): string[] {
+  const keyPattern = new RegExp(`^\\s*${escapeRegExp(key)}\\s*=\\s*\\[([^\\]]*)\\]`, 'im');
+  const match = sectionBody.match(keyPattern);
+  if (!match?.[1]) return [];
+  const values: string[] = [];
+  for (const raw of match[1].matchAll(/["']([^"']+)["']/g)) {
+    if (raw[1]) values.push(raw[1]);
+  }
+  return values;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
@@ -134,7 +176,10 @@ export function inferPythonPackageRoots(
 }
 
 function normalizePackageRoot(value: string): string {
-  return value.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '').trim();
+  let root = value.replace(/\\/g, '/').trim();
+  if (root.startsWith('./')) root = root.slice(2);
+  while (root.endsWith('/')) root = root.slice(0, -1);
+  return root;
 }
 
 function stripPythonPackageRoot(parts: string[], packageRoots: readonly string[]): string[] {
