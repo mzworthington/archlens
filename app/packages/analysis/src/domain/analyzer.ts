@@ -24,6 +24,7 @@ import type { FileMetrics } from '../forensics/types';
 import { applyExternalDependenciesPass } from '../writers/externalDependenciesPass';
 import { discoverCsprojFiles } from './discoverCsprojFiles';
 import { buildWorkspacePackageEntryIndex, buildWorkspacePackageIndex } from './workspacePackages';
+import { parsePythonPackageRootsFromPyproject } from './pythonDependencies';
 export interface CodebaseAnalyzerDependencies {
   parser: CodebaseParserPort;
   fileSystem: AnalysisFileSystemPort;
@@ -286,10 +287,17 @@ export class CodebaseAnalyzer {
         sourcePaths,
         resolveOptions
       );
+      const pyprojectText = this.deps.fileSystem.readText(
+        this.deps.fileSystem.getAbsolutePath(cwd, 'pyproject.toml')
+      );
+      const pythonPackageRoots = pyprojectText
+        ? parsePythonPackageRootsFromPyproject(pyprojectText)
+        : undefined;
       const extractor = new ModelExtractor(parentRef, {
         ...resolveOptions,
         workspacePackageIndex,
         workspacePackageEntryIndex,
+        ...(pythonPackageRoots && pythonPackageRoots.length > 0 ? { pythonPackageRoots } : {}),
       });
       const {
         componentNodesMap,

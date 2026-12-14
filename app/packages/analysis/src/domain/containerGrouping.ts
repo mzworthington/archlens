@@ -36,6 +36,11 @@ export type ResolveContainerOptions = {
    * Maps container id to its package entry component slug (usually `index` from `src/index.ts`).
    */
   workspacePackageEntryIndex?: ReadonlyMap<string, string>;
+  /**
+   * Setuptools/pytest/ruff package roots from pyproject (`where` / `pythonpath` / `src`).
+   * When omitted, Python analysis infers roots from importable top-level packages.
+   */
+  pythonPackageRoots?: readonly string[];
 };
 
 /**

@@ -59,7 +59,8 @@ export class ModelExtractor {
       sourceFiles,
       componentNodesMap,
       this.resolveOptions,
-      filepathToFileEntityRef
+      filepathToFileEntityRef,
+      this.resolveOptions.pythonPackageRoots
     );
     componentDependencies.push(...pythonDeps.componentDependencies);
     mergeContainerDependencies(containerDependencies, pythonDeps.containerDependencies);

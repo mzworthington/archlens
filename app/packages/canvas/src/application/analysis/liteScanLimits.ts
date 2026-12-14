@@ -33,6 +33,7 @@ const LITE_SCAN_METADATA_FILES = new Set([
   'package.json',
   'pnpm-workspace.yaml',
   'Cargo.toml',
+  'pyproject.toml',
 ]);
 /** Metadata has its own budget so manifests cannot crowd out source files. */
 export const LITE_SCAN_MAX_METADATA_FILES = 100;
@@ -138,7 +139,9 @@ export function liteScanIacPriority(relativePath: string): number {
 /** Prefer root manifests over nested package.json copies when metadata is capped. */
 export function liteScanMetadataPriority(relativePath: string): number {
   const path = relativePath.replace(/\\/g, '/');
-  if (path === 'package.json' || path === 'pnpm-workspace.yaml') return 0;
+  if (path === 'package.json' || path === 'pnpm-workspace.yaml' || path === 'pyproject.toml') {
+    return 0;
+  }
   if (!path.includes('/')) return 1;
   return 2;
 }
