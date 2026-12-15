@@ -254,6 +254,7 @@ async function reviewWorkspaceScan(
       outputDir,
       files: parsed,
       sourceTexts,
+      forensics: host.forensicsSettings(),
     });
     const plan = blueprintWritePlan({
       root: blueprintsRoot,

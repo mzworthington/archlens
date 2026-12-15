@@ -33,7 +33,15 @@ describe('marketplace pre-release', () => {
       };
       views?: Record<string, { id: string; name: string }[]>;
       configuration: {
-        properties: Record<string, { type: string; default: boolean | string }>;
+        properties: Record<
+          string,
+          {
+            type: string;
+            default: boolean | string | number;
+            minimum?: number;
+            description?: string;
+          }
+        >;
       };
     };
     capabilities: {
@@ -107,6 +115,22 @@ describe('marketplace pre-release', () => {
     expect(manifest.capabilities.untrustedWorkspaces.description).toBe(
       'ArchLens does not read this folder until the workspace is trusted.'
     );
+  });
+
+  it('offers opt-in git forensics with a lookback window defaulting to off', () => {
+    expect(manifest.contributes.configuration.properties['archlens.forensics.enabled']).toEqual({
+      type: 'boolean',
+      default: false,
+      description:
+        'When generating a diagram, attach git-backed hotspot forensics. Off by default so generate stays fast.',
+    });
+    expect(manifest.contributes.configuration.properties['archlens.forensics.sinceDays']).toEqual({
+      type: 'number',
+      default: 365,
+      minimum: 1,
+      description:
+        'Git lookback window in days used when forensics is enabled. Shorter windows finish faster.',
+    });
   });
 
   it('writes blueprint files only from the review host', () => {

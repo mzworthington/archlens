@@ -12,6 +12,29 @@ import type { GitCommit } from '@archlens/core/forensics';
 
 const execFileAsync = promisify(execFile);
 const RECORD_SEP = '\x1e';
+const DEFAULT_FORENSICS_SINCE_DAYS = 365;
+
+export interface ForensicsSettings {
+  readonly enabled: boolean;
+  readonly sinceDays: number;
+}
+
+/** Resolve editor forensics settings. Disabled by default so generate stays fast. */
+export function resolveForensicsSettings(input: {
+  readonly enabled?: unknown;
+  readonly sinceDays?: unknown;
+}): ForensicsSettings {
+  const enabled = input.enabled === true;
+  const raw =
+    typeof input.sinceDays === 'number'
+      ? input.sinceDays
+      : typeof input.sinceDays === 'string'
+        ? Number(input.sinceDays)
+        : DEFAULT_FORENSICS_SINCE_DAYS;
+  const sinceDays =
+    Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_FORENSICS_SINCE_DAYS;
+  return { enabled, sinceDays };
+}
 
 /** Parse `git log` records produced by {@link readGitCommits}. */
 export function parseGitLog(stdout: string): GitCommit[] {
@@ -103,7 +126,10 @@ function readSourceTexts(root: string, relativePaths: readonly string[]): Map<st
 export async function collectWorkspaceFileMetrics(
   root: string,
   files: readonly ParsedSourceFile[],
-  options?: { readonly sourceTexts?: ReadonlyMap<string, string> }
+  options?: {
+    readonly sourceTexts?: ReadonlyMap<string, string>;
+    readonly sinceDays?: number;
+  }
 ): Promise<Map<string, FileMetrics>> {
   if (files.length === 0 || !fs.existsSync(path.join(root, '.git'))) {
     return new Map();
@@ -120,6 +146,10 @@ export async function collectWorkspaceFileMetrics(
     options?.sourceTexts && options.sourceTexts.size > 0
       ? fillMissingSourceTexts(root, paths, options.sourceTexts)
       : readSourceTexts(root, paths);
+  const sinceDays = resolveForensicsSettings({
+    enabled: true,
+    sinceDays: options?.sinceDays,
+  }).sinceDays;
 
   return collectFileMetricsFromPorts(
     {
@@ -141,7 +171,7 @@ export async function collectWorkspaceFileMetrics(
       },
       reporters: [],
     },
-    { rootPath: root, explicitPaths: paths }
+    { rootPath: root, explicitPaths: paths, options: { sinceDays } }
   );
 }
 

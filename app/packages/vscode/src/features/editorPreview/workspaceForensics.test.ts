@@ -5,7 +5,29 @@ import path from 'node:path';
 import { countLocAndSloc } from '@archlens/core/forensics';
 import type { ParsedSourceFile } from '@archlens/analysis/types';
 import { describe, expect, it } from 'vitest';
-import { collectWorkspaceFileMetrics, parseGitLog } from './workspaceForensics';
+import {
+  collectWorkspaceFileMetrics,
+  parseGitLog,
+  resolveForensicsSettings,
+} from './workspaceForensics';
+
+describe('resolveForensicsSettings', () => {
+  it('defaults forensics off with a 365-day lookback', () => {
+    expect(resolveForensicsSettings({})).toEqual({ enabled: false, sinceDays: 365 });
+  });
+
+  it('turns forensics on and clamps lookback to whole days', () => {
+    expect(resolveForensicsSettings({ enabled: true, sinceDays: 90.8 })).toEqual({
+      enabled: true,
+      sinceDays: 90,
+    });
+  });
+
+  it('rejects non-positive lookbacks', () => {
+    expect(resolveForensicsSettings({ enabled: true, sinceDays: 0 }).sinceDays).toBe(365);
+    expect(resolveForensicsSettings({ enabled: true, sinceDays: -3 }).sinceDays).toBe(365);
+  });
+});
 
 describe('parseGitLog', () => {
   it('reads --name-only path lists without lineStats', () => {
