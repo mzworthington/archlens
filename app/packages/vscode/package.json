@@ -133,6 +133,17 @@
           "enum": ["light", "system"],
           "default": "light",
           "description": "Map appearance. Light is the default. System follows the operating system appearance."
+        },
+        "archlens.forensics.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "When generating a diagram, attach git-backed hotspot forensics. Off by default so generate stays fast."
+        },
+        "archlens.forensics.sinceDays": {
+          "type": "number",
+          "default": 365,
+          "minimum": 1,
+          "description": "Git lookback window in days used when forensics is enabled. Shorter windows finish faster."
         }
       }
     }

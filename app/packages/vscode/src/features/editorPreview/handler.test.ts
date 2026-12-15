@@ -111,6 +111,7 @@ function host(input: {
       calls.push('read-setting');
       return input.enabled ?? false;
     },
+    forensicsSettings: () => ({ enabled: false, sinceDays: 365 }),
     selectedPath: () => input.selectedPath,
     selectedFolder: () => input.selectedFolder,
     hintPath: () => input.hintPath,

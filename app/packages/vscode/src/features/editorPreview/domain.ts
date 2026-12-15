@@ -64,3 +64,4 @@ export {
   systemsInBlueprints,
   workspaceRootForSelection,
 } from './workspaceScan';
+export { resolveForensicsSettings } from './workspaceForensics';

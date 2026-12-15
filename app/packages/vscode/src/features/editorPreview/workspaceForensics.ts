@@ -12,8 +12,32 @@ import type { GitCommit } from '@archlens/core/forensics';
 
 const execFileAsync = promisify(execFile);
 const RECORD_SEP = '\x1e';
+const DEFAULT_FORENSICS_SINCE_DAYS = 365;
 
-function parseGitLog(stdout: string): GitCommit[] {
+export interface ForensicsSettings {
+  readonly enabled: boolean;
+  readonly sinceDays: number;
+}
+
+/** Resolve editor forensics settings. Disabled by default so generate stays fast. */
+export function resolveForensicsSettings(input: {
+  readonly enabled?: unknown;
+  readonly sinceDays?: unknown;
+}): ForensicsSettings {
+  const enabled = input.enabled === true;
+  const raw =
+    typeof input.sinceDays === 'number'
+      ? input.sinceDays
+      : typeof input.sinceDays === 'string'
+        ? Number(input.sinceDays)
+        : DEFAULT_FORENSICS_SINCE_DAYS;
+  const sinceDays =
+    Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_FORENSICS_SINCE_DAYS;
+  return { enabled, sinceDays };
+}
+
+/** Parse `git log` records produced by {@link readGitCommits}. */
+export function parseGitLog(stdout: string): GitCommit[] {
   const commits: GitCommit[] = [];
   for (const record of stdout.split(RECORD_SEP)) {
     if (!record) continue;
@@ -45,12 +69,25 @@ function parseGitLog(stdout: string): GitCommit[] {
       }
     }
     if (paths.length > 0) {
-      commits.push({ hash, authorEmail, authorDate, paths, lineStats });
+      commits.push({
+        hash,
+        authorEmail,
+        authorDate,
+        paths,
+        ...(Object.keys(lineStats).length > 0 ? { lineStats } : {}),
+      });
     }
   }
   return commits;
 }
 
+/**
+ * Load non-merge commits for forensics.
+ *
+ * Uses `--name-only` instead of `--numstat`: on ArchLens-sized repos numstat
+ * dominates generate time (~10s) while hotspot scoring already falls back to
+ * commit-touch churn when lineStats are absent.
+ */
 async function readGitCommits(root: string, sinceDays: number): Promise<GitCommit[]> {
   if (!fs.existsSync(path.join(root, '.git'))) return [];
   try {
@@ -64,7 +101,7 @@ async function readGitCommits(root: string, sinceDays: number): Promise<GitCommi
         '--no-merges',
         `--since=${sinceDate}`,
         `--format=${RECORD_SEP}%H%n%ae%n%aI`,
-        '--numstat',
+        '--name-only',
       ],
       { cwd: root, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }
     );
@@ -88,7 +125,11 @@ function readSourceTexts(root: string, relativePaths: readonly string[]): Map<st
 
 export async function collectWorkspaceFileMetrics(
   root: string,
-  files: readonly ParsedSourceFile[]
+  files: readonly ParsedSourceFile[],
+  options?: {
+    readonly sourceTexts?: ReadonlyMap<string, string>;
+    readonly sinceDays?: number;
+  }
 ): Promise<Map<string, FileMetrics>> {
   if (files.length === 0 || !fs.existsSync(path.join(root, '.git'))) {
     return new Map();
@@ -101,12 +142,22 @@ export async function collectWorkspaceFileMetrics(
   const paths = [...byRelative.keys()];
   if (paths.length === 0) return new Map();
 
+  const sourceTexts =
+    options?.sourceTexts && options.sourceTexts.size > 0
+      ? fillMissingSourceTexts(root, paths, options.sourceTexts)
+      : readSourceTexts(root, paths);
+  const sinceDays = resolveForensicsSettings({
+    enabled: true,
+    sinceDays: options?.sinceDays,
+  }).sinceDays;
+
   return collectFileMetricsFromPorts(
     {
       fileLister: { listSourceFiles: async () => paths },
-      complexity: new ContentComplexityAdapter(readSourceTexts(root, paths)),
+      complexity: new ContentComplexityAdapter(sourceTexts),
       gitHistory: {
-        loadHistory: async (rootPath, options) => readGitCommits(rootPath, options.sinceDays),
+        loadHistory: async (rootPath, historyOptions) =>
+          readGitCommits(rootPath, historyOptions.sinceDays),
       },
       importGraph: {
         extractImports: async targetPaths => {
@@ -120,6 +171,26 @@ export async function collectWorkspaceFileMetrics(
       },
       reporters: [],
     },
-    { rootPath: root, explicitPaths: paths }
+    { rootPath: root, explicitPaths: paths, options: { sinceDays } }
   );
+}
+
+/** Prefer in-memory texts from the generate pass; fill gaps from disk. */
+function fillMissingSourceTexts(
+  root: string,
+  relativePaths: readonly string[],
+  provided: ReadonlyMap<string, string>
+): Map<string, string> {
+  const files = new Map<string, string>();
+  const missing: string[] = [];
+  for (const relativePath of relativePaths) {
+    const text = provided.get(relativePath);
+    if (text !== undefined) files.set(relativePath, text);
+    else missing.push(relativePath);
+  }
+  if (missing.length === 0) return files;
+  for (const [relativePath, text] of readSourceTexts(root, missing)) {
+    files.set(relativePath, text);
+  }
+  return files;
 }

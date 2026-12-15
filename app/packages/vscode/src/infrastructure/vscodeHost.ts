@@ -8,6 +8,7 @@ import { readVisibleDiagram, setSessionHotspots } from './diagramSession';
 import type { FileUri, OpenDocument, VsCodeHostLike } from './vscodeTypes';
 import {
   configuredBlueprintsFolder,
+  configuredForensicsSettings,
   listBlueprintFiles,
   panelPainters,
   postMapBusy,
@@ -48,6 +49,7 @@ export async function createEditorHost<Uri extends FileUri>(
   return {
     isTrusted: () => api.workspace.isTrusted,
     generateEnabled: () => true,
+    forensicsSettings: () => configuredForensicsSettings(api),
     selectedPath: () => selection.filePath,
     selectedFolder: () => selection.folderPath,
     hintPath: () => selection.hintPath,

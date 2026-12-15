@@ -8,6 +8,7 @@ import {
   isInsideEditorPath,
   NO_LOWER_COPY,
   readableBlueprint,
+  resolveForensicsSettings,
   safeBlueprintsFolder,
   sameEditorPath,
   blueprintRelativeKey,
@@ -62,6 +63,16 @@ export function configuredBlueprintsFolder<Uri extends FileUri>(api: VsCodeLike<
     .getConfiguration('archlens')
     .get('blueprintsFolder', 'blueprints');
   return safeBlueprintsFolder(configured);
+}
+
+export function configuredForensicsSettings<Uri extends FileUri>(
+  api: VsCodeLike<Uri>
+): { enabled: boolean; sinceDays: number } {
+  const section = api.workspace.getConfiguration('archlens');
+  return resolveForensicsSettings({
+    enabled: section.get('forensics.enabled', false),
+    sinceDays: section.get('forensics.sinceDays', 365),
+  });
 }
 
 export async function listBlueprintFiles<Uri extends FileUri>(

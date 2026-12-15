@@ -46,9 +46,16 @@ export type ScanScopeChoice = 'workspace' | 'folder' | 'custom' | 'escape';
 export type ScanOutcome = 'ready' | 'cancelled' | 'failed';
 export type ReviewChoice = 'keep' | 'write' | 'escape';
 
+export interface ForensicsHostSettings {
+  readonly enabled: boolean;
+  readonly sinceDays: number;
+}
+
 export interface EditorHost {
   isTrusted(): boolean;
   generateEnabled(): boolean;
+  /** Git hotspot forensics during generate. Off by default. */
+  forensicsSettings(): ForensicsHostSettings;
   selectedPath(): string | undefined;
   selectedFolder(): string | undefined;
   /** Path of the focused editor when the command was not aimed at a file or folder. */

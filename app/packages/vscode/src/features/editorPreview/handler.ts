@@ -241,11 +241,20 @@ async function reviewWorkspaceScan(
       if (content === null) continue;
       sources.push({ path: file, content });
     }
+    const parsed = await parseWorkspaceSources(workspaceRoot, sources);
+    const contentByAbsolute = new Map(sources.map(source => [source.path, source.content]));
+    const sourceTexts = new Map<string, string>();
+    for (const file of parsed) {
+      const content = contentByAbsolute.get(file.filePath);
+      if (content !== undefined) sourceTexts.set(file.relativePath, content);
+    }
     const outputDir = `${trimTrailingSeparators(blueprintsRoot)}/${host.blueprintsFolder()}`;
     const analyzed = await analyzeWorkspace({
       root: workspaceRoot,
       outputDir,
-      files: await parseWorkspaceSources(workspaceRoot, sources),
+      files: parsed,
+      sourceTexts,
+      forensics: host.forensicsSettings(),
     });
     const plan = blueprintWritePlan({
       root: blueprintsRoot,

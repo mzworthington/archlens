@@ -7,7 +7,7 @@ import type { FileMetrics } from '@archlens/analysis/forensics';
 import type { AnalysisFileSystemPort, LoggerPort } from '@archlens/analysis/ports';
 import type { ParsedSourceFile } from '@archlens/analysis/types';
 import { trimTrailingSeparators } from './copyConstants';
-import { collectWorkspaceFileMetrics } from './workspaceForensics';
+import { collectWorkspaceFileMetrics, type ForensicsSettings } from './workspaceForensics';
 
 type BlueprintRepoConfig = {
   context?: unknown;
@@ -44,6 +44,10 @@ export async function analyzeWorkspace(input: {
   outputDir: string;
   files: readonly ParsedSourceFile[];
   forensicsByPath?: ReadonlyMap<string, FileMetrics>;
+  /** Repo-relative path → source text already loaded for tree-sitter. */
+  sourceTexts?: ReadonlyMap<string, string>;
+  /** When omitted or disabled, generate skips git forensics. */
+  forensics?: ForensicsSettings;
 }): Promise<{ path: string; content: string }[]> {
   const fileSystem = new CaptureFileSystem(input.root);
   const config = readRepoBlueprintConfig(fileSystem, input.root);
@@ -74,7 +78,13 @@ export async function analyzeWorkspace(input: {
       ? config.context.trim().toLowerCase()
       : workspaceName(input.root);
   const forensicsByPath =
-    input.forensicsByPath ?? (await collectWorkspaceFileMetrics(input.root, input.files));
+    input.forensicsByPath ??
+    (input.forensics?.enabled
+      ? await collectWorkspaceFileMetrics(input.root, input.files, {
+          ...(input.sourceTexts ? { sourceTexts: input.sourceTexts } : {}),
+          sinceDays: input.forensics.sinceDays,
+        })
+      : new Map());
   const discovered = await analyzer.runAnalysis(
     contextName,
     input.outputDir,
