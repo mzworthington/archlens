@@ -99,6 +99,20 @@ describe('architecture map panel', () => {
     expect(html).not.toContain('<article');
   });
 
+  it('shows a wait cursor while the canvas script boots', () => {
+    const html = renderCanvasShell({
+      yaml: 'name: Checkout API\n',
+      hotspots: false,
+      nonce: 'nonce-1',
+      scriptSrc: 'https://webview/canvas-preview.js',
+      styleSrc: 'https://webview/canvas-preview.css',
+      cspSource: 'https://webview',
+    });
+
+    expect(html).toMatch(/<html[^>]*class="archlens-busy"/);
+    expect(html).toContain('html.archlens-busy, html.archlens-busy * { cursor: wait !important; }');
+  });
+
   it('opens in light mode and can follow the system appearance', () => {
     const light = renderCanvasShell({
       yaml: 'name: Checkout API\n',

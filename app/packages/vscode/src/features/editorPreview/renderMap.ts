@@ -321,10 +321,11 @@ document.addEventListener('pointerdown', (event) => {
 }, true);
 </script>`;
   return `<!DOCTYPE html>
-<html lang="en" data-theme="${colorTheme}">
+<html lang="en" data-theme="${colorTheme}" class="archlens-busy">
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src${csp} data: blob:; style-src${csp} 'unsafe-inline' https://fonts.googleapis.com; font-src${csp} https://fonts.gstatic.com; script-src 'nonce-${escapeHtml(input.nonce)}'${csp};" />
+<style id="archlens-busy-cursor">html.archlens-busy, html.archlens-busy * { cursor: wait !important; }</style>
 <link rel="stylesheet" href="${escapeHtml(input.styleSrc)}" />
 <title>Architecture map</title>
 <style>html,body,#root{height:100%;margin:0;} .react-flow__node,.react-flow__node *,.react-flow__pane,.react-flow__edge{user-select:none;-webkit-user-drag:none;touch-action:none;}</style>

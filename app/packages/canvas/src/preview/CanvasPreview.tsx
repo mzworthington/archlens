@@ -158,6 +158,7 @@ export function CanvasPreview({
         return;
       }
       if (data.type !== 'show' || typeof data.yaml !== 'string') return;
+      setHostBusy(false);
       const focusRef =
         typeof data.focusEntityRef === 'string' && data.focusEntityRef.length > 0
           ? data.focusEntityRef

@@ -163,6 +163,35 @@ describe('canvas preview', () => {
     });
   });
 
+  it('hands the cursor from the host to the layout once the next diagram arrives', async () => {
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'busy', busy: true },
+          origin: window.location.origin,
+        })
+      );
+    });
+    await waitFor(() => {
+      expect(document.documentElement).toHaveClass('archlens-busy');
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'show', yaml: blueprint.replace('name: Billing\n', 'name: Ledger\n') },
+          origin: window.location.origin,
+        })
+      );
+    });
+    await waitFor(() => {
+      expect(document.documentElement).not.toHaveClass('archlens-busy');
+    });
+  });
+
   it('shows explorer while hiding the site header and ChaosLens controls', async () => {
     render(<CanvasPreview yaml={blueprint} />);
 

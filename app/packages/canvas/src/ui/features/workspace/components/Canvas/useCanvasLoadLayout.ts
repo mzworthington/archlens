@@ -22,8 +22,10 @@ export function useCanvasLoadLayout(
     persistToSchema?: boolean;
     recordHistory?: boolean;
     engine?: import('../../../../../core').LayoutEngineId;
-  }) => Promise<void>
+  }) => Promise<void>,
+  options: { layoutEveryLoad?: boolean } = {}
 ): void {
+  const layoutEveryLoad = options.layoutEveryLoad === true;
   const { fitView, setViewport } = useReactFlow();
   const fitViewRef = useRef(fitView);
   const setViewportRef = useRef(setViewport);
@@ -71,8 +73,9 @@ export function useCanvasLoadLayout(
     const run = async () => {
       const { schema, currentFilePath: activePath } = useBlueprintStore.getState();
       const fingerprint = schemaLayoutFingerprint(schema);
-      const needsLayout =
-        shouldAutoLayoutOnLoad(schema) && !hasSessionLayout(activePath, fingerprint);
+      const needsLayout = layoutEveryLoad
+        ? schema.nodes.length > 0
+        : shouldAutoLayoutOnLoad(schema) && !hasSessionLayout(activePath, fingerprint);
 
       let layoutStarted = false;
       let fittedAfterLayout = false;
@@ -127,5 +130,5 @@ export function useCanvasLoadLayout(
 
     void run();
     return () => controller.abort();
-  }, [currentFilePath, layoutSessionId, applyClientLayout]);
+  }, [currentFilePath, layoutSessionId, applyClientLayout, layoutEveryLoad]);
 }

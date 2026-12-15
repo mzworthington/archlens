@@ -36,11 +36,11 @@ dependencies:
     type: direct-call
 `;
 
-function LoadLayoutProbe() {
+function LoadLayoutProbe({ layoutEveryLoad = false }: { layoutEveryLoad?: boolean }) {
   const applyClientLayout = useBlueprintStore(s => s.applyClientLayout);
   const currentFilePath = useBlueprintStore(s => s.currentFilePath);
   const layoutSessionId = useBlueprintStore(s => s.layoutSessionId);
-  useCanvasLoadLayout(currentFilePath, layoutSessionId, applyClientLayout);
+  useCanvasLoadLayout(currentFilePath, layoutSessionId, applyClientLayout, { layoutEveryLoad });
   return null;
 }
 
@@ -90,5 +90,22 @@ describe('useCanvasLoadLayout', () => {
       .getState()
       .nodes.map(node => `${node.position.x},${node.position.y}`);
     expect(positions.sort()).toEqual(['320,80', '40,80', '600,80'].sort());
+  });
+
+  it('re-runs the dagre layout on every load when saved positions are stacked', async () => {
+    const stacked = yaml
+      .replace('name: Domain', 'name: Domain\n    position:\n      x: 120\n      y: 120')
+      .replace('name: Adapters', 'name: Adapters\n    position:\n      x: 120\n      y: 121')
+      .replace('name: Compose', 'name: Compose\n    position:\n      x: 121\n      y: 120');
+    useBlueprintStore.getState().importYaml(stacked);
+    const beforeFit = useBlueprintStore.getState().fitViewRequestId;
+
+    render(<LoadLayoutProbe layoutEveryLoad />);
+
+    await waitFor(() => {
+      const ys = useBlueprintStore.getState().nodes.map(node => node.position.y);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(200);
+      expect(useBlueprintStore.getState().fitViewRequestId).toBeGreaterThan(beforeFit);
+    });
   });
 });

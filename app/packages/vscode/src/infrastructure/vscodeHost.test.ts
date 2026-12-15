@@ -250,6 +250,13 @@ function editor(input: {
     copied,
     patterns,
     send: (message: unknown) => panels.at(-1)?.onMessage?.(message),
+    lastShow: () =>
+      [...posted]
+        .reverse()
+        .find(
+          (message): message is { type: 'show'; yaml: string; hotspots: boolean } =>
+            (message as { type?: string }).type === 'show'
+        ),
     save: (path: string, content: string) => {
       onSave?.({ uri: { fsPath: path }, getText: () => content });
     },
@@ -333,7 +340,7 @@ describe('editor host', () => {
 
     expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:1']);
     expect(fake.calls.some(call => call.startsWith('text:'))).toBe(false);
-    expect(fake.html).toHaveLength(2);
+    expect(fake.html).toHaveLength(1);
   });
 
   it('reads blueprints in the folder that was right-clicked', async () => {
@@ -410,6 +417,58 @@ describe('editor host', () => {
     expect(result).toBe('done');
   });
 
+  it('keeps the booting map page and sends the latest diagram once it is ready', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await openArchitectureMap(host);
+
+    expect(fake.html).toHaveLength(1);
+    expect(fake.posted.some(message => (message as { type?: string }).type === 'show')).toBe(false);
+
+    fake.send({ type: 'ready' });
+
+    const shown = fake.posted.find(message => (message as { type?: string }).type === 'show');
+    expect(shown).toMatchObject({ type: 'show', yaml: expect.stringContaining('Checkout API') });
+  });
+
+  it('does not resend unchanged blueprints when the open map shows another diagram', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
+    fake.posted.length = 0;
+
+    await openArchitectureMap(host);
+
+    expect(fake.lastShow()).toBeDefined();
+    expect(fake.lastShow()).not.toHaveProperty('blueprints');
+  });
+
+  it('marks the open map busy before it reads the next diagram', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    fake.send({ type: 'ready' });
+    fake.posted.length = 0;
+    fake.calls.length = 0;
+
+    await openArchitectureMap(host);
+
+    const types = fake.posted.map(message => (message as { type?: string }).type);
+    expect(fake.posted[0]).toEqual({ type: 'busy', busy: true });
+    expect(types).toContain('show');
+  });
+
   it('refreshes the diagram when the save path uses backslashes', async () => {
     const fake = editor({
       trusted: true,
@@ -417,13 +476,14 @@ describe('editor host', () => {
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
 
     fake.save(
       '\\repo\\blueprints\\context.yaml',
       checkout.replace('name: Billing', 'name: Payments')
     );
 
-    expect(fake.html.at(-1)).toContain('Payments');
+    expect(fake.lastShow()?.yaml).toContain('Payments');
   });
 
   it('keeps the diagram when a save is no longer a blueprint', async () => {
@@ -468,11 +528,12 @@ describe('editor host', () => {
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
 
     fake.save('/repo/blueprints/context.yaml', checkout.replace('name: Billing', 'name: Payments'));
 
-    expect(fake.html.at(-1)).toContain('Payments');
-    expect(fake.html.at(-1)).not.toContain('>Billing<');
+    expect(fake.lastShow()?.yaml).toContain('Payments');
+    expect(fake.lastShow()?.yaml).not.toContain('name: Billing');
   });
 
   it('keeps the canvas page and posts the next diagram once the map is ready', async () => {
@@ -502,20 +563,19 @@ describe('editor host', () => {
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
 
     await fake.send({ type: 'drill', entityRef: 'checkout/api' });
 
-    expect(fake.html.at(-1)).toContain('canvas-preview.js');
-    expect(fake.html.at(-1)).toContain('name: Checkout API');
-    expect(fake.html.at(-1)).toContain('Handler');
-    const visible = (fake.html.at(-1) ?? '').split('id="blueprints"')[0] ?? '';
-    expect(visible).not.toContain('Billing');
+    expect(fake.html).toHaveLength(1);
+    expect(fake.lastShow()?.yaml).toContain('name: Checkout API');
+    expect(fake.lastShow()?.yaml).toContain('Handler');
+    expect(fake.lastShow()?.yaml).not.toContain('Billing');
 
     await fake.send({ type: 'back' });
 
-    expect(fake.html.at(-1)).toContain('Checkout API');
-    expect(fake.html.at(-1)).toContain('Billing');
-    expect(fake.html.at(-1)).not.toContain('<nav');
+    expect(fake.lastShow()?.yaml).toContain('Checkout API');
+    expect(fake.lastShow()?.yaml).toContain('Billing');
   });
 
   it('stays on the diagram when Enter has no child', async () => {
@@ -603,11 +663,12 @@ describe('editor host', () => {
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
 
     await showHotspots(host);
 
-    expect(fake.html.at(-1)).toContain('data-hotspots="on"');
-    expect(fake.html.at(-1)).toContain('hotspot');
+    expect(fake.lastShow()).toMatchObject({ hotspots: true });
+    expect(fake.lastShow()?.yaml).toContain('hotspot');
     expect(fake.html[0]).not.toContain('data-hotspots="on"');
   });
 
@@ -630,19 +691,19 @@ describe('editor host', () => {
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
 
     fake.save('/repo/blueprints/context.yaml', 'notes: not a blueprint');
     expect(fake.html.at(-1)).toContain('Checkout API');
     expect(fake.html.at(-1)).not.toContain(EMPTY_MAP_COPY);
 
     fake.save('/repo/blueprints/context.yaml', withHotspot);
-    expect(fake.html.at(-1)).toContain('Checkout API');
-    expect(fake.html.at(-1)).not.toContain('<p>Hotspot</p>');
+    expect(fake.lastShow()?.yaml).toContain('Checkout API');
 
     await showHotspots(host);
 
-    expect(fake.html.at(-1)).toContain('data-hotspots="on"');
-    expect(fake.html.at(-1)).toContain('hotspot');
+    expect(fake.lastShow()).toMatchObject({ hotspots: true });
+    expect(fake.lastShow()?.yaml).toContain('hotspot');
   });
 
   it('leaves the diagram unchanged when the folder has no git history', async () => {

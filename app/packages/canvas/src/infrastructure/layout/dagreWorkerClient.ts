@@ -13,14 +13,21 @@ type PendingRequest = {
 };
 
 let worker: Worker | undefined;
+let workerUnavailable = false;
 let nextRequestId = 0;
 const pending = new Map<number, PendingRequest>();
 
 function ensureWorker(): Worker | undefined {
-  if (typeof Worker === 'undefined') return undefined;
+  if (typeof Worker === 'undefined' || workerUnavailable) return undefined;
   if (worker) return worker;
 
-  worker = new Worker(new URL('./dagreLayout.worker.ts', import.meta.url), { type: 'module' });
+  try {
+    // VS Code webviews refuse workers loaded from extension resource URLs.
+    worker = new Worker(new URL('./dagreLayout.worker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    workerUnavailable = true;
+    return undefined;
+  }
   worker.onmessage = (event: MessageEvent<DagreWorkerResponse>) => {
     const { requestId, positions } = event.data;
     const entry = pending.get(requestId);
@@ -35,6 +42,7 @@ function ensureWorker(): Worker | undefined {
     pending.clear();
     worker?.terminate();
     worker = undefined;
+    workerUnavailable = true;
   };
   return worker;
 }

@@ -154,6 +154,20 @@ export async function showDiagram<Uri extends FileUri>(
   diagram: DiagramView,
   options?: { focusEntityRef?: string; preserveFocus?: boolean }
 ): Promise<void> {
+  postMapBusy(api, true);
+  try {
+    await paintDiagram(api, diagram, options);
+  } catch (error) {
+    postMapBusy(api, false);
+    throw error;
+  }
+}
+
+async function paintDiagram<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  diagram: DiagramView,
+  options?: { focusEntityRef?: string; preserveFocus?: boolean }
+): Promise<void> {
   const document = await api.workspace.openTextDocument(api.Uri.file(diagram.sourcePath));
   const schema = schemaFrom(document.getText());
   const workspaceRoot = workspaceRootFor(api, diagram.sourcePath);
@@ -204,13 +218,21 @@ export async function showDiagram<Uri extends FileUri>(
   };
   shown.session = openDiagramSession(diagram, workspaceRoot, schema);
   let ready = false;
+  let shellPainted = false;
+  let staleBeforeReady = false;
   let currentBlueprints = blueprints;
+  let deliveredBlueprints: readonly { name: string; content: string }[] = [];
   const paint = (
     nextBlueprints?: readonly { name: string; content: string }[],
     focusEntityRef?: string
   ) => {
     if (nextBlueprints) {
       currentBlueprints = [...nextBlueprints];
+    }
+    const blueprintsChanged = !sameBlueprints(currentBlueprints, deliveredBlueprints);
+    if (shellPainted && !ready) {
+      staleBeforeReady = true;
+      return;
     }
     const view = readSessionView(shown.session);
     if (!view) return;
@@ -219,15 +241,17 @@ export async function showDiagram<Uri extends FileUri>(
       type: 'show' as const,
       yaml: view.schema ? serializeSchemaToYaml(view.schema) : '',
       hotspots: view.hotspotsOn,
-      ...(nextBlueprints ? { blueprints: currentBlueprints } : {}),
+      ...(blueprintsChanged ? { blueprints: currentBlueprints } : {}),
       ...(ready && resolvedFocus ? { focusEntityRef: resolvedFocus } : {}),
     };
+    deliveredBlueprints = currentBlueprints;
     if (ready) {
       shown.pendingFocusEntityRef = undefined;
       panel.webview.postMessage?.(update);
       return;
     }
     const sources = canvasSources(api, panel);
+    shellPainted = true;
     panel.webview.html = renderCanvasShell({
       yaml: update.yaml,
       hotspots: update.hotspots,
@@ -249,6 +273,11 @@ export async function showDiagram<Uri extends FileUri>(
   const messages = panel.webview.onDidReceiveMessage(message => {
     if (isRecord(message) && message.type === 'ready') {
       ready = true;
+      if (staleBeforeReady) {
+        staleBeforeReady = false;
+        paint(currentBlueprints);
+        return;
+      }
       if (shown.pendingFocusEntityRef) {
         const entityRef = shown.pendingFocusEntityRef;
         shown.pendingFocusEntityRef = undefined;
@@ -456,6 +485,18 @@ async function writeSyncedBlueprint<Uri extends FileUri>(
   if (current === yaml) return;
   await apply(uri, yaml);
   await save(uri);
+}
+
+function sameBlueprints(
+  left: readonly { name: string; content: string }[],
+  right: readonly { name: string; content: string }[]
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every(
+      (file, index) => file.name === right[index]?.name && file.content === right[index]?.content
+    )
+  );
 }
 
 function isRecord(message: unknown): message is Record<string, unknown> {

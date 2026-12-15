@@ -183,7 +183,9 @@ export const Canvas: React.FC = () => {
 
   useTraceLensOnboarding();
 
-  useCanvasLoadLayout(currentFilePath, layoutSessionId, applyClientLayout);
+  useCanvasLoadLayout(currentFilePath, layoutSessionId, applyClientLayout, {
+    layoutEveryLoad: policy.layoutEveryLoad,
+  });
 
   const { displayNodes, displayEdges, couplingFocusMode } = useCanvasDisplayGraph({
     nodes,

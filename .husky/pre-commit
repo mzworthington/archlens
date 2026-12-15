@@ -1,3 +1,10 @@
+# Conventional subject before the slow checks. An editor commit has no message yet.
+_subject_first=${WAYKIT_COMMIT_SUBJECT_FIRST:-$HOME/.agents/templates/git/commit-subject-first.sh}
+if [ -f "$_subject_first" ]; then
+  sh "$_subject_first" || exit 1
+fi
+unset _subject_first
+
 STAGED=$(git diff --cached --name-only)
 
 if echo "$STAGED" | grep -qE '^cli/'; then

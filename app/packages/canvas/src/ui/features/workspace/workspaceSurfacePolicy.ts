@@ -11,6 +11,7 @@ export interface WorkspaceSurfacePolicy {
   readonly showDiagramEditing: boolean;
   readonly showLocalFileActions: boolean;
   readonly showFullExplorer: boolean;
+  readonly layoutEveryLoad: boolean;
 }
 
 const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
@@ -25,6 +26,7 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
     showDiagramEditing: true,
     showLocalFileActions: true,
     showFullExplorer: true,
+    layoutEveryLoad: false,
   },
   extension: {
     host: 'extension',
@@ -37,6 +39,7 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
     showDiagramEditing: false,
     showLocalFileActions: false,
     showFullExplorer: false,
+    layoutEveryLoad: true,
   },
 };
 
