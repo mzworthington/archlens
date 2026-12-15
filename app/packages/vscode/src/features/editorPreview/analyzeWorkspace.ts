@@ -44,6 +44,8 @@ export async function analyzeWorkspace(input: {
   outputDir: string;
   files: readonly ParsedSourceFile[];
   forensicsByPath?: ReadonlyMap<string, FileMetrics>;
+  /** Repo-relative path → source text already loaded for tree-sitter. */
+  sourceTexts?: ReadonlyMap<string, string>;
 }): Promise<{ path: string; content: string }[]> {
   const fileSystem = new CaptureFileSystem(input.root);
   const config = readRepoBlueprintConfig(fileSystem, input.root);
@@ -74,7 +76,10 @@ export async function analyzeWorkspace(input: {
       ? config.context.trim().toLowerCase()
       : workspaceName(input.root);
   const forensicsByPath =
-    input.forensicsByPath ?? (await collectWorkspaceFileMetrics(input.root, input.files));
+    input.forensicsByPath ??
+    (await collectWorkspaceFileMetrics(input.root, input.files, {
+      ...(input.sourceTexts ? { sourceTexts: input.sourceTexts } : {}),
+    }));
   const discovered = await analyzer.runAnalysis(
     contextName,
     input.outputDir,
