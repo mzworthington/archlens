@@ -5,13 +5,14 @@ import { promisify } from 'node:util';
 import {
   collectFileMetricsFromPorts,
   ContentComplexityAdapter,
+  GIT_LOG_RECORD_SEP,
+  parseGitLogOutput,
   type FileMetrics,
 } from '@archlens/analysis/forensics';
 import type { ParsedSourceFile } from '@archlens/analysis/types';
 import type { GitCommit } from '@archlens/core/forensics';
 
 const execFileAsync = promisify(execFile);
-const RECORD_SEP = '\x1e';
 const DEFAULT_FORENSICS_SINCE_DAYS = 365;
 
 export interface ForensicsSettings {
@@ -36,51 +37,6 @@ export function resolveForensicsSettings(input: {
   return { enabled, sinceDays };
 }
 
-/** Parse `git log` records produced by {@link readGitCommits}. */
-export function parseGitLog(stdout: string): GitCommit[] {
-  const commits: GitCommit[] = [];
-  for (const record of stdout.split(RECORD_SEP)) {
-    if (!record) continue;
-    const lines = record.replace(/^\n+/, '').split('\n');
-    if (lines.length < 3) continue;
-    const hash = lines[0]?.trim();
-    const authorEmail = lines[1]?.trim();
-    const authorDateRaw = lines[2]?.trim();
-    if (!hash || !authorEmail || !authorDateRaw) continue;
-    const authorDate = new Date(authorDateRaw);
-    if (Number.isNaN(authorDate.getTime())) continue;
-
-    const paths: string[] = [];
-    const lineStats: Record<string, { added: number; removed: number }> = {};
-    for (let i = 3; i < lines.length; i += 1) {
-      const line = lines[i]?.trim().replace(/\\/g, '/');
-      if (!line) continue;
-      const match = line.match(/^(\d+|-)\t(\d+|-)\t(.+)$/);
-      if (match) {
-        const added = match[1] === '-' ? 0 : Number(match[1]);
-        const removed = match[2] === '-' ? 0 : Number(match[2]);
-        const filePath = match[3]?.trim();
-        if (filePath) {
-          paths.push(filePath);
-          lineStats[filePath] = { added, removed };
-        }
-      } else {
-        paths.push(line);
-      }
-    }
-    if (paths.length > 0) {
-      commits.push({
-        hash,
-        authorEmail,
-        authorDate,
-        paths,
-        ...(Object.keys(lineStats).length > 0 ? { lineStats } : {}),
-      });
-    }
-  }
-  return commits;
-}
-
 /**
  * Load non-merge commits for forensics.
  *
@@ -100,12 +56,12 @@ async function readGitCommits(root: string, sinceDays: number): Promise<GitCommi
         'log',
         '--no-merges',
         `--since=${sinceDate}`,
-        `--format=${RECORD_SEP}%H%n%ae%n%aI`,
+        `--format=${GIT_LOG_RECORD_SEP}%H%n%ae%n%aI`,
         '--name-only',
       ],
       { cwd: root, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }
     );
-    return parseGitLog(stdout);
+    return parseGitLogOutput(stdout);
   } catch {
     return [];
   }

@@ -2,66 +2,20 @@ import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
 import { throwIfAborted } from '@archlens/analysis/cancellation';
+import { GIT_LOG_RECORD_SEP, parseGitLogOutput } from '@archlens/analysis/forensics';
 import type { ForensicsOptions } from '../domain/options';
 import type { GitHistoryPort } from '../domain/ports';
 import type { GitCommit } from '../domain/types';
 
-const execFileAsync = promisify(execFile);
+export { parseGitLogOutput } from '@archlens/analysis/forensics';
 
-/** Record separator keeps path lists unambiguous across commits. */
-const RECORD_SEP = '\x1e';
+const execFileAsync = promisify(execFile);
 
 export type ExecFileFn = (
   file: string,
   args: readonly string[],
   options: { cwd: string; maxBuffer: number; encoding: 'utf8' }
 ) => Promise<{ stdout: string; stderr: string }>;
-
-export function parseGitLogOutput(stdout: string): GitCommit[] {
-  const commits: GitCommit[] = [];
-  const records = stdout.split(RECORD_SEP).filter(r => r.length > 0);
-
-  for (const record of records) {
-    const lines = record.replace(/^\n+/, '').split('\n');
-    if (lines.length < 3) continue;
-    const hash = lines[0]!.trim();
-    const authorEmail = lines[1]!.trim();
-    const authorDateRaw = lines[2]!.trim();
-    if (!hash || !authorEmail || !authorDateRaw) continue;
-
-    const paths: string[] = [];
-    const lineStats: Record<string, { added: number; removed: number }> = {};
-
-    for (let i = 3; i < lines.length; i++) {
-      const line = lines[i]!.trim().replace(/\\/g, '/');
-      if (!line) continue;
-
-      const numstatMatch = line.match(/^(\d+|-)\t(\d+|-)\t(.+)$/);
-      if (numstatMatch) {
-        const added = numstatMatch[1] === '-' ? 0 : Number(numstatMatch[1]);
-        const removed = numstatMatch[2] === '-' ? 0 : Number(numstatMatch[2]);
-        const filePath = numstatMatch[3]!.trim();
-        if (filePath) {
-          paths.push(filePath);
-          lineStats[filePath] = { added, removed };
-        }
-        continue;
-      }
-
-      paths.push(line);
-    }
-
-    commits.push({
-      hash,
-      authorEmail,
-      authorDate: new Date(authorDateRaw),
-      paths,
-      ...(Object.keys(lineStats).length > 0 ? { lineStats } : {}),
-    });
-  }
-
-  return commits;
-}
 
 /** Map git-root-relative paths onto the analysis rootPath. Drops paths outside the scan root. */
 export function relativizeCommitPaths(
@@ -112,7 +66,7 @@ export class GitLogHistoryAdapter implements GitHistoryPort {
         'log',
         '--no-merges',
         `--since=${options.sinceDays}.days`,
-        `--pretty=format:${RECORD_SEP}%H%n%ae%n%aI`,
+        `--pretty=format:${GIT_LOG_RECORD_SEP}%H%n%ae%n%aI`,
         '--numstat',
       ];
 
