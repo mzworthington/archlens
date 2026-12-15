@@ -30,3 +30,4 @@ export {
   estimateControlFlowComplexity,
 } from './contentAdapters';
 export { collectFileMetricsFromPorts } from './collectFileMetrics';
+export { GIT_LOG_RECORD_SEP, parseGitLogOutput } from './parseGitLog';
