@@ -6,21 +6,52 @@ import { useSpotlightNode } from './useSpotlightNode';
 
 const emptyNodes: BlueprintRFNode[] = [];
 
+const { fitView } = vi.hoisted(() => ({
+  fitView: vi.fn((options?: { nodes?: unknown }) => {
+    void options;
+    return true;
+  }),
+}));
+
 vi.mock('@xyflow/react', () => ({
   useReactFlow: () => ({
-    fitView: vi.fn(),
+    fitView,
     getNodes: () => emptyNodes,
   }),
 }));
 
-function Probe() {
-  useSpotlightNode(emptyNodes);
+function Probe({ nodes = emptyNodes }: { nodes?: BlueprintRFNode[] }) {
+  useSpotlightNode(nodes);
   return null;
 }
 
 describe('useSpotlightNode', () => {
   beforeEach(() => {
+    fitView.mockClear();
     useBlueprintStore.setState({ focusNodeRequest: null });
+  });
+
+  it('frames every node once the focused node is on the diagram', async () => {
+    const nodes = [
+      {
+        id: 'checkout/api',
+        position: { x: 0, y: 0 },
+        data: { entityRef: 'checkout/api' },
+      },
+      {
+        id: 'checkout/billing',
+        position: { x: 480, y: 40 },
+        data: { entityRef: 'checkout/billing' },
+      },
+    ] as BlueprintRFNode[];
+    useBlueprintStore.getState().requestFocusNode('checkout/api');
+
+    render(<Probe nodes={nodes} />);
+
+    await waitFor(() => {
+      expect(fitView).toHaveBeenCalled();
+    });
+    expect(fitView.mock.calls.at(-1)?.[0]?.nodes).toBeUndefined();
   });
 
   it('clears a focus request when the node is not on the graph', async () => {

@@ -41,14 +41,15 @@ type ActiveMapPanel = {
   focus: (entityRef: string) => void;
 };
 
-// TODO: Only editor saves, map writes and Generate clear this cache. YAML changed outside the
-// editor (git checkout, files added or deleted on disk, other tools) stays stale until then.
-// Fine while the map is read-only; clear it from the `**/*.{yaml,yml}` watcher in
-// extension.ts before the map becomes editable.
 const blueprintCatalogs = new Map<string, readonly BlueprintFile[]>();
 
 export function forgetBlueprintCatalog(): void {
   blueprintCatalogs.clear();
+}
+
+export function onBlueprintDiskChange(refresh: () => void): void {
+  forgetBlueprintCatalog();
+  refresh();
 }
 
 const activePanels = new WeakMap<object, ActiveMapPanel>();

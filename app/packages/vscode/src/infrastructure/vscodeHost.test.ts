@@ -18,7 +18,7 @@ import {
   showHotspots,
 } from '../features/editorPreview/handler';
 import { resetDiagramSession } from './diagramSession';
-import { forgetBlueprintCatalog } from './webviewPanelAdapter';
+import { forgetBlueprintCatalog, onBlueprintDiskChange } from './webviewPanelAdapter';
 import { createEditorHost, type VsCodeLike } from './vscodeHost';
 
 const checkout = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
@@ -365,6 +365,22 @@ dependencies: []
       type: 'focusNode',
       entityRef: 'checkout/api/handler',
     });
+  });
+
+  it('reads blueprints again after a yaml file changes on disk', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    const findsBefore = fake.calls.filter(call => call === 'findFiles').length;
+
+    onBlueprintDiskChange(() => undefined);
+    await openArchitectureMap(host);
+
+    const findsAfter = fake.calls.filter(call => call === 'findFiles').length;
+    expect(findsAfter).toBe(findsBefore + 1);
   });
 
   it('opens the diagram beside the blueprint in a trusted folder', async () => {

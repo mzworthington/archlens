@@ -147,6 +147,7 @@ export function CanvasPreview({
         const store = useBlueprintStore.getState();
         store.selectNode(data.entityRef);
         store.requestFocusNode(data.entityRef);
+        store.requestFitView();
         return;
       }
       if (data.type === 'openSourceResult' && typeof data.requestId === 'string') {
@@ -168,6 +169,7 @@ export function CanvasPreview({
           const store = useBlueprintStore.getState();
           store.selectNode(focusRef);
           store.requestFocusNode(focusRef);
+          store.requestFitView();
         } else {
           pendingFocusEntityRef.current = focusRef;
         }

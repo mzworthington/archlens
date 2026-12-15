@@ -5,9 +5,16 @@ import { clearSessionLayout } from '../../../../../application/store/sessionLayo
 import { useBlueprintStore } from '../../../../../application/store/store';
 import { useCanvasLoadLayout } from './useCanvasLoadLayout';
 
+const { fitView } = vi.hoisted(() => ({
+  fitView: vi.fn((options?: { nodes?: unknown }) => {
+    void options;
+    return true;
+  }),
+}));
+
 vi.mock('@xyflow/react', () => ({
   useReactFlow: () => ({
-    fitView: vi.fn(),
+    fitView,
     setViewport: vi.fn(),
   }),
 }));
@@ -56,6 +63,7 @@ describe('useCanvasLoadLayout', () => {
       isLoading: false,
       diagramLoadCount: 0,
     });
+    fitView.mockClear();
   });
 
   it('lays out an unpositioned diagram on load and fits the whole graph', async () => {
@@ -107,5 +115,23 @@ describe('useCanvasLoadLayout', () => {
       expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(200);
       expect(useBlueprintStore.getState().fitViewRequestId).toBeGreaterThan(beforeFit);
     });
+  });
+
+  it('fits every node after layout while a file focus is still pending', async () => {
+    const stacked = yaml
+      .replace('name: Domain', 'name: Domain\n    position:\n      x: 120\n      y: 120')
+      .replace('name: Adapters', 'name: Adapters\n    position:\n      x: 120\n      y: 121')
+      .replace('name: Compose', 'name: Compose\n    position:\n      x: 121\n      y: 120');
+    useBlueprintStore.getState().importYaml(stacked);
+    useBlueprintStore.setState({
+      focusNodeRequest: { entityRef: 'app/cli/domain', requestId: 1 },
+    });
+
+    render(<LoadLayoutProbe layoutEveryLoad />);
+
+    await waitFor(() => {
+      expect(fitView).toHaveBeenCalled();
+    });
+    expect(fitView.mock.calls.at(-1)?.[0]?.nodes).toBeUndefined();
   });
 });

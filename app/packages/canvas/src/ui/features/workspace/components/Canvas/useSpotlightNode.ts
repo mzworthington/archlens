@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import { fitViewPadding } from '../../../../../application/canvas/diagramViewport';
+import { viewportForLoadedDiagram } from '../../../../../application/canvas/diagramViewport';
 import type { BlueprintRFNode } from '../../../../../application/store/layoutUtils';
 import { useBlueprintStore } from '../../../../../application/store/store';
 
@@ -42,12 +42,17 @@ function centerOnNode(
     return;
   }
 
+  const viewport = viewportForLoadedDiagram(Math.max(liveNodes.length, nodes.length, 1));
+  if (viewport.kind === 'blank') {
+    onDone();
+    return;
+  }
   try {
     void reactFlow.fitView({
-      nodes: [{ id: target.id }],
-      duration: 450,
-      padding: fitViewPadding(0.35),
-      maxZoom: 1.2,
+      duration: 200,
+      padding: viewport.padding,
+      maxZoom: viewport.maxZoom,
+      includeHiddenNodes: viewport.includeHiddenNodes,
     });
   } catch {
     // ReactFlow may be unavailable in tests.

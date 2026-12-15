@@ -38,8 +38,7 @@ export function useCanvasLoadLayout(
     let innerRaf = 0;
     const outerRaf = requestAnimationFrame(() => {
       innerRaf = requestAnimationFrame(() => {
-        const { focusNodeRequest, schema } = useBlueprintStore.getState();
-        if (focusNodeRequest) return;
+        const { schema } = useBlueprintStore.getState();
         const nodeCount = schema.nodes.length;
         const viewport = viewportForLoadedDiagram(nodeCount);
         if (viewport.kind === 'blank') return;

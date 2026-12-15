@@ -9,6 +9,7 @@ import {
 import { watchBlueprintProblems } from './infrastructure/blueprintDiagnostics';
 import { SystemsTreeProvider } from './infrastructure/blueprintsTree';
 import { createEditorHost, type VsCodeLike } from './infrastructure/vscodeHost';
+import { onBlueprintDiskChange } from './infrastructure/webviewPanelAdapter';
 
 function vscodeApi(
   extensionUri: vscode.Uri,
@@ -104,9 +105,10 @@ export function activate(context: vscode.ExtensionContext): void {
     }, 150);
   };
   const yamlWatcher = vscode.workspace.createFileSystemWatcher('**/*.{yaml,yml}');
-  yamlWatcher.onDidCreate(scheduleTreeRefresh);
-  yamlWatcher.onDidDelete(scheduleTreeRefresh);
-  yamlWatcher.onDidChange(scheduleTreeRefresh);
+  const onYamlChange = () => onBlueprintDiskChange(scheduleTreeRefresh);
+  yamlWatcher.onDidCreate(onYamlChange);
+  yamlWatcher.onDidDelete(onYamlChange);
+  yamlWatcher.onDidChange(onYamlChange);
   const refreshDisposable = {
     dispose: () => {
       if (refreshTimer) {

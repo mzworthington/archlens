@@ -347,6 +347,25 @@ dependencies: []
     expect(useBlueprintStore.getState().focusNodeRequest?.entityRef).toBe('checkout/api');
   });
 
+  it('fits the open diagram when focusNode arrives', async () => {
+    installPreviewHost();
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('nodes-count')).toHaveTextContent('2');
+    const beforeFit = useBlueprintStore.getState().fitViewRequestId;
+
+    await act(async () => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'focusNode', entityRef: 'checkout/api' },
+          origin: window.location.origin,
+        })
+      );
+    });
+
+    expect(useBlueprintStore.getState().fitViewRequestId).toBeGreaterThan(beforeFit);
+    expect(useBlueprintStore.getState().selectedNodeId).toBe('checkout/api');
+  });
+
   it('ignores a diagram posted from another origin', async () => {
     render(<CanvasPreview yaml={blueprint} />);
     expect(await screen.findByTestId('nodes-count')).toHaveTextContent('2');
