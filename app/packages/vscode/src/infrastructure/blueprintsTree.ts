@@ -1,7 +1,10 @@
 import path from 'node:path';
 import type { C4Level } from '@archlens/core';
 import * as vscode from 'vscode';
-import { blueprintRelativeKey, safeBlueprintsFolder } from '../features/editorPreview/domain';
+import {
+  blueprintRelativeKey,
+  safeBlueprintsFolder,
+} from '../features/editorPreview/copyConstants';
 import type { BlueprintFile } from '../features/editorPreview/ports';
 import { buildSystemsTree, type SystemTreeNode } from '../features/editorPreview/systemsTree';
 import { listStoredBlueprintPaths } from './extensionStorage';

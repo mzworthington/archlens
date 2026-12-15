@@ -13,16 +13,16 @@ import {
   THIS_FOLDER_COPY,
   WHOLE_WORKSPACE_COPY,
   WRITE_BLUEPRINT_COPY,
-  reviewSummary,
   trimTrailingSlashes,
-  type ReviewRow,
-} from '../features/editorPreview/domain';
+} from '../features/editorPreview/copyConstants';
 import type {
   GenerateChoice,
   ReviewChoice,
+  ReviewRow,
   ScanOutcome,
   ScanScopeChoice,
 } from '../features/editorPreview/ports';
+import { reviewSummary } from '../features/editorPreview/workspaceScan';
 import type { FileUri, VsCodeHostLike as VsCodeLike } from './vscodeTypes';
 
 export async function hasGitHistory<Uri extends FileUri>(

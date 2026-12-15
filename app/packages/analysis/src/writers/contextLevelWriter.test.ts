@@ -196,6 +196,149 @@ describe('ContextLevelWriter', () => {
     expect(schema.nodes.some(n => n.entityRef === 'backstage/packages')).toBe(true);
   });
 
+  it('collapses a self-nested product hub into the context hub', async () => {
+    const seedPath = '/workspace/blueprints/archlens/context.yaml';
+    fileSystem.existingFiles.add(seedPath);
+    fileSystem.writtenFiles.set(
+      seedPath,
+      serializeSchemaToYaml({
+        entityRef: 'archlens',
+        name: 'Archlens',
+        version: systemSchemaPublicUrl(),
+        level: 'context',
+        nodes: [
+          {
+            entityRef: 'archlens/archlens',
+            type: 'group',
+            name: 'ArchLens System',
+            properties: { rootPath: '', productId: 'archlens' },
+          },
+          {
+            entityRef: 'archlens',
+            type: 'group',
+            name: 'ArchLens System',
+            properties: { rootPath: '', productId: 'archlens' },
+          },
+          {
+            entityRef: 'archlens/app',
+            type: 'software-system',
+            name: 'App System',
+            parentEntityRef: 'archlens',
+            properties: { rootPath: 'app', productId: 'archlens' },
+          },
+          {
+            entityRef: 'archlens/cloudflare',
+            type: 'software-system',
+            name: 'Cloudflare System',
+            parentEntityRef: 'archlens',
+            properties: { rootPath: 'infra/cloudflare', productId: 'archlens' },
+          },
+          {
+            entityRef: 'archlens/vendor-cloudflare',
+            type: 'software-system',
+            name: 'Cloudflare',
+            external: true,
+            properties: { classification: 'third-party', vendorSlug: 'cloudflare' },
+          },
+          {
+            entityRef: 'archlens/user',
+            type: 'person',
+            name: 'User',
+            properties: { role: 'context-actor' },
+          },
+        ],
+        dependencies: [
+          {
+            from: 'archlens/archlens',
+            to: 'archlens/vendor-cloudflare',
+            type: 'direct-call',
+            description: 'Depends on Cloudflare',
+          },
+          {
+            from: 'archlens',
+            to: 'archlens/vendor-cloudflare',
+            type: 'direct-call',
+            description: 'Depends on Cloudflare',
+          },
+          {
+            from: 'archlens/user',
+            to: 'archlens/archlens',
+            type: 'direct-call',
+            description: PERSON_EDGE_DESCRIPTION,
+          },
+          {
+            from: 'archlens/user',
+            to: 'archlens',
+            type: 'direct-call',
+            description: PERSON_EDGE_DESCRIPTION,
+          },
+        ],
+      })
+    );
+
+    await writer.writeSystems(
+      '/workspace/blueprints',
+      'archlens',
+      [
+        {
+          entityRef: 'archlens',
+          displayName: 'ArchLens',
+          rootPath: '',
+          productId: 'archlens',
+          isProductHub: true,
+        },
+        {
+          entityRef: 'app',
+          displayName: 'App',
+          rootPath: 'app',
+          productId: 'archlens',
+        },
+        {
+          entityRef: 'cloudflare',
+          displayName: 'cloudflare',
+          rootPath: 'infra/cloudflare',
+          productId: 'archlens',
+        },
+      ],
+      {
+        proposedThirdParties: [
+          {
+            entityRef: 'archlens/vendor-cloudflare',
+            type: 'software-system',
+            name: 'Cloudflare',
+            external: true,
+            properties: { classification: 'third-party', vendorSlug: 'cloudflare' },
+          },
+        ],
+        proposedDependencies: [
+          {
+            from: 'archlens',
+            to: 'archlens/vendor-cloudflare',
+            type: 'direct-call',
+            description: 'Depends on Cloudflare',
+          },
+        ],
+      }
+    );
+
+    const schema = parseSchemaFromYaml(fileSystem.writtenFiles.get(seedPath)!);
+    expect(schema.nodes.filter(n => n.type === 'group').map(n => n.entityRef)).toEqual([
+      'archlens',
+    ]);
+    expect(schema.nodes.find(n => n.entityRef === 'archlens/app')?.parentEntityRef).toBe(
+      'archlens'
+    );
+    expect(schema.nodes.find(n => n.entityRef === 'archlens/cloudflare')?.parentEntityRef).toBe(
+      'archlens'
+    );
+    expect(
+      schema.dependencies.filter(d => d.description === 'Depends on Cloudflare').map(d => d.from)
+    ).toEqual(['archlens']);
+    expect(schema.dependencies.filter(d => d.from === 'archlens/user').map(d => d.to)).toEqual([
+      'archlens',
+    ]);
+  });
+
   it('should merge a second software-system into an existing context diagram', async () => {
     await writer.write('/workspace/blueprints', 'blueprint', 'blueprint');
     await writer.write('/workspace/blueprints', 'backstage', 'backstage');

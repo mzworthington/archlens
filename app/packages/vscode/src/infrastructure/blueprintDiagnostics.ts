@@ -1,4 +1,4 @@
-import { blueprintProblems, type BlueprintProblem } from '../features/editorPreview/domain';
+import { blueprintProblems, type BlueprintProblem } from '../features/editorPreview/diagnostics';
 
 interface ProblemDocument {
   getText(): string;

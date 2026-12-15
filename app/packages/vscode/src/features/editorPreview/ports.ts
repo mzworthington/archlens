@@ -1,5 +1,15 @@
 import type { SystemSchema } from '@archlens/core';
-import type { BlueprintDocument, ReviewRow } from './domain';
+
+export interface BlueprintDocument {
+  readonly path: string;
+  /** Absent when the blueprint file should be removed. */
+  readonly content?: string;
+}
+
+export interface ReviewRow {
+  readonly status: 'Added' | 'Changed' | 'Removed';
+  readonly name: string;
+}
 
 export interface BlueprintFile {
   readonly path: string;

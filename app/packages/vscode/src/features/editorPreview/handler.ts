@@ -1,3 +1,4 @@
+import { analyzeWorkspace } from './analyzeWorkspace';
 import {
   DEFAULT_SOURCE_GLOB,
   NO_ACTIVE_FILE_COPY,
@@ -8,23 +9,26 @@ import {
   TRUST_COPY,
   UNSAVED_BLUEPRINT_COPY,
   WRITE_FAILED_COPY,
+  isInsideEditorPath,
+  sameEditorPath,
+  trimTrailingSeparators,
+} from './copyConstants';
+import {
   chooseWorkspaceFolder,
   decideCopyMermaid,
   decideOpenMap,
   decideRevealNode,
   decideShowHotspots,
+} from './navigation';
+import { blueprintWritePlan } from './rollupSynthesis';
+import {
   generateDecision,
-  isInsideEditorPath,
-  analyzeWorkspace,
-  blueprintWritePlan,
-  reviewRows,
-  sameEditorPath,
-  trimTrailingSeparators,
   pathsForScan,
+  reviewRows,
   systemsFromSourcePaths,
   systemsInBlueprints,
   workspaceRootForSelection,
-} from './domain';
+} from './workspaceScan';
 import { parseWorkspaceSources } from './parseWorkspaceSources';
 import type { BlueprintFile, EditorHost } from './ports';
 

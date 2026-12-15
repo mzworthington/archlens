@@ -41,6 +41,25 @@ describe('DagreLayoutAdapter', () => {
     expect(xs[2]! - xs[1]!).toBeGreaterThan(150);
   });
 
+  it('ranks a cycle as the forward chain and leaves the back edge out of the columns', async () => {
+    const adapter = new DagreLayoutAdapter();
+    const positions = await adapter.computeLayout(sized(['a', 'b', 'c']), [
+      { id: 'e0', source: 'a', target: 'b', label: 'calls' },
+      { id: 'e1', source: 'b', target: 'c', label: 'calls' },
+      {
+        id: 'e2',
+        source: 'c',
+        target: 'a',
+        label: 'depends back on the caller with a long label',
+      },
+    ]);
+
+    expect(positions.get('a')!.x).toBe(positions.get('b')!.x);
+    expect(positions.get('b')!.x).toBe(positions.get('c')!.x);
+    expect(positions.get('a')!.y).toBeLessThan(positions.get('b')!.y);
+    expect(positions.get('b')!.y).toBeLessThan(positions.get('c')!.y);
+  });
+
   it('centers a hub node above its children', async () => {
     const adapter = new DagreLayoutAdapter();
     const children = ['a', 'b', 'c', 'd', 'e'];

@@ -4,7 +4,9 @@ import {
   createStructuralPathFilter,
 } from '@archlens/analysis/path-filter';
 import { EntityRef, parseSchemaFromYaml, type SystemSchema } from '@archlens/core';
-import type { BlueprintFile, GenerateChoice } from './ports';
+import type { BlueprintDocument, BlueprintFile, GenerateChoice, ReviewRow } from './ports';
+
+export type { BlueprintDocument, ReviewRow };
 import {
   CANCEL_COPY,
   DEFAULT_BLUEPRINTS_FOLDER,
@@ -103,17 +105,6 @@ export interface NamedSystem {
   readonly entityRef: string;
   readonly name: string;
   readonly sourceFile?: string;
-}
-
-export interface BlueprintDocument {
-  readonly path: string;
-  /** Absent when the blueprint file should be removed. */
-  readonly content?: string;
-}
-
-export interface ReviewRow {
-  readonly status: 'Added' | 'Changed' | 'Removed';
-  readonly name: string;
 }
 
 /** Languages present in the file list, in the CLI's order. */

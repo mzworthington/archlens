@@ -2,18 +2,16 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { parseSchemaFromYaml, serializeSchemaToYaml, type SystemSchema } from '@archlens/core';
 import {
-  decideBack,
-  decideDrill,
-  decideOpenMap,
+  blueprintRelativeKey,
   isInsideEditorPath,
   NO_LOWER_COPY,
   readableBlueprint,
-  resolveForensicsSettings,
   safeBlueprintsFolder,
   sameEditorPath,
-  blueprintRelativeKey,
   trimTrailingSlashes,
-} from '../features/editorPreview/domain';
+} from '../features/editorPreview/copyConstants';
+import { decideBack, decideDrill, decideOpenMap } from '../features/editorPreview/navigation';
+import { resolveForensicsSettings } from '../features/editorPreview/workspaceForensics';
 import type { BlueprintFile, DiagramView } from '../features/editorPreview/ports';
 import { renderCanvasShell, renderEmptyMap } from '../features/editorPreview/renderMap';
 import {
@@ -81,20 +79,45 @@ export function onBlueprintDiskChange(refresh: () => void): void {
 const activePanels = new WeakMap<object, ActiveMapPanel>();
 const openMapWebviews = new Set<MapPanel['webview']>();
 
-setWorkspaceDisplayRelay(message => {
-  for (const webview of openMapWebviews) {
-    webview.postMessage?.(message);
-  }
-});
+function isDisposedWebview(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('disposed');
+}
 
-setEditorThemeRelay(message => {
-  for (const webview of openMapWebviews) {
-    webview.postMessage?.(message);
+function releaseMapPanel(key: object, active: ActiveMapPanel): void {
+  openMapWebviews.delete(active.panel.webview);
+  if (activePanels.get(key) === active) {
+    activePanels.delete(key);
   }
-});
+  panelPainters.delete(active.shown.session);
+  closeDiagramSession(active.shown.session);
+}
+
+function postToWebview(webview: MapPanel['webview'], message: unknown): boolean {
+  try {
+    webview.postMessage?.(message);
+    return true;
+  } catch (error) {
+    if (isDisposedWebview(error)) return false;
+    throw error;
+  }
+}
+
+function postToOpenMaps(message: unknown): void {
+  for (const webview of [...openMapWebviews]) {
+    if (!postToWebview(webview, message)) openMapWebviews.delete(webview);
+  }
+}
+
+setWorkspaceDisplayRelay(postToOpenMaps);
+setEditorThemeRelay(postToOpenMaps);
 
 export function postMapBusy<Uri extends FileUri>(api: VsCodeLike<Uri>, busy: boolean): void {
-  activePanels.get(panelKey(api))?.panel.webview.postMessage?.({ type: 'busy', busy });
+  const key = panelKey(api);
+  const active = activePanels.get(key);
+  if (!active) return;
+  if (!postToWebview(active.panel.webview, { type: 'busy', busy })) {
+    releaseMapPanel(key, active);
+  }
 }
 
 function panelKey<Uri extends FileUri>(api: VsCodeLike<Uri>): object {
@@ -215,8 +238,13 @@ export async function showDiagram<Uri extends FileUri>(
     options?.focusEntityRef &&
     sameEditorPath(openPanel.shown.path, diagram.sourcePath)
   ) {
-    openPanel.focus(options.focusEntityRef);
-    return;
+    try {
+      openPanel.focus(options.focusEntityRef);
+      return;
+    } catch (error) {
+      if (!isDisposedWebview(error)) throw error;
+      releaseMapPanel(panelKey(api), openPanel);
+    }
   }
   postMapBusy(api, true);
   try {
@@ -245,17 +273,22 @@ async function paintDiagram<Uri extends FileUri>(
   const key = panelKey(api);
   const existingPanel = activePanels.get(key);
   if (existingPanel) {
-    existingPanel.shown.path = diagram.sourcePath;
-    existingPanel.shown.synced = undefined;
-    existingPanel.shown.pendingFocusEntityRef = options?.focusEntityRef;
-    if (schema) {
-      showInSession(existingPanel.shown.session, diagram, schema, []);
+    try {
+      existingPanel.shown.path = diagram.sourcePath;
+      existingPanel.shown.synced = undefined;
+      existingPanel.shown.pendingFocusEntityRef = options?.focusEntityRef;
+      if (schema) {
+        showInSession(existingPanel.shown.session, diagram, schema, []);
+      }
+      existingPanel.paint(blueprints, options?.focusEntityRef);
+      if (!options?.preserveFocus) {
+        existingPanel.panel.reveal?.(undefined, false);
+      }
+      return;
+    } catch (error) {
+      if (!isDisposedWebview(error)) throw error;
+      releaseMapPanel(key, existingPanel);
     }
-    existingPanel.paint(blueprints, options?.focusEntityRef);
-    if (!options?.preserveFocus) {
-      existingPanel.panel.reveal?.(undefined, false);
-    }
-    return;
   }
 
   const mediaRoot = api.extensionUri
@@ -400,13 +433,9 @@ async function paintDiagram<Uri extends FileUri>(
     panelPainters.set(shown.session, paint);
     paint();
   });
+  const active = activePanels.get(key);
   panel.onDidDispose(() => {
-    openMapWebviews.delete(panel.webview);
-    if (activePanels.get(key)?.shown.session === shown.session) {
-      activePanels.delete(key);
-    }
-    panelPainters.delete(shown.session);
-    closeDiagramSession(shown.session);
+    if (active) releaseMapPanel(key, active);
     messages.dispose();
     listener.dispose();
   });

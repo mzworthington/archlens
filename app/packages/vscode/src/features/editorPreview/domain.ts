@@ -1,17 +1,12 @@
 export { analyzeWorkspace } from './analyzeWorkspace';
 export {
   CANCEL_COPY,
-  CUSTOM_FILES_COPY,
-  CUSTOM_GLOB_HINT,
-  DEFAULT_SOURCE_GLOB,
   EMPTY_MAP_COPY,
   GENERATE_OFF_COPY,
   GENERATE_TITLE,
   INTEREST_DISCUSSION_URL,
   blueprintRelativeKey,
   isInsideEditorPath,
-  isYamlPath,
-  KEEP_FILES_COPY,
   NO_CHANGES_COPY,
   NO_GIT_HOTSPOTS_COPY,
   NO_LOWER_COPY,
@@ -20,23 +15,17 @@ export {
   NO_SOURCE_FILES_COPY,
   NOTHING_TO_COPY,
   OUTSIDE_WORKSPACE_COPY,
-  readableBlueprint,
   REVIEW_NOTE,
   REVIEW_TITLE,
   safeBlueprintsFolder,
   sameEditorPath,
   SCAN_FAILED_COPY,
   TELL_US_COPY,
-  THIS_FOLDER_COPY,
   TRUST_COPY,
   UNSAVED_BLUEPRINT_COPY,
-  WHOLE_WORKSPACE_COPY,
-  WRITE_BLUEPRINT_COPY,
   WRITE_FAILED_COPY,
-  trimTrailingSeparators,
-  trimTrailingSlashes,
 } from './copyConstants';
-export { type BlueprintProblem, blueprintProblems } from './diagnostics';
+export { blueprintProblems } from './diagnostics';
 export {
   chooseWorkspaceFolder,
   decideBack,
@@ -54,13 +43,10 @@ export {
   generateDecision,
   hasUnsavedBlueprint,
   languagesInPaths,
-  pathsForScan,
   type ReviewRow,
   reviewRows,
   reviewSummary,
   supportedSourcePaths,
   systemsFromSourcePaths,
   systemsInBlueprints,
-  workspaceRootForSelection,
 } from './workspaceScan';
-export { resolveForensicsSettings } from './workspaceForensics';

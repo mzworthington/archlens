@@ -89,6 +89,39 @@ describe('context ownership helpers', () => {
 });
 
 describe('hydrateContextSchema', () => {
+  it('drops systems that belong to another landscape instead of keeping them as author anchors', () => {
+    const { schema } = hydrateContextSchema({
+      base: baseContext([
+        {
+          entityRef: 'archlens/app',
+          type: 'software-system',
+          name: 'app',
+          properties: { [CONTEXT_OWNERSHIP_PROPERTY]: CONTEXT_OWNERSHIP_AUTHOR },
+        },
+        {
+          entityRef: 'backstage/dev-utils',
+          type: 'software-system',
+          name: 'dev-utils',
+        },
+      ]),
+      landscapeEntityRef: 'archlens',
+      landscapeName: 'Archlens',
+      version: VERSION,
+      scanSystems: [
+        {
+          entityRef: 'archlens/app',
+          type: 'software-system',
+          name: 'App System',
+          properties: { rootPath: 'app', productId: 'archlens' },
+        },
+      ],
+      ownershipRootPaths: ['app'],
+    });
+
+    expect(schema.nodes.map(node => node.entityRef)).not.toContain('backstage/dev-utils');
+    expect(schema.nodes.some(node => node.entityRef === 'archlens/app')).toBe(true);
+  });
+
   it('creates a context with scan systems and a fallback context actor when base is missing', () => {
     const { schema, prunedEntityRefs } = hydrateContextSchema({
       base: null,

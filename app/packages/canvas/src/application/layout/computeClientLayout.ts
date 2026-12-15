@@ -57,5 +57,9 @@ export async function computeClientLayout(
     return layoutAsGrid(layoutNodes);
   }
 
-  return port.computeLayout(layoutNodes, usableEdges);
+  try {
+    return await port.computeLayout(layoutNodes, usableEdges);
+  } catch {
+    return layoutAsGrid(layoutNodes);
+  }
 }

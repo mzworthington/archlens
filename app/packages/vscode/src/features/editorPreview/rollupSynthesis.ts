@@ -1,11 +1,7 @@
-import { ModelExtractor } from '@archlens/analysis/model-extractor';
-import type { ParsedSourceFile } from '@archlens/analysis/types';
-import { buildRollupDrillDownSchemas } from '@archlens/analysis/writers';
 import {
   parseSchemaFromYaml,
   slugify,
   systemSchemaPublicUrl,
-  type SystemNode,
   type SystemSchema,
 } from '@archlens/core';
 import type { BlueprintFile, DiagramView } from './ports';
@@ -18,10 +14,37 @@ import {
   renderBlueprint,
   safeBlueprintsFolder,
   trimTrailingSeparators,
-  trimTrailingSlashes,
   workspaceSlug,
 } from './copyConstants';
 import type { BlueprintDocument, NamedSystem } from './workspaceScan';
+
+function entityLandscape(entityRef: string | undefined): string {
+  return entityRef?.split('/').find(part => part.length > 0) ?? '';
+}
+
+/** Landscape this scan is writing. Scanned refs win over the storage-folder name. */
+function scanLandscape(
+  root: string,
+  scanned: readonly NamedSystem[],
+  analyzedRef: string | undefined
+): string {
+  const fromScan = scanned.map(system => entityLandscape(system.entityRef)).find(Boolean);
+  if (fromScan && scanned.some(system => system.entityRef.includes('/'))) return fromScan;
+  const fromAnalyzed = entityLandscape(analyzedRef);
+  if (fromAnalyzed) return fromAnalyzed;
+  return workspaceSlug(root);
+}
+
+function isForeignLandscape(
+  entityRef: string | undefined,
+  slug: string,
+  landscapes: ReadonlySet<string>,
+  multipleLandscapes: boolean
+): boolean {
+  if (!multipleLandscapes) return false;
+  const landscape = entityLandscape(entityRef);
+  return landscape.length > 0 && landscape !== slug && landscapes.has(landscape);
+}
 
 /** Files under the blueprints folder that make the review true. Other folders are left alone. */
 export function blueprintWritePlan(input: {
@@ -47,14 +70,9 @@ export function blueprintWritePlan(input: {
       return [];
     }
   });
-  const targetPath =
-    parsed.find(file => file.schema.level === 'context')?.path ??
-    parsed.find(file => isContextFile(file.path))?.path ??
-    joinEditorPath(folderPath, 'context.yaml');
   const documents: BlueprintDocument[] = [];
   let diagram: DiagramView | undefined;
-  const rollupDocuments =
-    input.analyzed ?? rollupBlueprintDocuments(input.root, folderPath, input.sourceFiles ?? []);
+  const rollupDocuments = input.analyzed ?? [];
   const rollupPaths = new Set(rollupDocuments.map(document => document.path));
   const analyzedContextDoc = input.analyzed?.find(document => {
     if (!document.content) return false;
@@ -70,8 +88,23 @@ export function blueprintWritePlan(input: {
         schema: parseSchemaFromYaml(readableBlueprint(analyzedContextDoc.content)),
       }
     : undefined;
+  const contexts = parsed.filter(file => file.schema.level === 'context');
+  const landscapes = new Set(
+    contexts.map(file => entityLandscape(file.schema.entityRef)).filter(id => id.length > 0)
+  );
+  const slug = scanLandscape(input.root, input.scanned, analyzedContext?.schema.entityRef);
+  const multipleLandscapes = landscapes.size > 1;
+  const matchedContext = contexts.find(file => entityLandscape(file.schema.entityRef) === slug);
+  const targetPath = multipleLandscapes
+    ? (matchedContext?.path ??
+      analyzedContext?.path ??
+      joinEditorPath(folderPath, slug, 'context.yaml'))
+    : (contexts[0]?.path ??
+      parsed.find(file => isContextFile(file.path))?.path ??
+      joinEditorPath(folderPath, 'context.yaml'));
 
   for (const file of parsed) {
+    if (isForeignLandscape(file.schema.entityRef, slug, landscapes, multipleLandscapes)) continue;
     if (input.sourceFiles && file.path !== targetPath) {
       if (!rollupPaths.has(file.path)) documents.push({ path: file.path });
       continue;
@@ -102,122 +135,6 @@ export function blueprintWritePlan(input: {
     documents,
     diagram: diagram ?? diagramFrom(targetPath, freshSchema(input.root)),
   };
-}
-
-/** Container, component and folder drill-down files, matching the CLI rollup writers. */
-function rollupBlueprintDocuments(
-  root: string,
-  folderPath: string,
-  files: readonly string[]
-): BlueprintDocument[] {
-  const parsed = files.flatMap(file => {
-    const relative = relativeSourcePath(root, file);
-    return relative ? [parsedSourceFile(relative)] : [];
-  });
-  if (parsed.length === 0) return [];
-
-  const parentRef = workspaceSlug(root);
-  const graph = new ModelExtractor(parentRef, { rollupModules: true }).extractGraph(parsed);
-  const componentNodes = [...graph.componentNodesMap.values()];
-  const fileNodes = [...graph.fileLevelNodesMap.values()];
-  const documents: BlueprintDocument[] = [];
-  const containerNodes = [...graph.containerNodesMap.values()].map(writableNode);
-
-  if (containerNodes.length > 0) {
-    documents.push(
-      renderedDocument(joinEditorPath(folderPath, 'containers.yaml'), {
-        entityRef: parentRef,
-        name: `${parentRef} Containers`,
-        version: systemSchemaPublicUrl(),
-        level: 'container',
-        nodes: containerNodes,
-        dependencies: graph.containerDependencies,
-      })
-    );
-  }
-
-  for (const [containerId, containerNode] of graph.containerNodesMap) {
-    const internal = componentNodes.filter(node => node.properties?.containerId === containerId);
-    if (internal.length === 0 || !containerNode.entityRef) continue;
-    const drillDowns = buildRollupDrillDownSchemas(
-      containerNode.entityRef,
-      internal,
-      fileNodes,
-      graph.fileLevelDependencies,
-      undefined,
-      componentNodes
-    );
-    documents.push(
-      renderedDocument(joinEditorPath(folderPath, `${containerId}-components.yaml`), {
-        entityRef: containerNode.entityRef,
-        name: `${containerNode.name} Components`,
-        version: systemSchemaPublicUrl(),
-        level: 'component',
-        nodes: internal.map(writableNode),
-        dependencies: graph.componentDependencies.filter(
-          dependency =>
-            dependency.from.startsWith(`${containerNode.entityRef}/`) ||
-            dependency.to.startsWith(`${containerNode.entityRef}/`)
-        ),
-      })
-    );
-    for (const drillDown of drillDowns) {
-      documents.push(
-        renderedDocument(joinEditorPath(folderPath, drillDown.relativePath), {
-          ...drillDown.schema,
-          version: systemSchemaPublicUrl(),
-          nodes: drillDown.schema.nodes.map(writableNode),
-        })
-      );
-    }
-  }
-
-  return documents;
-}
-
-function renderedDocument(path: string, schema: SystemSchema): BlueprintDocument {
-  return { path, content: renderBlueprint(schema, undefined) };
-}
-
-function writableNode(node: SystemNode): SystemNode {
-  if (!node.properties) return node;
-  const properties: NonNullable<SystemNode['properties']> = {};
-  for (const [key, value] of Object.entries(node.properties)) {
-    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-      properties[key] = value;
-    }
-  }
-  return {
-    ...node,
-    properties: Object.keys(properties).length > 0 ? properties : undefined,
-  };
-}
-
-function parsedSourceFile(relativePath: string): ParsedSourceFile {
-  const baseName =
-    relativePath
-      .split('/')
-      .pop()
-      ?.replace(/\.[^.]+$/, '') || relativePath;
-  return {
-    filePath: relativePath,
-    relativePath,
-    baseName,
-    isTestFile: /\.(test|spec)\.[^.]+$/.test(relativePath),
-    imports: [],
-    reExports: [],
-    newExpressions: [],
-    callExpressions: [],
-  };
-}
-
-function relativeSourcePath(root: string, file: string): string {
-  const normalizedRoot = trimTrailingSlashes(root.replaceAll('\\', '/'));
-  const normalized = file.replaceAll('\\', '/');
-  if (normalized.startsWith(`${normalizedRoot}/`)) {
-    return normalized.slice(normalizedRoot.length + 1);
-  }
-  return normalized.split('/').pop() || normalized;
 }
 
 function freshSchema(root: string): SystemSchema {

@@ -343,7 +343,7 @@ describe('generate diagram from workspace', () => {
     expect(systems.map(system => system.name)).toEqual(['canvas', 'vscode']);
   });
 
-  it('writes container, component and drill-down blueprints for a package', () => {
+  it('does not invent container or component blueprints from source paths', () => {
     const sourceFiles = [
       '/repo/app/packages/vscode/src/features/editorPreview/domain.ts',
       '/repo/app/packages/vscode/src/features/editorPreview/handler.ts',
@@ -357,22 +357,9 @@ describe('generate diagram from workspace', () => {
     });
     const paths = plan.documents.map(document => document.path.replaceAll('\\', '/'));
 
-    expect(paths).toContain('/repo/blueprints/containers.yaml');
-    expect(paths).toContain('/repo/blueprints/vscode-components.yaml');
-    expect(paths.some(path => path.endsWith('/editorpreview-components.yaml'))).toBe(true);
-
-    const component = parseSchemaFromYaml(
-      plan.documents.find(document => document.path.endsWith('vscode-components.yaml'))?.content ??
-        ''
-    );
-    expect(component.level).toBe('component');
-    expect(component.entityRef).toBe(plan.diagram.systems[0]?.entityRef);
-    const drillDown = parseSchemaFromYaml(
-      plan.documents.find(document => document.path.endsWith('editorpreview-components.yaml'))
-        ?.content ?? ''
-    );
-    expect(drillDown.level).toBe('component');
-    expect(drillDown.nodes).toHaveLength(2);
+    expect(paths).toEqual(['/repo/blueprints/context.yaml']);
+    expect(plan.diagram.level).toBe('context');
+    expect(plan.diagram.systems.map(system => system.name)).toEqual(['vscode']);
   });
 
   it('does not synthesize a duplicate root context.yaml when analyzed output already includes a context blueprint', () => {
@@ -412,6 +399,49 @@ describe('generate diagram from workspace', () => {
     expect(plan.diagram.sourcePath).toBe(
       '/ext-storage/mzworthington.archlens/blueprints/archlens/context.yaml'
     );
+  });
+
+  it('does not pour a Backstage scan into the Archlens context diagram', () => {
+    const archlens = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  entityRef: archlens
+  name: Archlens
+nodes:
+  - entityRef: archlens/app
+    type: software-system
+    name: app
+dependencies: []
+`;
+    const backstage = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  entityRef: backstage
+  name: Backstage
+nodes:
+  - entityRef: backstage/packages
+    type: software-system
+    name: packages
+dependencies: []
+`;
+
+    const plan = blueprintWritePlan({
+      root: '/ext',
+      blueprintsFolder: 'blueprints',
+      files: [
+        { path: '/ext/blueprints/archlens/context.yaml', content: archlens },
+        { path: '/ext/blueprints/backstage/context.yaml', content: backstage },
+      ],
+      scanned: [{ name: 'dev-utils', entityRef: 'backstage/dev-utils' }],
+      sourceFiles: ['/repos/backstage/packages/dev-utils/src/index.ts'],
+      analyzed: [{ path: '/ext/blueprints/backstage/context.yaml', content: backstage }],
+    });
+
+    expect(
+      plan.documents.find(document => document.path.endsWith('archlens/context.yaml'))
+    ).toBeUndefined();
+    expect(plan.diagram.sourcePath).toBe('/ext/blueprints/backstage/context.yaml');
+    expect(plan.diagram.systems.map(system => system.entityRef)).not.toContain('archlens/app');
   });
 
   it('records an import as a call when the analyzers run', async () => {

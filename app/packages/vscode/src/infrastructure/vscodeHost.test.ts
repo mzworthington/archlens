@@ -76,6 +76,7 @@ function editor(input: {
   const panels: {
     onMessage?: (message: unknown) => void;
     onDispose?: () => void;
+    disposed?: boolean;
   }[] = [];
   let onSave: ((document: { uri: { fsPath: string }; getText(): string }) => void) | undefined;
   resetDiagramSession();
@@ -206,11 +207,16 @@ function editor(input: {
         const panel: {
           onMessage?: (message: unknown) => void;
           onDispose?: () => void;
+          disposed?: boolean;
         } = {};
         panels.push(panel);
+        const assertLive = () => {
+          if (panel.disposed) throw new Error('Webview is disposed');
+        };
         return {
           webview: {
             set html(value: string) {
+              assertLive();
               html.push(value);
             },
             get html() {
@@ -221,6 +227,7 @@ function editor(input: {
               return { dispose: () => undefined };
             },
             postMessage: (message: unknown) => {
+              assertLive();
               posted.push(message);
             },
           },
@@ -228,6 +235,7 @@ function editor(input: {
             panel.onDispose = listener;
           },
           reveal: (viewColumn?: number) => {
+            assertLive();
             calls.push(`reveal:${viewColumn ?? 'stay'}`);
           },
         };
@@ -256,6 +264,9 @@ function editor(input: {
     copied,
     patterns,
     send: (message: unknown) => panels.at(-1)?.onMessage?.(message),
+    disposeOpenPanel: () => {
+      for (const panel of panels) panel.disposed = true;
+    },
     lastShow: () =>
       [...posted]
         .reverse()
@@ -407,6 +418,21 @@ dependencies: []
     expect(fake.calls.some(call => call.startsWith('reveal:1'))).toBe(false);
     expect(fake.calls.some(call => call.startsWith('text:'))).toBe(false);
     expect(fake.html).toHaveLength(1);
+  });
+
+  it('opens a new map after the architecture panel is disposed', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    fake.disposeOpenPanel();
+
+    await openArchitectureMap(host);
+
+    expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:2', 'panel:2']);
+    expect(fake.html.at(-1)).toContain('Checkout API');
   });
 
   it('reads blueprints in the folder that was right-clicked', async () => {

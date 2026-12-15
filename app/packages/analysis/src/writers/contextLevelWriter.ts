@@ -189,6 +189,48 @@ function ensureMultiSystemProductGroup(
   return result;
 }
 
+/** `{archlens}/{archlens}` is the same product hub as `{archlens}` after a later scan. */
+function collapseSelfNestedProductHubs(schema: SystemSchema): SystemSchema {
+  const canonicalByDuplicate = new Map<string, string>();
+  for (const node of schema.nodes) {
+    if (node.type !== 'group' || node.parentEntityRef) continue;
+    const parts = node.entityRef.split('/');
+    if (parts.length !== 2 || parts[0] !== parts[1]) continue;
+    const canonicalRef = parts[0]!;
+    const canonical = schema.nodes.find(
+      candidate =>
+        candidate.entityRef === canonicalRef &&
+        !candidate.parentEntityRef &&
+        (candidate.type === 'group' || candidate.type === 'software-system')
+    );
+    if (!canonical) continue;
+    canonicalByDuplicate.set(node.entityRef, canonicalRef);
+  }
+  if (canonicalByDuplicate.size === 0) return schema;
+
+  const retarget = (ref: string) => canonicalByDuplicate.get(ref) ?? ref;
+  const nodes = schema.nodes
+    .filter(node => !canonicalByDuplicate.has(node.entityRef))
+    .map(node =>
+      node.parentEntityRef && canonicalByDuplicate.has(node.parentEntityRef)
+        ? { ...node, parentEntityRef: retarget(node.parentEntityRef) }
+        : node
+    );
+
+  const seen = new Set<string>();
+  const dependencies: SystemDependency[] = [];
+  for (const dep of schema.dependencies) {
+    const next = { ...dep, from: retarget(dep.from), to: retarget(dep.to) };
+    if (next.from === next.to) continue;
+    const key = `${next.from}|${next.to}|${next.type}|${next.description || ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    dependencies.push(next);
+  }
+
+  return { ...schema, nodes, dependencies };
+}
+
 export class ContextLevelWriter extends BaseWriter {
   async write(
     rootDir: string,
@@ -375,6 +417,7 @@ export class ContextLevelWriter extends BaseWriter {
       ...contextSchema,
       nodes: pruneEmptyProductHubs(contextSchema.nodes, ['infrastructure']),
     };
+    contextSchema = collapseSelfNestedProductHubs(contextSchema);
 
     await this.writeYaml(targetPath, contextSchema);
     this.logger.info(`📄 Saved Context schema for [${contextRef}]: ${targetPath}`);

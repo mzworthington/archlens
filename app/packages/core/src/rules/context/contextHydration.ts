@@ -53,6 +53,12 @@ function rootPathOf(node: SystemNode): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** `{other}/system` was poured in from another context diagram and is not an author anchor. */
+function isForeignLandscapeNode(entityRef: string, landscapeEntityRef: string): boolean {
+  const landscape = entityRef.split('/').find(part => part.length > 0) ?? '';
+  return landscape.length > 0 && landscape !== landscapeEntityRef;
+}
+
 function withOwnership(node: SystemNode, ownership: string): SystemNode {
   return {
     ...node,
@@ -319,6 +325,13 @@ export function hydrateContextSchema(input: ContextHydrationInput): ContextHydra
   }
 
   const prunedEntityRefs: string[] = [];
+  for (const [ref, node] of [...nodesByRef.entries()]) {
+    if (!isContextSystemType(node.type) || !isForeignLandscapeNode(ref, landscapeEntityRef)) {
+      continue;
+    }
+    nodesByRef.delete(ref);
+    prunedEntityRefs.push(ref);
+  }
   for (const [ref, node] of [...nodesByRef.entries()]) {
     if (!isScanOwnedContextNode(node)) continue;
     if (discoveredRefs.has(ref)) continue;

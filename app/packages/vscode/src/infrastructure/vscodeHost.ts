@@ -1,9 +1,11 @@
-import {
-  hasUnsavedBlueprint,
-  isYamlPath,
-  type BlueprintDocument,
-} from '../features/editorPreview/domain';
-import type { BlueprintFile, EditorHost, WorkspaceFolder } from '../features/editorPreview/ports';
+import { isYamlPath } from '../features/editorPreview/copyConstants';
+import type {
+  BlueprintDocument,
+  BlueprintFile,
+  EditorHost,
+  WorkspaceFolder,
+} from '../features/editorPreview/ports';
+import { hasUnsavedBlueprint } from '../features/editorPreview/workspaceScan';
 import { readVisibleDiagram, setSessionHotspots } from './diagramSession';
 import type { FileUri, OpenDocument, VsCodeHostLike } from './vscodeTypes';
 import {
