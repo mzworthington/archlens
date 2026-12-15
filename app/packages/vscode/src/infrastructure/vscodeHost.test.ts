@@ -895,7 +895,7 @@ dependencies: []
   });
 
   it('compares with a fresh scan when a generate setting would say off', async () => {
-    const fake = editor({ trusted: true, enabled: false, choice: 'escape' });
+    const fake = editor({ trusted: true, enabled: false, choice: 'escape', scope: 'workspace' });
     const host = await createEditorHost(fake.api);
 
     await compareWithScan(host);
@@ -999,7 +999,7 @@ dependencies: []
   });
 
   it('does not open the interest discussion when generating', async () => {
-    const fake = editor({ trusted: true, choice: 'Tell us you want this' });
+    const fake = editor({ trusted: true, choice: 'Tell us you want this', scope: 'workspace' });
     const host = await createEditorHost(fake.api);
 
     await generateFromWorkspace(host);
@@ -1015,7 +1015,7 @@ dependencies: []
     await generateFromWorkspace(host);
 
     expect(fake.opened).toEqual([]);
-    expect(fake.calls).toContain('findFiles');
+    expect(fake.calls).not.toContain('findFiles');
   });
 
   it('does not read the folder when Generate runs untrusted', async () => {

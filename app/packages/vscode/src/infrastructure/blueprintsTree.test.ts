@@ -56,4 +56,29 @@ describe('SystemsTreeProvider', () => {
     ).toBeUndefined();
     expect(provider.getTreeItem(node('context', 'Archlens')).label).toBe('Archlens');
   });
+
+  it('describes diagrams by hotspot count', () => {
+    const provider = new SystemsTreeProvider();
+
+    expect(
+      provider.getTreeItem({ ...node('component', 'Writers Components'), hotspotCount: 3 })
+        .description
+    ).toBe('3 hotspots');
+    expect(
+      provider.getTreeItem({ ...node('component', 'Parsing Components'), hotspotCount: 1 })
+        .description
+    ).toBe('1 hotspot');
+    expect(
+      provider.getTreeItem({ ...node('component', 'Domain Components'), hotspotCount: 0 })
+        .description
+    ).toBeUndefined();
+  });
+
+  it('opens a diagram in the map', () => {
+    const provider = new SystemsTreeProvider();
+
+    expect(provider.getTreeItem(node('component', 'Writers Components')).command).toMatchObject({
+      command: 'archlens.openArchitectureMap',
+    });
+  });
 });

@@ -8,6 +8,7 @@ import referenceCliMd from '@docs/reference/cli.md?raw';
 import referenceConfigSchemaMd from '@docs/reference/config-schema.md?raw';
 import howToGithubActionsC4Md from '@docs/how-to/github-actions-c4.md?raw';
 import howToMonorepoBoundariesMd from '@docs/how-to/monorepo-boundaries.md?raw';
+import howToVsCodeExtensionMd from '@docs/how-to/vscode-extension.md?raw';
 import explanationArchitectureConceptsMd from '@docs/explanation/architecture-concepts.md?raw';
 import guideJobsMd from '@docs/guide/jobs.md?raw';
 import guideCanvasMd from '@docs/guide/canvas.md?raw';
@@ -95,6 +96,7 @@ const SURFACES_PATH_PREFIXES = [
   '/guide/canvas',
   '/guide/collaborate',
   '/guide/cli',
+  '/guide/vscode',
   '/guide/tracelens',
   '/guide/chaoslens',
   '/guide/advicelens',
@@ -111,7 +113,6 @@ const TECH_PATH_PREFIXES = [
   '/advicelens-engine',
   '/features-unit',
   '/guide/ci-workflows',
-  '/guide/vscode',
   '/ADRs',
   '/changelog',
 ];
@@ -147,6 +148,7 @@ export const DOCS_SIDEBAR: DocsSidebarSection[] = [
       { label: 'Config schema', path: '/reference/config-schema' },
       { label: 'Container diagrams in Actions', path: '/how-to/github-actions-c4' },
       { label: 'Monorepo boundaries', path: '/how-to/monorepo-boundaries' },
+      { label: 'Package the editor extension', path: '/how-to/vscode-extension' },
       { label: 'Architecture concepts', path: '/explanation/architecture-concepts' },
     ],
   },
@@ -156,6 +158,7 @@ export const DOCS_SIDEBAR: DocsSidebarSection[] = [
       { label: 'ArchLens Canvas', path: '/guide/canvas' },
       { label: 'Collaborate', path: '/guide/collaborate' },
       { label: 'ArchLens CLI', path: '/guide/cli' },
+      { label: 'Editor', path: '/guide/vscode' },
       { label: 'TraceLens', path: '/guide/tracelens' },
       { label: 'ChaosLens', path: '/guide/chaoslens' },
       { label: 'AdviceLens', path: '/guide/advicelens' },
@@ -168,7 +171,6 @@ export const DOCS_SIDEBAR: DocsSidebarSection[] = [
     items: [
       { label: 'Design system', path: '/design-system' },
       { label: 'GitHub Actions workflows', path: '/guide/ci-workflows' },
-      { label: 'Editor extension', path: '/guide/vscode' },
       { label: 'Setup & local development', path: '/setup' },
       { label: 'Technology stack', path: '/tech-stack' },
       { label: 'Architecture & security', path: '/architecture' },
@@ -310,6 +312,13 @@ export const DOCS_PAGES: DocsPageMeta[] = [
     group: 'guide',
   },
   {
+    path: '/how-to/vscode-extension',
+    title: 'Package the editor extension',
+    markdown: howToVsCodeExtensionMd,
+    dir: 'how-to',
+    group: 'guide',
+  },
+  {
     path: '/explanation/architecture-concepts',
     title: 'Architecture concepts',
     markdown: explanationArchitectureConceptsMd,
@@ -411,10 +420,10 @@ export const DOCS_PAGES: DocsPageMeta[] = [
   },
   {
     path: '/guide/vscode',
-    title: 'Editor extension',
+    title: 'Editor',
     markdown: guideVsCodeMd,
     dir: 'guide',
-    group: 'reference',
+    group: 'guide',
   },
   {
     path: '/setup',

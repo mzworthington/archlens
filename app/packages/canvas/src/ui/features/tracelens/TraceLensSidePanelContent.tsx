@@ -11,7 +11,9 @@ import { buildTraceLensUrl } from '../forensics/traceLensUrl';
 import { workspaceEntityRefFromPath } from '../../../application/navigation/workspaceUrl';
 import { useWorkspaceSurfacePolicy } from '../workspace/extensionPreview';
 
-export const TraceLensSidePanelContent: React.FC = () => {
+export const TraceLensSidePanelContent: React.FC<{
+  panel?: 'full' | 'display' | 'metrics';
+}> = ({ panel = 'full' }) => {
   const [location, setLocation] = useLocation();
   const setTraceLensMode = useBlueprintStore(s => s.setTraceLensMode);
   const isBrowserLiteWorkspace = useBlueprintStore(s => s.isBrowserLiteWorkspace);
@@ -78,29 +80,31 @@ export const TraceLensSidePanelContent: React.FC = () => {
         </div>
       ) : null}
 
-      <WorkspaceDisplayControls
-        showTests={showTests}
-        onToggleShowTests={toggleShowTests}
-        showUpstreamExternals={showUpstreamExternals}
-        onToggleShowUpstreamExternals={toggleShowUpstreamExternals}
-        showDownstreamExternals={showDownstreamExternals}
-        onToggleShowDownstreamExternals={toggleShowDownstreamExternals}
-        showSelectedDependenciesOnly={showSelectedDependenciesOnly}
-        onToggleShowSelectedDependenciesOnly={toggleShowSelectedDependenciesOnly}
-        showHotspotHeatmap={showHotspotHeatmap}
-        onToggleShowHotspotHeatmap={toggleShowHotspotHeatmap}
-        showCoupling={showCoupling}
-        onToggleShowCoupling={toggleShowCoupling}
-        showCouplingSchemaDeps={showCouplingSchemaDeps}
-        onToggleShowCouplingSchemaDeps={toggleShowCouplingSchemaDeps}
-        counts={displayCounts}
-        countsScopedToNode={!!selectedNode?.entityRef}
-        dependencyFocusActive={!!selectedNodeId && dependencyViewMode !== 'full'}
-        contextLevelAlwaysShowExternals={contextLevelAlwaysShowExternals}
-        className="border-t border-slate-900 pt-4 space-y-3"
-      />
+      {panel === 'metrics' ? null : (
+        <WorkspaceDisplayControls
+          showTests={showTests}
+          onToggleShowTests={toggleShowTests}
+          showUpstreamExternals={showUpstreamExternals}
+          onToggleShowUpstreamExternals={toggleShowUpstreamExternals}
+          showDownstreamExternals={showDownstreamExternals}
+          onToggleShowDownstreamExternals={toggleShowDownstreamExternals}
+          showSelectedDependenciesOnly={showSelectedDependenciesOnly}
+          onToggleShowSelectedDependenciesOnly={toggleShowSelectedDependenciesOnly}
+          showHotspotHeatmap={showHotspotHeatmap}
+          onToggleShowHotspotHeatmap={toggleShowHotspotHeatmap}
+          showCoupling={showCoupling}
+          onToggleShowCoupling={toggleShowCoupling}
+          showCouplingSchemaDeps={showCouplingSchemaDeps}
+          onToggleShowCouplingSchemaDeps={toggleShowCouplingSchemaDeps}
+          counts={displayCounts}
+          countsScopedToNode={!!selectedNode?.entityRef}
+          dependencyFocusActive={!!selectedNodeId && dependencyViewMode !== 'full'}
+          contextLevelAlwaysShowExternals={contextLevelAlwaysShowExternals}
+          className="border-t border-slate-900 pt-4 space-y-3"
+        />
+      )}
 
-      {selectedNode?.forensics ? (
+      {panel === 'display' ? null : selectedNode?.forensics ? (
         <ForensicsSection
           entityRef={selectedNode.entityRef}
           forensics={selectedNode.forensics}
@@ -130,7 +134,7 @@ export const TraceLensSidePanelContent: React.FC = () => {
         </div>
       )}
 
-      {selectedNode ? (
+      {panel === 'display' || !selectedNode ? null : (
         <>
           <DependencyViewControl
             mode={dependencyViewMode}
@@ -154,7 +158,7 @@ export const TraceLensSidePanelContent: React.FC = () => {
             </div>
           )}
         </>
-      ) : null}
+      )}
     </div>
   );
 };

@@ -1,15 +1,15 @@
 # ArchLens for Visual Studio Code
 
-Pre-release extension. It previews a BlueprintSpec file beside the YAML, and it asks before writing a diagram generated from the workspace.
+Pre-release extension. It shows a read-only BlueprintSpec map beside the YAML. Generate writes the blueprint into extension storage.
 
 ArchLens does not read a folder until the workspace is trusted.
 
-Site copy of this page: [Editor extension](../../../docs/guide/vscode.md).
+What you get: [Editor](../../../docs/guide/vscode.md). Site copy of the packaging steps: [Package the editor extension](../../../docs/how-to/vscode-extension.md).
 
 ## Commands
 
 - **Open architecture map** shows the systems and the links in `blueprints/`. From the command palette, the focused YAML file is the map. A focused source file picks that workspace folder when several roots are open. An empty folder opens the map panel, which says **No map in this folder.** and lists no systems. The recommended YAML extension (`redhat.vscode-yaml`) still provides schema hints. This extension does not replace it.
-- **Generate diagram from workspace** asks what to scan and shows **Review blueprint changes** with a count of added, changed, and removed systems. **Keep current files** leaves the folder unchanged. **Write blueprint** saves the review into `blueprints/`.
+- **Generate diagram from workspace** asks what to scan, writes BlueprintSpec into extension storage, and opens the map. The repository is unchanged. Dismissing the scope picker writes nothing.
 - Enter on a system with a child diagram opens that diagram. Alt+Left, or the parent in the breadcrumb, comes back. A system with no child diagram stays put.
 - **Copy diagram as Mermaid** copies a flowchart of the systems on screen. The YAML file stays as it is. An empty diagram says **Nothing to copy.**
 - Opening or saving a blueprint puts a cycle, or the first failed check, in Problems. YAML that is not a blueprint gets no ArchLens problem. Restricted Mode adds none.
@@ -38,11 +38,11 @@ Cursor: `cursor --extensionDevelopmentPath="$PWD" "$PWD/../../.."`.
 
 The second window opens this repo. `blueprints/` is the fixture.
 
-| Check           | What you do                                                             | What you should see                                                                                          |
-| --------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Preview         | **ArchLens: Open architecture map**                                     | Systems and links. Read only.                                                                                |
-| Generate        | **ArchLens: Generate diagram from workspace**, then **Whole workspace** | **Keep current files** leaves the folder unchanged. **Write blueprint** saves the review and opens that map. |
-| Restricted Mode | **Workspaces: Manage Workspace Trust**, then **Don't Trust**            | ArchLens does not read this folder until the workspace is trusted.                                           |
+| Check           | What you do                                                             | What you should see                                                                       |
+| --------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Preview         | **ArchLens: Open architecture map**                                     | Systems and links. Read only.                                                             |
+| Generate        | **ArchLens: Generate diagram from workspace**, then **Whole workspace** | The map opens. Blueprint files land in extension storage. The repository stays unchanged. |
+| Restricted Mode | **Workspaces: Manage Workspace Trust**, then **Don't Trust**            | ArchLens does not read this folder until the workspace is trusted.                        |
 
 Compile again and run **Developer: Reload Window** after an edit.
 

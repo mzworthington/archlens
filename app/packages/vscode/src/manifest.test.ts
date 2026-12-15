@@ -25,7 +25,7 @@ describe('marketplace pre-release', () => {
     scripts: Record<string, string>;
     activationEvents: string[];
     contributes: {
-      commands: { command: string; title: string }[];
+      commands: { command: string; title: string; category?: string; icon?: string }[];
       menus?: Record<string, { command: string; when?: string; group?: string }[]>;
       viewsWelcome?: { view: string; contents: string }[];
       viewsContainers?: {
@@ -64,12 +64,14 @@ describe('marketplace pre-release', () => {
       'Generate diagram from workspace',
       'Copy diagram as Mermaid',
       'Reveal node in ArchLens',
+      'Open Settings',
     ]);
     expect(manifest.activationEvents).toEqual([
       'onCommand:archlens.openArchitectureMap',
       'onCommand:archlens.generateFromWorkspace',
       'onCommand:archlens.copyDiagram',
       'onCommand:archlens.revealNodeInMap',
+      'onCommand:archlens.openSettings',
       'onLanguage:yaml',
     ]);
     expect(manifest.contributes.menus?.['editor/title/context']).toEqual([
@@ -93,6 +95,27 @@ describe('marketplace pre-release', () => {
     ]);
   });
 
+  it('links the systems view title to ArchLens settings', () => {
+    expect(manifest.contributes.commands).toContainEqual({
+      command: 'archlens.openSettings',
+      title: 'Open Settings',
+      category: 'ArchLens',
+      icon: '$(settings-gear)',
+    });
+    expect(manifest.contributes.menus?.['view/title']).toEqual([
+      {
+        command: 'archlens.generateFromWorkspace',
+        when: 'view == archlens.systems',
+        group: 'navigation@2',
+      },
+      {
+        command: 'archlens.openSettings',
+        when: 'view == archlens.systems',
+        group: 'navigation@3',
+      },
+    ]);
+  });
+
   it('registers an Activity Bar container with an SVG icon', () => {
     const bar = manifest.contributes.viewsContainers?.activitybar ?? [];
     expect(bar).toEqual([
@@ -100,6 +123,8 @@ describe('marketplace pre-release', () => {
     ]);
     expect(manifest.contributes.views?.archlens).toEqual([
       { id: 'archlens.systems', name: 'Systems' },
+      { id: 'archlens.workspaceDisplay', name: 'Workspace display', type: 'webview' },
+      { id: 'archlens.traceLens', name: 'TraceLens', type: 'webview' },
     ]);
     expect(JSON.stringify(manifest)).not.toContain('archlens.files');
     const iconSvg = readFileSync(path.join(packageRoot, 'media/archlens-activity.svg'), 'utf8');

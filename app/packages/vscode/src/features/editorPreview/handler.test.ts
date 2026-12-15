@@ -14,7 +14,6 @@ import {
   NOTHING_TO_COPY,
   TRUST_COPY,
   UNSAVED_BLUEPRINT_COPY,
-  foundLine,
 } from './domain';
 import {
   compareWithScan,
@@ -354,13 +353,22 @@ describe('generate diagram command', () => {
     expect(editor.calls).not.toContain('list:/repo');
   });
 
+  it('opens the scope menu before it lists source files', async () => {
+    const editor = host({ trusted: true, enabled: true, scope: 'escape' });
+
+    await generateFromWorkspace(editor);
+
+    expect(editor.calls.some(call => call.startsWith('found:'))).toBe(true);
+    expect(editor.calls.some(call => call.startsWith('sources:'))).toBe(false);
+  });
+
   it('closes the scope picker on Escape and does not scan', async () => {
     const editor = host({ trusted: true, enabled: true, scope: 'escape' });
 
     await generateFromWorkspace(editor);
 
     expect(editor.calls).toContain('read-setting');
-    expect(editor.calls).toContain('sources:/repo');
+    expect(editor.calls.some(call => call.startsWith('sources:'))).toBe(false);
     expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
     expect(editor.reviews).toEqual([]);
     expect(editor.discussions).toEqual([]);
@@ -475,7 +483,7 @@ describe('generate diagram command', () => {
     await generateFromWorkspace(editor);
 
     expect(editor.messages).toEqual([NO_SOURCE_FILES_COPY]);
-    expect(editor.calls).toContain(`found:${foundLine([])}`);
+    expect(editor.calls).toContain('found:');
     expect(editor.reviews).toEqual([]);
   });
 

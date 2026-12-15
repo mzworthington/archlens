@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+import path from 'node:path';
 import * as vscode from 'vscode';
 import {
   copyDiagram,
@@ -8,7 +10,16 @@ import {
 } from './features/editorPreview';
 import { watchBlueprintProblems } from './infrastructure/blueprintDiagnostics';
 import { SystemsTreeProvider } from './infrastructure/blueprintsTree';
+import { openArchLensSettings } from './infrastructure/openArchLensSettings';
 import { createEditorHost, type VsCodeLike } from './infrastructure/vscodeHost';
+import {
+  bindTraceLensView,
+  bindWorkspaceDisplayView,
+  publishEditorTheme,
+  TRACE_LENS_VIEW_ID,
+  WORKSPACE_DISPLAY_VIEW_ID,
+} from './infrastructure/traceLensView';
+import type { MapColorTheme } from './features/editorPreview/renderMap';
 import { onBlueprintDiskChange } from './infrastructure/webviewPanelAdapter';
 
 function vscodeApi(
@@ -89,6 +100,21 @@ function vscodeApi(
   };
 }
 
+function configuredEditorTheme(): MapColorTheme {
+  const configured = vscode.workspace.getConfiguration('archlens').get<string>('theme', 'light');
+  if (configured === 'dark' || configured === 'light' || configured === 'system') return configured;
+  return 'light';
+}
+
+function editorAppearance(): MapColorTheme {
+  const configured = configuredEditorTheme();
+  if (configured !== 'system') return configured;
+  const kind = vscode.window.activeColorTheme.kind;
+  return kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast
+    ? 'dark'
+    : 'light';
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   const storageUri = context.storageUri ?? context.globalStorageUri;
   const problems = vscode.languages.createDiagnosticCollection('archlens');
@@ -117,10 +143,15 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     },
   };
+  const pushTheme = () => publishEditorTheme(editorAppearance());
   const configWatcher = vscode.workspace.onDidChangeConfiguration(event => {
+    if (event.affectsConfiguration('archlens.theme')) pushTheme();
     if (event.affectsConfiguration('archlens.blueprintsFolder')) {
       refreshTrees();
     }
+  });
+  const themeWatcher = vscode.window.onDidChangeActiveColorTheme(() => {
+    if (configuredEditorTheme() === 'system') pushTheme();
   });
   context.subscriptions.push(
     problems,
@@ -128,6 +159,7 @@ export function activate(context: vscode.ExtensionContext): void {
     yamlWatcher,
     refreshDisposable,
     configWatcher,
+    themeWatcher,
     vscode.window.registerTreeDataProvider('archlens.systems', systemsTree),
     watchBlueprintProblems<vscode.Uri>({
       isTrusted: () => vscode.workspace.isTrusted,
@@ -194,11 +226,76 @@ export function activate(context: vscode.ExtensionContext): void {
         refreshTrees
       );
     }),
+    vscode.commands.registerCommand('archlens.openSettings', () => {
+      void openArchLensSettings((command, query) => vscode.commands.executeCommand(command, query));
+    }),
     vscode.window.onDidChangeActiveTextEditor(editor => {
       const uri = editor?.document.uri;
       if (!uri || uri.scheme !== 'file') return;
       void run(context.extensionUri, storageUri, () => followActiveFile, uri, refreshTrees);
-    })
+    }),
+    registerSidebarView(context, TRACE_LENS_VIEW_ID, bindTraceLensView),
+    registerSidebarView(context, WORKSPACE_DISPLAY_VIEW_ID, bindWorkspaceDisplayView)
+  );
+}
+
+function registerSidebarView(
+  context: vscode.ExtensionContext,
+  viewId: string,
+  bind: (input: {
+    webview: {
+      html: string;
+      cspSource?: string;
+      postMessage(message: unknown): void;
+      asWebviewUri(uri: { fsPath: string }): { toString(): string };
+      onDidReceiveMessage(listener: (message: unknown) => void): void;
+    };
+    extensionFsPath: string;
+    theme: 'light' | 'dark' | 'system';
+    nonce: string;
+  }) => void
+): vscode.Disposable {
+  return vscode.window.registerWebviewViewProvider(
+    viewId,
+    {
+      resolveWebviewView(webviewView) {
+        const media = vscode.Uri.file(path.join(context.extensionUri.fsPath, 'media'));
+        webviewView.webview.options = {
+          enableScripts: true,
+          localResourceRoots: [media],
+        };
+        const configured = vscode.workspace
+          .getConfiguration('archlens')
+          .get<string>('theme', 'light');
+        const theme = configured === 'system' || configured === 'dark' ? configured : 'light';
+        bind({
+          webview: {
+            get html() {
+              return webviewView.webview.html;
+            },
+            set html(value: string) {
+              webviewView.webview.html = value;
+            },
+            get cspSource() {
+              return webviewView.webview.cspSource;
+            },
+            postMessage(message: unknown) {
+              void webviewView.webview.postMessage(message);
+            },
+            asWebviewUri(uri: { fsPath: string }) {
+              return webviewView.webview.asWebviewUri(vscode.Uri.file(uri.fsPath));
+            },
+            onDidReceiveMessage(listener: (message: unknown) => void) {
+              webviewView.webview.onDidReceiveMessage(listener);
+            },
+          },
+          extensionFsPath: context.extensionUri.fsPath,
+          theme,
+          nonce: randomBytes(16).toString('hex'),
+        });
+      },
+    },
+    { webviewOptions: { retainContextWhenHidden: true } }
   );
 }
 

@@ -196,7 +196,7 @@ describe('canvas preview', () => {
     render(<CanvasPreview yaml={blueprint} />);
 
     expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Show TraceLens' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /tracelens/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^ARCHLENS$/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('toolbar-resilience-lens')).not.toBeInTheDocument();
     expect(screen.queryByTestId('toolbar-resilience-simulate')).not.toBeInTheDocument();
@@ -412,15 +412,142 @@ dependencies: []
     expect(messages).not.toContainEqual(expect.objectContaining({ type: 'sync' }));
   });
 
+  it('tells the extension which canvas node is selected', async () => {
+    const messages = installPreviewHost() as { type?: string; entityRef?: string }[];
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    act(() => {
+      useBlueprintStore.getState().selectNode('billing/billing-service');
+    });
+
+    expect(messages).toContainEqual({ type: 'selection', entityRef: 'billing/billing-service' });
+  });
+
+  it('switches the open preview when the theme changes', async () => {
+    document.documentElement.dataset.theme = 'light';
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'theme', theme: 'dark' },
+          origin: window.location.origin,
+        })
+      );
+    });
+
+    expect(document.documentElement.dataset.theme).toBe('blueprint');
+  });
+
+  it('applies workspace display toggles on the map', async () => {
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: {
+            type: 'display',
+            showTests: true,
+            showUpstreamExternals: false,
+            showDownstreamExternals: true,
+            dependencyViewMode: 'focus',
+            showHotspotHeatmap: true,
+            showCoupling: true,
+            showCouplingSchemaDeps: false,
+          },
+          origin: window.location.origin,
+        })
+      );
+    });
+
+    expect(useBlueprintStore.getState().dependencyViewMode).toBe('focus');
+    expect(useBlueprintStore.getState().showHotspotHeatmap).toBe(true);
+    expect(useBlueprintStore.getState().showCoupling).toBe(true);
+    expect(useBlueprintStore.getState().showTests).toBe(true);
+  });
+
+  it('sends workspace display toggles from the display panel', async () => {
+    const messages = installPreviewHost() as { type?: string; showHotspotHeatmap?: boolean }[];
+    render(<CanvasPreview yaml={blueprint} surface="display" />);
+    fireEvent.click(await screen.findByTestId('toggle-show-hotspot-heatmap'));
+
+    expect(messages).toContainEqual(
+      expect.objectContaining({ type: 'display', showHotspotHeatmap: true })
+    );
+  });
+
+  it('shows workspace display controls in their own panel', async () => {
+    render(<CanvasPreview yaml={blueprint} surface="display" />);
+
+    expect(await screen.findByTestId('workspace-display-controls')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /workspace display/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('forensics-section')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('react-flow')).not.toBeInTheDocument();
+  });
+
+  it('shows TraceLens metrics and the churn graph for the selected node', async () => {
+    const traced = `
+version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  entityRef: app/writers
+  name: Writers Components
+nodes:
+  - entityRef: app/writers/analyzer
+    type: code-module
+    name: Analyzer
+    properties:
+      filepath: src/analyzer.ts
+    forensics:
+      complexity: 12
+      churn: 8
+      hotspotScore: 0.8
+      classifications:
+        - hotspot
+      churnByWeek:
+        - 1
+        - 2
+        - 5
+dependencies: []
+`;
+    render(<CanvasPreview yaml={traced} surface="tracelens" />);
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'focusNode', entityRef: 'app/writers/analyzer' },
+          origin: window.location.origin,
+        })
+      );
+    });
+
+    expect(await screen.findByTestId('forensics-trend-churn')).toBeInTheDocument();
+    expect(screen.getByTestId('forensics-metric-hotspotScore')).toBeInTheDocument();
+    expect(screen.queryByTestId('react-flow')).not.toBeInTheDocument();
+  });
+
   it('reads the blueprint and hotspot flag the panel embedded', () => {
     document.body.innerHTML =
       '<script type="application/json" id="blueprint">"name: Billing\\n"</script>';
     document.body.dataset.hotspots = 'on';
+    delete document.body.dataset.surface;
 
     expect(readBlueprintPayload()).toEqual({
       yaml: 'name: Billing\n',
       hotspots: true,
       blueprints: [],
+      surface: 'map',
     });
+  });
+
+  it('reads the TraceLens surface the section embedded', () => {
+    document.body.innerHTML = '<script type="application/json" id="blueprint">""</script>';
+    document.body.dataset.hotspots = 'off';
+    document.body.dataset.surface = 'tracelens';
+
+    expect(readBlueprintPayload().surface).toBe('tracelens');
   });
 });

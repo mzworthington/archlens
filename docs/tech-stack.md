@@ -124,7 +124,7 @@ Canonical map of every workflow (purpose + triggers): [GitHub Actions workflows]
 
 CLI releases are a separate job chain (`release-cli.sh`) when conventional commits warrant a tag. Catalog publish and `samples/` publish live in sibling workflows (see the map above).
 
-The editor extension is not in that chain. `publish-vscode-marketplace` stays commented out in `ci.yml`. Sandbox and the manual pre-release: [Editor extension](./guide/vscode.md).
+The editor extension is not in that chain. `publish-vscode-marketplace` stays commented out in `ci.yml`. Sandbox and the manual pre-release: [Package the editor extension](./how-to/vscode-extension.md). What it includes: [Editor](./guide/vscode.md).
 
 ---
 

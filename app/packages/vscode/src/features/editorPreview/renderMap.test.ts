@@ -20,6 +20,39 @@ describe('architecture map panel', () => {
     expect(html).toContain('data-hotspots="on"');
     expect(html).toContain(`script-src 'nonce-nonce-1'`);
     expect(html).not.toContain('<article');
+    expect(html).toContain('data-surface="map"');
+  });
+
+  it('hosts the TraceLens section instead of the architecture map', () => {
+    const html = renderCanvasShell({
+      yaml: 'name: Analyzer\n',
+      hotspots: false,
+      nonce: 'nonce-1',
+      scriptSrc: 'https://webview/canvas-preview.js',
+      styleSrc: 'https://webview/canvas-preview.css',
+      cspSource: 'https://webview',
+      surface: 'tracelens',
+    });
+
+    expect(html).toContain('data-surface="tracelens"');
+    expect(html).toContain('Loading TraceLens…');
+    expect(html).not.toContain('Loading architecture map…');
+  });
+
+  it('hosts the workspace display panel instead of the architecture map', () => {
+    const html = renderCanvasShell({
+      yaml: 'name: Analyzer\n',
+      hotspots: false,
+      nonce: 'nonce-1',
+      scriptSrc: 'https://webview/canvas-preview.js',
+      styleSrc: 'https://webview/canvas-preview.css',
+      cspSource: 'https://webview',
+      surface: 'display',
+    });
+
+    expect(html).toContain('data-surface="display"');
+    expect(html).toContain('Loading Workspace display…');
+    expect(html).not.toContain('Loading architecture map…');
   });
 
   it('shows a wait cursor while the canvas script boots', () => {

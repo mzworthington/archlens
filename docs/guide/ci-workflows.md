@@ -25,7 +25,7 @@ The unit-tests job runs `package:pre-release` and uploads the `archlens-vscode-p
 
 `publish-cli-release` in that same file ships the ArchLens CLI to GitHub Releases. The catalog workflows in the table publish BlueprintSpec to object storage. Those jobs stay enabled. They don't list the editor extension.
 
-See [Editor extension](./vscode.md) for the local sandbox, VSIX sideload, and the manual pre-release command.
+See [Package the editor extension](../how-to/vscode-extension.md) for the local sandbox, VSIX sideload, and the manual pre-release command. What the extension includes is in [Editor](./vscode.md).
 
 Make `merge-gate` the required status check on `main` for both pull requests and pushes. Pull requests skip smoke. The gate treats that skip as success and requires smoke only when `main` deploys.
 

@@ -1,84 +1,61 @@
-# Editor extension
+# Editor
 
-ArchLens for Visual Studio Code renders the Workspace Canvas beside your BlueprintSpec YAML (including the Explorer, TraceLens, ChaosLens, Compare Systems, and Mermaid import). **Generate diagram from workspace** scans the workspace with `@archlens/analysis`, shows **Review blueprint changes** (Added, Changed, and Removed systems), writes the blueprints when confirmed, and opens the map.
+The ArchLens editor extension shows a read-only BlueprintSpec map beside your code in Visual Studio Code and in Cursor. Both hosts run the same package. Generate a map from the open workspace, then move between a system and its source file. Draw, share, and simulate in [ArchLens Canvas](./canvas.md). The map banner says **Read-only preview**.
 
-The package is [app/packages/vscode](../../app/packages/vscode). The publisher id in `package.json` is `mzworthington`. `"preview": true` marks the listing as a preview. `"private": true` keeps the package off npm. A later manual `vsce` command can still package it.
+## What you get
 
-A merge to `main` leaves the Visual Studio Marketplace listing unchanged, and it leaves the Open VSX listing that Cursor searches unchanged. No workflow runs `vsce publish` or `ovsx publish`. The only publish job in CI ships the ArchLens CLI to GitHub Releases. The Marketplace job stays commented out in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). See [Workflows](./ci-workflows.md).
+**Canvas** is the web app at `/workspace`. **Browser scan** is that Canvas after **Investigate**, then **Browser lite scan**. **CLI** is that Canvas after `archlens scan`, plus the CLI jobs that stay on the command line. **Editor** is this extension in VS Code and in Cursor.
 
-The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`.
+|                           | Canvas | Browser scan | CLI | Editor |
+| ------------------------- | ------ | ------------ | --- | ------ |
+| Edit the diagram          | ✅     | ✅           | ✅  | ❌     |
+| Live share                | ✅     | ✅           | ✅  | ❌     |
+| ChaosLens                 | ✅     | ✅           | ✅  | ❌     |
+| AdviceLens                | ✅     | ✅           | ✅  | ❌     |
+| Mermaid import            | ✅     | ✅           | ✅  | ❌     |
+| TraceLens                 | ✅     | ✅           | ✅  | ✅     |
+| Generate from source      | ❌     | ✅           | ✅  | ✅     |
+| Git hotspots              | ❌     | ✅           | ✅  | ❌     |
+| `blueprints/` in the repo | ✅     | ✅           | ✅  | ❌     |
+| Watch mode                | ❌     | ❌           | ✅  | ❌     |
+| Publish a catalog         | ❌     | ❌           | ✅  | ❌     |
+| Open the source file      | ✅     | ✅           | ✅  | ✅     |
+| Follow the open file      | ❌     | ❌           | ❌  | ✅     |
+| Problems list             | ❌     | ❌           | ❌  | ✅     |
+| Rust                      | ❌     | ✅           | ✅  | ❌     |
 
-## Local sandbox
+Git hotspots need a folder with `.git`. A ZIP has none. The editor stays off until `archlens.forensics.enabled`. A browser scan writes `blueprints/` when you commit a folder. A ZIP does not. Generate in the editor writes extension storage. A browser scan stops at 2,000 files, 1 MB each, and 32 MB in total. The editor scan reads TypeScript, JavaScript, C#, Python, Go, Java, Terraform, and Pulumi. See [TraceLens](./tracelens.md), [ChaosLens](./chaoslens.md), and [AdviceLens](./advicelens.md).
 
-Use two loops. The extension development host is for daily changes. A Visual Studio Extension (VSIX) install is a dress rehearsal of the file a marketplace would install. Neither loop creates a listing.
+## Commands
 
-### Extension development host
+The extension reads a folder only after the workspace is trusted. In Restricted Mode it reports `ArchLens does not read this folder until the workspace is trusted.`
 
-Compile first. `main` points at `dist/extension.js`.
+- **Open architecture map** shows the systems and the links. From the Command Palette, the focused YAML file is the map. A folder with no blueprint opens the panel and says **No map in this folder.**
+- **Generate diagram from workspace** asks for **Whole workspace**, **This folder**, or **Custom files**, then writes BlueprintSpec into the extension's storage for this workspace and opens the map. The repository is unchanged. Dismissing the scope picker writes nothing.
+- **Reveal node in ArchLens** focuses the system for the active file. A file with no matching node stays on the message **No ArchLens node matches this file yet.**
+- **Code** on a system opens that source file in the editor. A system with no file stays on the map.
+- Double-click a system, or press Enter, to open a child diagram. Alt+Left, or the parent in the breadcrumb, comes back. A system with no child diagram stays put.
+- **Copy diagram as Mermaid** copies a flowchart of the systems on screen. The YAML file stays as it is. An empty diagram says **Nothing to copy.**
+- The **Systems** view in the Activity Bar lists the systems. When the blueprint stores forensics, a node can show a hotspot count.
+- **Workspace display**, in the same Activity Bar, changes what the map draws: tests, externals, selected dependencies, the coupling lens, and the risk heatmap.
+- **TraceLens**, in the same Activity Bar, shows the metrics and graphs for the open diagram and for the node selected on the map.
+- Opening or saving a blueprint puts a cycle, or the first failed check, in Problems. YAML that is not a blueprint gets no ArchLens problem.
 
-```bash
-cd app
-pnpm install
-pnpm --filter ./packages/vscode compile
-```
+**Open architecture map** reads `blueprints/` in the workspace and the extension storage copy. When the same relative path exists in both, the map shows the stored file. Saving a blueprint YAML file redraws the open map.
 
-From `app/packages/vscode`, open a second window with this repo as the fixture. The checked-in `blueprints/` tree is enough.
+Schema hints in the YAML editor come from the Red Hat YAML extension (`redhat.vscode-yaml`). This extension does not replace it.
 
-```bash
-cd app/packages/vscode
-code --extensionDevelopmentPath="$PWD" "$PWD/../../.."
-```
+## Settings
 
-Cursor uses the same flag:
+| Setting                        | Default      | Meaning                                                                           |
+| ------------------------------ | ------------ | --------------------------------------------------------------------------------- |
+| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads. A name with a slash or `..` falls back to `blueprints`. |
+| `archlens.theme`               | `light`      | `light`, `dark`, or `system`. System follows the operating system appearance.     |
+| `archlens.forensics.enabled`   | `false`      | When generating, attach git hotspot forensics. Off so generate stays fast.        |
+| `archlens.forensics.sinceDays` | `365`        | Git lookback in days when forensics is on. The minimum is 1.                      |
 
-```bash
-cursor --extensionDevelopmentPath="$PWD" "$PWD/../../.."
-```
+## Install
 
-In that window:
+The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`. Cursor's Extensions search reads Open VSX. VS Code reads the Visual Studio Marketplace. A merge to `main` publishes neither listing.
 
-| Check           | What you do                                                                                                 | What you should see                                                                                                                                                                                            |
-| --------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Preview         | Command Palette, then `ArchLens: Open architecture map`. Or right-click `blueprints/` or a `.yaml` file.    | Systems and links from the file. You can read the diagram there, and you can't edit it. A folder with no blueprint opens the same panel and says **No map in this folder.** Tab to a system to focus its name. |
-| Interest prompt | Command Palette, then `ArchLens: Generate diagram from workspace`.                                          | `Generating a diagram from code is turned off in this preview.` `Tell us you want this` opens the discussion. **Cancel** closes the prompt.                                                                    |
-| Generate on     | Turn on `archlens.generateFromWorkspace.enabled`, then run the command and choose **Whole workspace**.      | **Review blueprint changes** counts added, changed, and removed systems. **Keep current files** or Escape leaves the folder unchanged. **Write blueprint** saves the review and opens that map.                |
-| Restricted Mode | Command Palette, then `Workspaces: Manage Workspace Trust`, then **Don't Trust**. Run either command again. | `ArchLens doesn't read this folder until the workspace is trusted.`                                                                                                                                            |
-| Open source     | Focus a system on the diagram, then `ArchLens: Open source`.                                                | The file that system points at opens. The status bar names the path and the system. A system with no file stays on the diagram.                                                                                |
-| Drill           | Focus a system and press Enter. Press Alt+Left, or choose the parent in the breadcrumb.                     | The child diagram replaces the Canvas. A system with no child diagram stays put.                                                                                                                               |
-| Copy            | `ArchLens: Copy diagram as Mermaid`.                                                                        | The clipboard gets a flowchart. The YAML file stays unchanged. An empty diagram says nothing to copy.                                                                                                          |
-| Theme           | `archlens.theme` stays on Light, or set it to System.                                                       | Light is the map you open. System follows the operating system appearance.                                                                                                                                     |
-| Problems        | Open a blueprint that contains a cycle, then remove the cycle and save.                                     | Problems names both systems and the file. Saving clears the problem. A notes file gets no ArchLens problem.                                                                                                    |
-
-After an edit, compile again and run `Developer: Reload Window` in the host.
-
-To start the same host with F5, open `app/packages/vscode` and use a launch config with `"type": "extensionHost"`, `--extensionDevelopmentPath=${workspaceFolder}`, and the fixture folder.
-
-### VSIX sideload
-
-```bash
-cd app
-pnpm --filter ./packages/vscode package:pre-release
-code --install-extension packages/vscode/archlens-0.1.0.vsix
-```
-
-The current version is `0.1.0`, so the file name is `archlens-0.1.0.vsix`. `vsce` marks that file as a pre-release with `--pre-release`. A semver tag such as `0.1.0-preview.1` isn't a Marketplace version. In the Extensions view, the `…` menu has **Install from VSIX…**. Reload the window and repeat the checks above in a normal window, outside the development host.
-
-CI uploads the same package as the `archlens-vscode-pre-release` artifact on the unit-tests job. Download that file and install it the same way.
-
-Uninstall **ArchLens** from the Extensions view when you want that copy gone. Package again and reinstall the new VSIX after each change. A Marketplace update doesn't replace it, because there is no listing yet.
-
-## Marketplace, when you choose to publish
-
-The public Marketplace has no hidden sandbox. The first publish creates a public listing. The pre-release channel stays off the default **Install** button. Cursor's listing is the Open Visual Studio Extension (VSX) registry, so publish there separately with `npx ovsx publish --pre-release` after `npx ovsx create-namespace mzworthington`.
-
-1. Create the publisher `mzworthington` at [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage). The name matches `publisher` in `package.json`.
-2. In Azure DevOps, create a Personal Access Token with the Marketplace Manage scope.
-3. From `app/packages/vscode`, sign in once with `npx @vscode/vsce login mzworthington`.
-4. Publish the opt-in build with `npx @vscode/vsce publish --pre-release`. You can also upload the pre-release VSIX on the management page. The listing is public. VS Code shows **Install Pre-Release Version**. People who leave that switch off don't get the build.
-5. A stable release is a later command, `npx @vscode/vsce publish`, with no `--pre-release` flag, and a new version number.
-
-Microsoft keeps one slot per `major.minor.patch`. `0.1.0` can be the pre-release or the release, and then you have spent that number. Use an odd minor for pre-release, `0.1.x`, which this package already uses, and the next even minor for the release, `0.2.x`. VS Code moves someone who opted into pre-release onto a release version when that release has a higher number. Publish the next pre-release before the release when testers should stay on the experiment.
-
-Turn on GitHub Discussions for `mzworthington/archlens` before that first pre-release publish. `Tell us you want this` opens [the discussions page](https://github.com/mzworthington/archlens/discussions). The bet counts installs from the Marketplace pre-release report and opens of that discussion. A click in the development host stays local.
-
-On 2027-02-06, stop the generate-from-code work if fewer than 30 people have installed the pre-release, or if 30 or more have installed it and under 10% have opened the discussion. Stable **Install** stays unused until you publish a release version on purpose.
+Install the pre-release VSIX. Compile, sideload, and the manual publish steps are in [Package the editor extension](../how-to/vscode-extension.md).

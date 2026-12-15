@@ -19,6 +19,7 @@ describe('workspaceSurfacePolicy', () => {
       showDiagramEditing: true,
       showLocalFileActions: true,
       showFullExplorer: true,
+      showTraceLensPanel: true,
       layoutEveryLoad: false,
     });
   });
@@ -35,6 +36,7 @@ describe('workspaceSurfacePolicy', () => {
       showDiagramEditing: false,
       showLocalFileActions: false,
       showFullExplorer: false,
+      showTraceLensPanel: false,
       layoutEveryLoad: true,
     });
   });

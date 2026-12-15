@@ -34,6 +34,7 @@
     "onCommand:archlens.generateFromWorkspace",
     "onCommand:archlens.copyDiagram",
     "onCommand:archlens.revealNodeInMap",
+    "onCommand:archlens.openSettings",
     "onLanguage:yaml"
   ],
   "contributes": {
@@ -60,6 +61,12 @@
         "title": "Reveal node in ArchLens",
         "category": "ArchLens",
         "icon": "$(target)"
+      },
+      {
+        "command": "archlens.openSettings",
+        "title": "Open Settings",
+        "category": "ArchLens",
+        "icon": "$(settings-gear)"
       }
     ],
     "viewsContainers": {
@@ -76,6 +83,16 @@
         {
           "id": "archlens.systems",
           "name": "Systems"
+        },
+        {
+          "type": "webview",
+          "id": "archlens.workspaceDisplay",
+          "name": "Workspace display"
+        },
+        {
+          "type": "webview",
+          "id": "archlens.traceLens",
+          "name": "TraceLens"
         }
       ]
     },
@@ -117,6 +134,11 @@
           "command": "archlens.generateFromWorkspace",
           "when": "view == archlens.systems",
           "group": "navigation@2"
+        },
+        {
+          "command": "archlens.openSettings",
+          "when": "view == archlens.systems",
+          "group": "navigation@3"
         }
       ]
     },

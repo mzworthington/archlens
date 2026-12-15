@@ -13,10 +13,8 @@ import {
   decideOpenMap,
   decideRevealNode,
   decideShowHotspots,
-  foundLine,
   generateDecision,
   isInsideEditorPath,
-  languagesInPaths,
   analyzeWorkspace,
   blueprintWritePlan,
   reviewRows,
@@ -180,23 +178,11 @@ async function reviewWorkspaceScan(host: EditorHost, empty: 'review' | 'message'
   });
   if (!workspaceRoot) return;
 
-  const gitignoreText = await host.readGitignore(workspaceRoot);
-  const discovered = pathsForScan(
-    workspaceRoot,
-    await host.listSourceFiles(workspaceRoot, DEFAULT_SOURCE_GLOB),
-    gitignoreText
-  );
-  const scope = await host.askScanScope(foundLine(languagesInPaths(discovered)));
+  const scope = await host.askScanScope('');
   if (scope === 'escape') return;
 
-  const files = await filesForScope(
-    host,
-    scope,
-    workspaceRoot,
-    selectedFolder,
-    discovered,
-    gitignoreText
-  );
+  const gitignoreText = await host.readGitignore(workspaceRoot);
+  const files = await filesForScope(host, scope, workspaceRoot, selectedFolder, gitignoreText);
   if (!files) return;
 
   const blueprintsRoot = host.blueprintsRoot?.(workspaceRoot) ?? workspaceRoot;
@@ -348,15 +334,17 @@ async function filesForScope(
   scope: 'workspace' | 'folder' | 'custom',
   workspaceRoot: string,
   selectedFolder: string | undefined,
-  discovered: readonly string[],
   gitignoreText: string
 ): Promise<readonly string[] | undefined> {
   switch (scope) {
     case 'workspace':
-      return discovered;
+      return pathsForScan(
+        workspaceRoot,
+        await host.listSourceFiles(workspaceRoot, DEFAULT_SOURCE_GLOB),
+        gitignoreText
+      );
     case 'folder': {
       const root = selectedFolder ?? workspaceRoot;
-      if (root === workspaceRoot) return discovered;
       return pathsForScan(
         workspaceRoot,
         await host.listSourceFiles(root, DEFAULT_SOURCE_GLOB),

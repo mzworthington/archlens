@@ -79,6 +79,11 @@ const PAGE_SEO: Record<string, SeoOverride> = {
     description:
       'Set blueprint.config.json systems and rollupModules so a monorepo scan keeps the boundaries you named.',
   },
+  '/how-to/vscode-extension': {
+    headline: 'Package the editor extension',
+    description:
+      'Compile the ArchLens editor extension, sideload a VSIX, and publish a pre-release to the Marketplace or Open VSX by hand.',
+  },
   '/explanation/architecture-concepts': {
     headline: 'Architecture concepts',
     description:
@@ -151,9 +156,11 @@ const PAGE_SEO: Record<string, SeoOverride> = {
       'Canonical map of ArchLens GitHub Actions workflows for CI, deploy, catalog publish and quality gates.',
   },
   '/guide/vscode': {
-    headline: 'Editor extension',
+    headline: 'Editor',
+    title: 'Editor - VS Code and Cursor | ArchLens',
     description:
-      'Run the ArchLens editor extension locally, sideload a VSIX and publish a pre-release to the Visual Studio Marketplace or Open VSX by hand.',
+      'The ArchLens editor is a read-only BlueprintSpec map in VS Code and Cursor. Compare it with Canvas, a browser scan, and the CLI.',
+    softwareName: 'ArchLens',
   },
   '/setup': {
     headline: 'Setup & local development',

@@ -194,4 +194,4 @@ Wire format: [YAML format (v4)](./setup.md#yaml-format-v4). Live render in the p
 
 ## Editor extension
 
-The pre-release extension is [app/packages/vscode](../app/packages/vscode). It previews a blueprint and asks before generating. It does not change Canvas or the CLI. VS Code and Cursor load the same package. The Visual Studio Marketplace listing and the Open VSX listing that Cursor searches are separate manual publishes. Local sandbox and publish steps: [Editor extension](./guide/vscode.md). A merge to `main` leaves both listings unchanged.
+The pre-release extension is [app/packages/vscode](../app/packages/vscode). It shows a read-only map and writes a generated blueprint into extension storage. It does not change Canvas or the CLI. VS Code and Cursor load the same package. The Visual Studio Marketplace listing and the Open VSX listing that Cursor searches are separate manual publishes. What it includes: [Editor](./guide/vscode.md). Local sandbox and publish steps: [Package the editor extension](./how-to/vscode-extension.md). A merge to `main` leaves both listings unchanged.

@@ -1,9 +1,14 @@
 import {
   buildCatalogAncestorChain,
   buildWorkspaceCatalogFromYamlFiles,
+  parseSchemaFromYaml,
   type C4Level,
   type WorkspaceCatalogEntry,
 } from '@archlens/core';
+import {
+  summarizeBlueprintForensics,
+  type BlueprintForensicsSummary,
+} from '@archlens/core/forensics';
 import type { BlueprintFile } from './ports';
 
 export interface SystemTreeNode {
@@ -13,6 +18,19 @@ export interface SystemTreeNode {
   readonly entityRef: string;
   readonly path: string;
   readonly children: readonly SystemTreeNode[];
+  readonly hotspotCount?: number;
+}
+
+function summarizeFiles(files: readonly BlueprintFile[]): Map<string, BlueprintForensicsSummary> {
+  const summaries = new Map<string, BlueprintForensicsSummary>();
+  for (const file of files) {
+    try {
+      summaries.set(file.path, summarizeBlueprintForensics(parseSchemaFromYaml(file.content)));
+    } catch {
+      // Invalid YAML is already dropped by the catalog builder.
+    }
+  }
+  return summaries;
 }
 
 function findCatalogParent(
@@ -87,6 +105,7 @@ export function buildSystemsTree(
     return [];
   }
 
+  const summaries = summarizeFiles(files);
   const byPath = new Map(catalog.map(entry => [entry.path, entry]));
   const contextEntries = catalog.filter(entry => entry.level === 'context');
   const parentByPath = new Map<string, string>();
@@ -104,6 +123,7 @@ export function buildSystemsTree(
   }
 
   const toNode = (entry: WorkspaceCatalogEntry): SystemTreeNode => {
+    const summary = summaries.get(entry.path);
     const children = [...(childrenByPath.get(entry.path) ?? [])].sort(compareEntries).map(toNode);
     return {
       id: entry.path,
@@ -111,6 +131,7 @@ export function buildSystemsTree(
       level: entry.level,
       entityRef: entry.entityRef,
       path: entry.path,
+      hotspotCount: summary?.hotspotCount ?? 0,
       children,
     };
   };

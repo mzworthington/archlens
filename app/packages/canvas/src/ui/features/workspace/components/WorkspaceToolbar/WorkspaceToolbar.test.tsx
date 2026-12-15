@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { WorkspaceToolbar } from './WorkspaceToolbar';
 import { ExtensionPreviewProvider } from '../../extensionPreview';
@@ -19,7 +19,7 @@ describe('WorkspaceToolbar', () => {
     });
   });
 
-  it('opens the left TraceLens panel from the extension toolbar', () => {
+  it('keeps TraceLens off the extension toolbar', () => {
     render(
       <ReactFlowProvider>
         <ExtensionPreviewProvider>
@@ -28,11 +28,8 @@ describe('WorkspaceToolbar', () => {
       </ReactFlowProvider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show TraceLens' }));
-
-    expect(useBlueprintStore.getState().leftCollapsed).toBe(false);
-    expect(useBlueprintStore.getState().activeLeftPanel).toBe('traceLens');
-    expect(useBlueprintStore.getState().isTraceLensPanelOpen).toBe(true);
+    expect(screen.queryByRole('button', { name: /tracelens/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('lens-toolbar-controls')).not.toBeInTheDocument();
+    expect(useBlueprintStore.getState().leftCollapsed).toBe(true);
   });
 });

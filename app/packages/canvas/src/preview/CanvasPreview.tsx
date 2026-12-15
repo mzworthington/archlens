@@ -3,6 +3,7 @@ import { Router } from 'wouter';
 import { buildWorkspaceCatalog, parseSchemaFromYaml } from '@archlens/core';
 import { workspaceEntityRefFromPath } from '../application/navigation/workspaceUrl';
 import { useBlueprintStore } from '../application/store/store';
+import { TraceLensSidePanelContent } from '../ui/features/tracelens/TraceLensSidePanelContent';
 import { ExtensionPreviewProvider } from '../ui/features/workspace/extensionPreview';
 import { WorkspacePage } from '../ui/features/workspace/WorkspacePage';
 
@@ -20,6 +21,56 @@ function isTrustedWebviewOrigin(origin: string): boolean {
   } catch {
     return false;
   }
+}
+
+type DisplayFlags = {
+  showTests: boolean;
+  showUpstreamExternals: boolean;
+  showDownstreamExternals: boolean;
+  dependencyViewMode: 'full' | 'focus' | 'focus-externals';
+  showHotspotHeatmap: boolean;
+  showCoupling: boolean;
+  showCouplingSchemaDeps: boolean;
+};
+
+function displayFlags(state: ReturnType<typeof useBlueprintStore.getState>): DisplayFlags {
+  return {
+    showTests: state.showTests,
+    showUpstreamExternals: state.showUpstreamExternals,
+    showDownstreamExternals: state.showDownstreamExternals,
+    dependencyViewMode: state.dependencyViewMode,
+    showHotspotHeatmap: state.showHotspotHeatmap,
+    showCoupling: state.showCoupling,
+    showCouplingSchemaDeps: state.showCouplingSchemaDeps,
+  };
+}
+
+function sameDisplay(left: DisplayFlags, right: DisplayFlags): boolean {
+  return (
+    left.showTests === right.showTests &&
+    left.showUpstreamExternals === right.showUpstreamExternals &&
+    left.showDownstreamExternals === right.showDownstreamExternals &&
+    left.dependencyViewMode === right.dependencyViewMode &&
+    left.showHotspotHeatmap === right.showHotspotHeatmap &&
+    left.showCoupling === right.showCoupling &&
+    left.showCouplingSchemaDeps === right.showCouplingSchemaDeps
+  );
+}
+
+function isDependencyViewMode(value: unknown): value is DisplayFlags['dependencyViewMode'] {
+  return value === 'full' || value === 'focus' || value === 'focus-externals';
+}
+
+function applyPreviewTheme(theme: string): void {
+  const mode =
+    theme === 'dark' || theme === 'blueprint' ? 'dark' : theme === 'system' ? 'system' : 'light';
+  const host = window as Window & { archlensThemeMode?: string };
+  host.archlensThemeMode = mode;
+  const followsSystem =
+    mode === 'system' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = mode === 'dark' || followsSystem ? 'blueprint' : 'light';
 }
 
 function extensionHost(): WebviewHost | undefined {
@@ -78,10 +129,12 @@ export function CanvasPreview({
   yaml: initialYaml,
   hotspots: initialHotspots = false,
   blueprints: initialBlueprints = [],
+  surface = 'map',
 }: {
   yaml: string;
   hotspots?: boolean;
   blueprints?: readonly PreviewBlueprint[];
+  surface?: 'map' | 'tracelens' | 'display';
 }) {
   const [hostBusy, setHostBusy] = useState(false);
   useMapBusyCursor(hostBusy);
@@ -123,6 +176,41 @@ export function CanvasPreview({
   }, []);
 
   useEffect(() => {
+    if (surface !== 'display') return;
+    let previous = displayFlags(useBlueprintStore.getState());
+    return useBlueprintStore.subscribe(state => {
+      const next = displayFlags(state);
+      if (sameDisplay(next, previous)) return;
+      previous = next;
+      extensionHost()?.postMessage({ type: 'display', ...next });
+    });
+  }, [surface]);
+
+  useEffect(() => {
+    if (surface !== 'map') return;
+    let previous = useBlueprintStore.getState().selectedNodeId;
+    return useBlueprintStore.subscribe(state => {
+      if (state.selectedNodeId === previous) return;
+      previous = state.selectedNodeId;
+      const node = state.nodes.find(item => item.id === state.selectedNodeId);
+      const entityRef = node?.data?.entityRef;
+      if (typeof entityRef !== 'string' || entityRef.length === 0) return;
+      extensionHost()?.postMessage({ type: 'selection', entityRef });
+    });
+  }, [surface]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const scheme = window.matchMedia('(prefers-color-scheme: dark)');
+    const onScheme = () => {
+      const host = window as Window & { archlensThemeMode?: string };
+      if (host.archlensThemeMode === 'system') applyPreviewTheme('system');
+    };
+    scheme.addEventListener('change', onScheme);
+    return () => scheme.removeEventListener('change', onScheme);
+  }, []);
+
+  useEffect(() => {
     const pending = pendingOpenSource.current;
     extensionHost()?.postMessage({ type: 'ready' });
     const onMessage = (event: MessageEvent) => {
@@ -137,10 +225,46 @@ export function CanvasPreview({
         entityRef?: unknown;
         requestId?: unknown;
         opened?: unknown;
+        theme?: unknown;
       } | null;
       if (!data) return;
       if (data.type === 'busy') {
         setHostBusy(data.busy === true);
+        return;
+      }
+      if (data.type === 'theme' && typeof data.theme === 'string') {
+        applyPreviewTheme(data.theme);
+        return;
+      }
+      if (data.type === 'display') {
+        const flags = data as {
+          showTests?: unknown;
+          showUpstreamExternals?: unknown;
+          showDownstreamExternals?: unknown;
+          dependencyViewMode?: unknown;
+          showHotspotHeatmap?: unknown;
+          showCoupling?: unknown;
+          showCouplingSchemaDeps?: unknown;
+        };
+        const next: Partial<DisplayFlags> = {};
+        if (typeof flags.showTests === 'boolean') next.showTests = flags.showTests;
+        if (typeof flags.showUpstreamExternals === 'boolean') {
+          next.showUpstreamExternals = flags.showUpstreamExternals;
+        }
+        if (typeof flags.showDownstreamExternals === 'boolean') {
+          next.showDownstreamExternals = flags.showDownstreamExternals;
+        }
+        if (isDependencyViewMode(flags.dependencyViewMode)) {
+          next.dependencyViewMode = flags.dependencyViewMode;
+        }
+        if (typeof flags.showHotspotHeatmap === 'boolean') {
+          next.showHotspotHeatmap = flags.showHotspotHeatmap;
+        }
+        if (typeof flags.showCoupling === 'boolean') next.showCoupling = flags.showCoupling;
+        if (typeof flags.showCouplingSchemaDeps === 'boolean') {
+          next.showCouplingSchemaDeps = flags.showCouplingSchemaDeps;
+        }
+        useBlueprintStore.setState(next);
         return;
       }
       if (data.type === 'focusNode' && typeof data.entityRef === 'string' && data.entityRef) {
@@ -227,7 +351,13 @@ export function CanvasPreview({
     <div className="h-screen w-screen">
       <Router hook={previewLocation}>
         <ExtensionPreviewProvider onOpenSource={openWorkspaceSource}>
-          <WorkspacePage />
+          {surface === 'map' ? (
+            <WorkspacePage />
+          ) : (
+            <div className="h-full overflow-auto bg-slate-950 text-slate-100">
+              <TraceLensSidePanelContent panel={surface === 'display' ? 'display' : 'metrics'} />
+            </div>
+          )}
         </ExtensionPreviewProvider>
       </Router>
     </div>

@@ -39,6 +39,7 @@ export const WorkspacePage: React.FC = () => {
   });
 
   const showLeftPanel = layout.showLeftSlot;
+  const showLeftChrome = policy.showFullExplorer || policy.showTraceLensPanel;
 
   return (
     <ReactFlowProvider>
@@ -47,11 +48,11 @@ export const WorkspacePage: React.FC = () => {
         {policy.showReadOnlyBanner ? <ExtensionReadOnlyBanner /> : null}
         <CatalogRefreshOffer />
         <div className="flex-1 flex overflow-hidden relative min-h-0">
-          {showLeftPanel ? <LeftWorkspacePanel /> : null}
+          {showLeftPanel && showLeftChrome ? <LeftWorkspacePanel /> : null}
           {layout.isTraceLensMode ? <TraceLensPanel /> : <Canvas />}
           {policy.showPropertiesPanel && layout.showRightSlot ? <PropertyPanel /> : null}
 
-          {!layout.isTraceLensMode ? (
+          {!layout.isTraceLensMode && showLeftChrome ? (
             <>
               <WorkspacePanelRail
                 slot="left"

@@ -29,6 +29,12 @@ async function findBlueprintUris(storageUri?: vscode.Uri): Promise<vscode.Uri[]>
   return combined.sort((a, b) => a.fsPath.localeCompare(b.fsPath));
 }
 
+function traceLensDescription(node: SystemTreeNode): string | undefined {
+  const count = node.hotspotCount ?? 0;
+  if (count === 0) return undefined;
+  return count === 1 ? '1 hotspot' : `${count} hotspots`;
+}
+
 function levelIcon(level: C4Level): string {
   switch (level) {
     case 'context':
@@ -62,6 +68,7 @@ export class SystemsTreeProvider implements vscode.TreeDataProvider<SystemTreeNo
     const item = new vscode.TreeItem(node.name, collapsibleState);
     item.id = node.id;
     item.resourceUri = uri;
+    item.description = traceLensDescription(node);
     item.iconPath = new vscode.ThemeIcon(levelIcon(node.level));
     item.tooltip = `${node.name} (${node.level}) — ${relativePath}`;
     item.command = {

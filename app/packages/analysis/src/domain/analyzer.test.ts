@@ -287,6 +287,66 @@ describe('CodebaseAnalyzer Domain Service', () => {
     );
   });
 
+  it('attaches forensics onto file-level nodes that drill-down diagrams render', async () => {
+    parser.files = [
+      {
+        filePath: '/workspace/src/writers/baseWriter.ts',
+        relativePath: 'src/writers/baseWriter.ts',
+        baseName: 'baseWriter',
+        isTestFile: false,
+        imports: [],
+        newExpressions: [],
+        callExpressions: [],
+      },
+      {
+        filePath: '/workspace/src/writers/containerLevelWriter.ts',
+        relativePath: 'src/writers/containerLevelWriter.ts',
+        baseName: 'containerLevelWriter',
+        isTestFile: false,
+        imports: [],
+        newExpressions: [],
+        callExpressions: [],
+      },
+    ];
+
+    const metricsFor = (relativePath: string, churn: number) => ({
+      path: relativePath,
+      complexity: 4,
+      loc: 20,
+      sloc: 16,
+      churn,
+      authorCount: 1,
+      topAuthorPercent: 1,
+      coupledFiles: [],
+      hotspotScore: 0.4,
+      classifications: [] as const,
+      sinceDays: 365,
+    });
+
+    await analyzer.runAnalysis('test-pkg', 'blueprints', 'src/**/*.ts', undefined, {
+      forensicsByPath: new Map([
+        ['src/writers/baseWriter.ts', metricsFor('src/writers/baseWriter.ts', 11)],
+        [
+          'src/writers/containerLevelWriter.ts',
+          metricsFor('src/writers/containerLevelWriter.ts', 6),
+        ],
+      ]),
+    });
+
+    const fileLevelNodes = mockComponentWrite.mock.calls[0]?.[7] as Map<
+      string,
+      { properties?: { filepath?: string }; forensics?: { churn?: number } }
+    >;
+    const byPath = new Map(
+      [...fileLevelNodes.values()].map(node => [node.properties?.filepath, node.forensics?.churn])
+    );
+    expect([...byPath.keys()]).toEqual(
+      expect.arrayContaining(['src/writers/baseWriter.ts', 'src/writers/containerLevelWriter.ts'])
+    );
+    expect(byPath.get('src/writers/baseWriter.ts')).toBe(11);
+    expect(byPath.get('src/writers/containerLevelWriter.ts')).toBe(6);
+  });
+
   it('stops when the abort signal is already aborted', async () => {
     const controller = new AbortController();
     controller.abort();

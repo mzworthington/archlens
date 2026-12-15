@@ -122,6 +122,7 @@ export class CodebaseAnalyzer {
   private enrichMapsWithForensics(
     componentNodesMap: Map<string, SystemNode>,
     containerNodesMap: Map<string, SystemNode>,
+    fileLevelNodesMap: Map<string, SystemNode>,
     forensicsByPath: ReadonlyMap<string, FileMetrics>
   ): SystemNode[] {
     for (const [key, node] of componentNodesMap) {
@@ -156,6 +157,17 @@ export class CodebaseAnalyzer {
       const metrics = forensicsByPath.get(normalizeFilePath(filepath));
       if (!metrics) continue;
       componentNodesMap.set(key, {
+        ...node,
+        forensics: fileMetricsToNodeForensics(metrics),
+      });
+    }
+
+    for (const [key, node] of fileLevelNodesMap) {
+      const filepath = node.properties?.filepath;
+      if (typeof filepath !== 'string') continue;
+      const metrics = forensicsByPath.get(normalizeFilePath(filepath));
+      if (!metrics) continue;
+      fileLevelNodesMap.set(key, {
         ...node,
         forensics: fileMetricsToNodeForensics(metrics),
       });
@@ -338,7 +350,12 @@ export class CodebaseAnalyzer {
 
       if (forensicsByPath && forensicsByPath.size > 0) {
         allComponentNodes.push(
-          ...this.enrichMapsWithForensics(componentNodesMap, containerNodesMap, forensicsByPath)
+          ...this.enrichMapsWithForensics(
+            componentNodesMap,
+            containerNodesMap,
+            fileLevelNodesMap,
+            forensicsByPath
+          )
         );
       } else {
         allComponentNodes.push(...componentNodesMap.values());

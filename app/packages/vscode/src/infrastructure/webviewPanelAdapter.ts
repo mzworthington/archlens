@@ -25,7 +25,33 @@ import {
   showInSession,
 } from './diagramSession';
 import { listStoredBlueprintFiles } from './extensionStorage';
+import { publishTraceLens, setEditorThemeRelay, setWorkspaceDisplayRelay } from './traceLensView';
 import type { FileUri, VsCodeHostLike as VsCodeLike, WebviewPanel } from './vscodeTypes';
+
+type OpenTraceLens = {
+  yaml: string;
+  hotspots: boolean;
+  blueprints: readonly { name: string; content: string }[];
+  entityRef?: string;
+};
+
+let openTraceLens: OpenTraceLens | undefined;
+
+function rememberTraceLens(
+  yaml: string,
+  hotspots: boolean,
+  blueprints: readonly { name: string; content: string }[],
+  entityRef?: string
+): void {
+  const sameDiagram = openTraceLens?.yaml === yaml;
+  openTraceLens = {
+    yaml,
+    hotspots,
+    blueprints,
+    entityRef: entityRef ?? (sameDiagram ? openTraceLens?.entityRef : undefined),
+  };
+  publishTraceLens(openTraceLens);
+}
 
 export const panelPainters = new Map<number, () => void>();
 
@@ -53,6 +79,19 @@ export function onBlueprintDiskChange(refresh: () => void): void {
 }
 
 const activePanels = new WeakMap<object, ActiveMapPanel>();
+const openMapWebviews = new Set<MapPanel['webview']>();
+
+setWorkspaceDisplayRelay(message => {
+  for (const webview of openMapWebviews) {
+    webview.postMessage?.(message);
+  }
+});
+
+setEditorThemeRelay(message => {
+  for (const webview of openMapWebviews) {
+    webview.postMessage?.(message);
+  }
+});
 
 export function postMapBusy<Uri extends FileUri>(api: VsCodeLike<Uri>, busy: boolean): void {
   activePanels.get(panelKey(api))?.panel.webview.postMessage?.({ type: 'busy', busy });
@@ -270,6 +309,7 @@ async function paintDiagram<Uri extends FileUri>(
       ...(ready && resolvedFocus ? { focusEntityRef: resolvedFocus } : {}),
     };
     deliveredBlueprints = currentBlueprints;
+    rememberTraceLens(update.yaml, update.hotspots, currentBlueprints, resolvedFocus || undefined);
     if (ready) {
       shown.pendingFocusEntityRef = undefined;
       panel.webview.postMessage?.(update);
@@ -289,6 +329,15 @@ async function paintDiagram<Uri extends FileUri>(
     });
   };
   const focus = (entityRef: string) => {
+    const view = readSessionView(shown.session);
+    if (view) {
+      rememberTraceLens(
+        view.schema ? serializeSchemaToYaml(view.schema) : '',
+        view.hotspotsOn,
+        currentBlueprints,
+        entityRef
+      );
+    }
     if (ready) {
       shown.pendingFocusEntityRef = undefined;
       panel.webview.postMessage?.({ type: 'focusNode', entityRef });
@@ -297,6 +346,7 @@ async function paintDiagram<Uri extends FileUri>(
     shown.pendingFocusEntityRef = entityRef;
   };
   panelPainters.set(shown.session, paint);
+  openMapWebviews.add(panel.webview);
   activePanels.set(key, {
     panel,
     shown,
@@ -305,6 +355,17 @@ async function paintDiagram<Uri extends FileUri>(
   });
   paint();
   const messages = panel.webview.onDidReceiveMessage(message => {
+    if (
+      isRecord(message) &&
+      message.type === 'selection' &&
+      typeof message.entityRef === 'string' &&
+      message.entityRef.length > 0 &&
+      openTraceLens
+    ) {
+      openTraceLens = { ...openTraceLens, entityRef: message.entityRef };
+      publishTraceLens(openTraceLens);
+      return;
+    }
     if (isRecord(message) && message.type === 'ready') {
       ready = true;
       if (staleBeforeReady) {
@@ -340,6 +401,7 @@ async function paintDiagram<Uri extends FileUri>(
     paint();
   });
   panel.onDidDispose(() => {
+    openMapWebviews.delete(panel.webview);
     if (activePanels.get(key)?.shown.session === shown.session) {
       activePanels.delete(key);
     }

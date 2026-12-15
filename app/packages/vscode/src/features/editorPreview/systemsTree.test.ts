@@ -150,4 +150,45 @@ dependencies: []
 
     expect(tree.map(node => node.name)).toEqual(['Alpha', 'Zeta']);
   });
+
+  it('keeps measured files out of the systems tree', () => {
+    const tree = buildSystemsTree([
+      {
+        path: '/ws/blueprints/writers.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: component
+metadata:
+  entityRef: app/writers
+  name: Writers Components
+nodes:
+  - entityRef: app/writers/low
+    type: code-module
+    name: low
+    properties:
+      filepath: src/low.ts
+    forensics:
+      hotspotScore: 0.2
+      churn: 1
+  - entityRef: app/writers/high
+    type: code-module
+    name: high
+    properties:
+      filepath: src/high.ts
+    forensics:
+      hotspotScore: 0.9
+      churn: 4
+      classifications:
+        - hotspot
+  - entityRef: app/writers/bare
+    type: code-module
+    name: bare
+dependencies: []
+`,
+      },
+    ]);
+
+    expect(tree).toHaveLength(1);
+    expect(tree[0]?.name).toBe('Writers Components');
+    expect(tree[0]?.children).toEqual([]);
+  });
 });

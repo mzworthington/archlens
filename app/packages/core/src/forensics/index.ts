@@ -17,5 +17,6 @@ export * from './temporalCoupling';
 export * from './hotspotScoring';
 export * from './hotspotTrend';
 export * from './classifyFile';
+export * from './summarizeBlueprintForensics';
 export * from './chaosRiskContext';
 export * from './describeChaosRiskContext';

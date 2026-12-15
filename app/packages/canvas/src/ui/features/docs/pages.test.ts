@@ -98,16 +98,30 @@ describe('docs link resolution', () => {
     expect(DOCS_SIDEBAR.flatMap(s => s.items).some(i => i.path === '/privacy')).toBe(false);
   });
 
-  it('registers the editor extension guide on the Tech sidebar', () => {
+  it('registers the editor on the Surfaces sidebar and the packaging how-to under Learn', () => {
     const page = findDocsPage('/guide/vscode');
-    expect(page?.title).toBe('Editor extension');
-    expect(page?.markdown).toMatch(/extensionDevelopmentPath/);
-    expect(page?.markdown).toMatch(/vsce publish --pre-release/);
-    expect(page?.markdown).toMatch(/Marketplace listing unchanged/);
-    expect(
-      DOCS_SIDEBAR.flatMap(section => section.items).some(item => item.path === '/guide/vscode')
-    ).toBe(true);
+    expect(page?.title).toBe('Editor');
+    expect(page?.markdown).toMatch(/Read-only/);
+    expect(page?.markdown).toMatch(/Browser scan/);
+    expect(page?.markdown).toMatch(/archlens\.forensics\.enabled/);
+    expect(page?.markdown).not.toMatch(/extensionDevelopmentPath/);
+    const surfaces = DOCS_SIDEBAR.find(section => section.title === 'Surfaces');
+    const tech = DOCS_SIDEBAR.find(section => section.title === 'Tech');
+    expect(surfaces?.items.some(item => item.path === '/guide/vscode')).toBe(true);
+    expect(tech?.items.some(item => item.path === '/guide/vscode')).toBe(false);
+    expect(docsSidebarSectionForPath('/guide/vscode').title).toBe('Surfaces');
     expect(resolveDocsHref('./vscode.md', 'guide')).toBe('/guide/vscode');
+
+    const sandbox = findDocsPage('/how-to/vscode-extension');
+    expect(sandbox?.markdown).toMatch(/extensionDevelopmentPath/);
+    expect(sandbox?.markdown).toMatch(/vsce publish --pre-release/);
+    expect(sandbox?.markdown).toMatch(/Marketplace listing unchanged/);
+    expect(
+      DOCS_SIDEBAR.find(section => section.title === 'Learn')?.items.some(
+        item => item.path === '/how-to/vscode-extension'
+      )
+    ).toBe(true);
+    expect(resolveDocsHref('./vscode-extension.md', 'how-to')).toBe('/how-to/vscode-extension');
   });
 
   it('registers CI workflows and Tech sidebar pages', () => {

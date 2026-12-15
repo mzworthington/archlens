@@ -41,16 +41,16 @@ CLI reference: [docs/reference/cli.md](./docs/reference/cli.md) · [Getting star
 
 ## Workspace Component Catalog
 
-| Component                                                                             | Path                                               | Language/Framework                       | Description                                                                                                |
-| :------------------------------------------------------------------------------------ | :------------------------------------------------- | :--------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
-| **`@archlens/canvas`**                                                                | [app/packages/canvas/](./app/packages/canvas/)     | TypeScript / React / Vite / React Flow   | Front-end visual diagramming client                                                                        |
-| **`@archlens/cli`**                                                                   | [app/packages/cli/](./app/packages/cli/)           | TS / Node / Bun / Ts-Morph / Tree-Sitter | Production codebase scanner & Bun binary (`archlens` executable)                                           |
-| **`@archlens/analysis`**                                                              | [app/packages/analysis/](./app/packages/analysis/) | TypeScript                               | Shared runtime-agnostic static analysis domain, language strategies, model extractor and writers           |
-| **`@archlens/core`**                                                                  | [app/packages/core/](./app/packages/core/)         | TypeScript / Zod                         | Shared domain types, validation, entityRef rules (BlueprintSpec)                                           |
-| **`@archlens/collab`**                                                                | [app/packages/collab/](./app/packages/collab/)     | TypeScript / Cloudflare Workers / Yjs    | Ephemeral Yjs room Durable Object and Worker (`collab.archlens.dev`)                                       |
-| **ArchLens editor**                                                                   | [app/packages/vscode/](./app/packages/vscode/)     | TypeScript / VS Code                     | Local sandbox. Visual Studio Marketplace and Open VSX publish are manual. [Guide](./docs/guide/vscode.md). |
-| **`@archlens/storage`**                                                               | [app/packages/storage/](./app/packages/storage/)   | TypeScript                               | Object-storage port (R2/S3/Azure/HTTP) for publish + remote catalog                                        |
-| **ChaosLens engine**                                                                  | [resilience-engine/](./resilience-engine/)         | Go / WASM                                | Monte Carlo blast-radius sim for Canvas (WASM) + TS fallback                                               |
+| Component                                                                             | Path                                               | Language/Framework                       | Description                                                                                                                            |
+| :------------------------------------------------------------------------------------ | :------------------------------------------------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
+| **`@archlens/canvas`**                                                                | [app/packages/canvas/](./app/packages/canvas/)     | TypeScript / React / Vite / React Flow   | Front-end visual diagramming client                                                                                                    |
+| **`@archlens/cli`**                                                                   | [app/packages/cli/](./app/packages/cli/)           | TS / Node / Bun / Ts-Morph / Tree-Sitter | Production codebase scanner & Bun binary (`archlens` executable)                                                                       |
+| **`@archlens/analysis`**                                                              | [app/packages/analysis/](./app/packages/analysis/) | TypeScript                               | Shared runtime-agnostic static analysis domain, language strategies, model extractor and writers                                       |
+| **`@archlens/core`**                                                                  | [app/packages/core/](./app/packages/core/)         | TypeScript / Zod                         | Shared domain types, validation, entityRef rules (BlueprintSpec)                                                                       |
+| **`@archlens/collab`**                                                                | [app/packages/collab/](./app/packages/collab/)     | TypeScript / Cloudflare Workers / Yjs    | Ephemeral Yjs room Durable Object and Worker (`collab.archlens.dev`)                                                                   |
+| **ArchLens editor**                                                                   | [app/packages/vscode/](./app/packages/vscode/)     | TypeScript / VS Code                     | Read-only map in VS Code and Cursor. [Guide](./docs/guide/vscode.md). Publish is manual. [Package](./docs/how-to/vscode-extension.md). |
+| **`@archlens/storage`**                                                               | [app/packages/storage/](./app/packages/storage/)   | TypeScript                               | Object-storage port (R2/S3/Azure/HTTP) for publish + remote catalog                                                                    |
+| **ChaosLens engine**                                                                  | [resilience-engine/](./resilience-engine/)         | Go / WASM                                | Monte Carlo blast-radius sim for Canvas (WASM) + TS fallback                                                                           |
 | Schema source of truth is TypeScript + Zod in `@archlens/core` (no Protocol Buffers). |
 
 ## C# and .NET analysis
@@ -107,7 +107,8 @@ Product guide and reference live as Markdown under [`docs/`](./docs/) (same file
 - **[Unit test features](./docs/features-unit.md)** - generated Vitest feature report (`pnpm generate:features-unit`)
 - **[System Architecture & Security](./docs/architecture.md)**
 - **[Setup & Local Development](./docs/setup.md)**
-- **[Editor extension](./docs/guide/vscode.md)** - local sandbox and manual pre-release for VS Code and Cursor
+- **[Editor](./docs/guide/vscode.md)** - VS Code and Cursor, compared with Canvas, a browser scan, and the CLI
+- **[Package the editor extension](./docs/how-to/vscode-extension.md)** - local sandbox and manual pre-release
 
 ```bash
 cd app
