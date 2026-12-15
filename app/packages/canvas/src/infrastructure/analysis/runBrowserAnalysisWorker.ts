@@ -45,6 +45,28 @@ export type RunBrowserAnalysisWorkerArgs = {
   onWorker?: (worker: AnalysisWorkerLike) => void;
 };
 
+function forwardWorkerLog(
+  logger: LoggerPort | undefined,
+  data: Extract<BrowserAnalysisResponse, { type: 'log' }>
+): void {
+  if (!logger) return;
+  switch (data.level) {
+    case 'info':
+      logger.info(data.message, data.context);
+      return;
+    case 'warn':
+      logger.warn(data.message, data.context);
+      return;
+    case 'error':
+      logger.error(data.message, data.context);
+      return;
+    default: {
+      const _exhaustive: never = data.level;
+      void _exhaustive;
+    }
+  }
+}
+
 async function executeBrowserAnalysis(args: {
   sources: readonly LiteScanSourceFile[];
   directoryName: string;
@@ -108,7 +130,7 @@ export function runBrowserAnalysisWorker(
     worker.onmessage = (event: MessageEvent<BrowserAnalysisResponse>) => {
       const data = event.data;
       if (data.type === 'log') {
-        args.logger?.[data.level](data.message, data.context);
+        forwardWorkerLog(args.logger, data);
         return;
       }
       if (data.type === 'result') {

@@ -93,20 +93,26 @@ describe('runBrowserAnalysisWorker', () => {
 
   it('forwards worker log records to the caller logger', async () => {
     const { worker, emit } = createFakeWorker();
+    const info = vi.fn();
     const warn = vi.fn();
+    const error = vi.fn();
 
     const promise = runBrowserAnalysisWorker({
       sources,
       directoryName: 'demo-repo',
-      logger: { info: vi.fn(), warn, error: vi.fn() },
+      logger: { info, warn, error },
       createWorker: () => worker,
     });
 
+    emit({ type: 'log', level: 'info', message: 'started' });
     emit({ type: 'log', level: 'warn', message: 'partial parse', context: { failed: 2 } });
+    emit({ type: 'log', level: 'error', message: 'boom', context: { code: 1 } });
     emit({ type: 'result', contextName: 'demo-repo', yamlFiles: [], gitStatus: 'missing' });
     await promise;
 
+    expect(info).toHaveBeenCalledWith('started', undefined);
     expect(warn).toHaveBeenCalledWith('partial parse', { failed: 2 });
+    expect(error).toHaveBeenCalledWith('boom', { code: 1 });
   });
 
   it('cancels the worker when the scan is aborted', async () => {
