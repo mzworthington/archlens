@@ -107,9 +107,12 @@ function blueprintSearchPattern(folderPath: string, blueprintsFolder: string): s
   return `${blueprintsFolder}/**/*.{yaml,yml}`;
 }
 
-function configuredMapTheme<Uri extends FileUri>(api: VsCodeLike<Uri>): 'light' | 'system' {
+function configuredMapTheme<Uri extends FileUri>(
+  api: VsCodeLike<Uri>
+): 'light' | 'dark' | 'system' {
   const configured = api.workspace.getConfiguration('archlens').get<string>('theme', 'light');
-  return configured === 'system' ? 'system' : 'light';
+  if (configured === 'system' || configured === 'dark') return configured;
+  return 'light';
 }
 
 export function showEmptyMap<Uri extends FileUri>(api: VsCodeLike<Uri>): void {
@@ -149,7 +152,7 @@ function canvasSources<Uri extends FileUri>(
 export async function showDiagram<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   diagram: DiagramView,
-  options?: { focusEntityRef?: string }
+  options?: { focusEntityRef?: string; preserveFocus?: boolean }
 ): Promise<void> {
   const document = await api.workspace.openTextDocument(api.Uri.file(diagram.sourcePath));
   const schema = schemaFrom(document.getText());
@@ -171,7 +174,9 @@ export async function showDiagram<Uri extends FileUri>(
       showInSession(existingPanel.shown.session, diagram, schema, []);
     }
     existingPanel.paint(blueprints, options?.focusEntityRef);
-    existingPanel.panel.reveal?.(api.ViewColumn.Active, false);
+    if (!options?.preserveFocus) {
+      existingPanel.panel.reveal?.(api.ViewColumn.Active, false);
+    }
     return;
   }
 

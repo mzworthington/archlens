@@ -109,6 +109,14 @@ describe('layoutUtils forensics plumbing', () => {
 });
 
 describe('mapDomainNodesToRFNodes', () => {
+  it('gives a card a size before React Flow measures it', () => {
+    const [node] = mapDomainNodesToRFNodes([
+      { entityRef: 'app/cli/domain', type: 'background-worker', name: 'Domain' },
+    ]);
+    expect(node?.initialWidth).toBeGreaterThan(0);
+    expect(node?.initialHeight).toBeGreaterThan(0);
+  });
+
   it('maps group parents and nested children with parentId', () => {
     const rfNodes = mapDomainNodesToRFNodes([
       { entityRef: 'ctx/hub', type: 'group', name: 'Hub', position: { x: 100, y: 100 } },

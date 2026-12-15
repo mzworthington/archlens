@@ -1,5 +1,6 @@
 export {
   copyDiagram,
+  followActiveFile,
   generateFromWorkspace,
   openArchitectureMap,
   revealNodeInMap,

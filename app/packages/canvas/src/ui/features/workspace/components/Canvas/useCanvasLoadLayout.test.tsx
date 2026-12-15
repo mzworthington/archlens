@@ -72,4 +72,23 @@ describe('useCanvasLoadLayout', () => {
       expect(useBlueprintStore.getState().fitViewRequestId).toBeGreaterThan(beforeFit);
     });
   });
+
+  it('fits a diagram that already has positions when the file loads', async () => {
+    const positioned = yaml
+      .replace('name: Domain', 'name: Domain\n    position:\n      x: 40\n      y: 80')
+      .replace('name: Adapters', 'name: Adapters\n    position:\n      x: 320\n      y: 80')
+      .replace('name: Compose', 'name: Compose\n    position:\n      x: 600\n      y: 80');
+    useBlueprintStore.getState().importYaml(positioned);
+    const beforeFit = useBlueprintStore.getState().fitViewRequestId;
+
+    render(<LoadLayoutProbe />);
+
+    await waitFor(() => {
+      expect(useBlueprintStore.getState().fitViewRequestId).toBeGreaterThan(beforeFit);
+    });
+    const positions = useBlueprintStore
+      .getState()
+      .nodes.map(node => `${node.position.x},${node.position.y}`);
+    expect(positions.sort()).toEqual(['320,80', '40,80', '600,80'].sort());
+  });
 });

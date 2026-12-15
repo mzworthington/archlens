@@ -68,7 +68,10 @@ export interface EditorHost {
   /** Optional root directory for generated blueprints (defaults to workspaceRoot). */
   blueprintsRoot?(workspaceRoot: string): string;
   showMessage(message: string): void;
-  showDiagram(diagram: DiagramView, options?: { focusEntityRef?: string }): Promise<void>;
+  showDiagram(
+    diagram: DiagramView,
+    options?: { focusEntityRef?: string; preserveFocus?: boolean }
+  ): Promise<void>;
   showEmptyMap(): void;
   askGenerateInterest(): Promise<GenerateChoice>;
   openDiscussion(url: string): Promise<void>;
@@ -82,7 +85,6 @@ export interface EditorHost {
   readGitignore(root: string): Promise<string>;
   askScanScope(found: string): Promise<ScanScopeChoice>;
   askScanGlob(): Promise<string | undefined>;
-  confirmGenerate(): Promise<'generate' | 'cancel'>;
   scanFolder(root: string): Promise<ScanOutcome>;
   unsavedBlueprint(): boolean;
   showReview(rows: readonly ReviewRow[]): Promise<ReviewChoice>;

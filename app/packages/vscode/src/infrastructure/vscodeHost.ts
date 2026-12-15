@@ -20,7 +20,6 @@ import {
   askGenerateInterest,
   askScanGlob,
   askScanScope,
-  confirmGenerate,
   hasGitHistory,
   listSourceFiles,
   readGitignore,
@@ -98,7 +97,6 @@ export async function createEditorHost<Uri extends FileUri>(
     readGitignore: root => readGitignore(api, root),
     askScanScope: found => askScanScope(api, found),
     askScanGlob: () => askScanGlob(api),
-    confirmGenerate: () => confirmGenerate(api),
     scanFolder: root => scanFolder(api, root),
     unsavedBlueprint: () =>
       hasUnsavedBlueprint(

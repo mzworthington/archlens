@@ -234,6 +234,8 @@ export const mapDomainNodesToRFNodes = (nodes: SystemNode[]): BlueprintRFNode[] 
       id: ref,
       type: 'blueprintNode',
       position: childPos ?? { x: nodePos?.x ?? 0, y: nodePos?.y ?? 0 },
+      initialWidth: NODE_SIZE.width,
+      initialHeight: NODE_SIZE.height,
       ...(parentOnDiagram ? { parentId: parentOnDiagram } : {}),
       data: buildComponentNodeData(node, ref),
     });

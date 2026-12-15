@@ -15,13 +15,25 @@ export function fitViewPadding(ratio: number): `${number}%` {
 }
 
 export type LoadedDiagramViewport =
-  { kind: 'blank'; zoom: number } | { kind: 'fit'; padding: `${number}%`; maxZoom: number };
+  | { kind: 'blank'; zoom: number }
+  | {
+      kind: 'fit';
+      padding: `${number}%`;
+      maxZoom: number;
+      /** Off-screen cards are not measured while only visible nodes render. */
+      includeHiddenNodes: true;
+    };
 
 export function viewportForLoadedDiagram(nodeCount: number): LoadedDiagramViewport {
   if (nodeCount === 0) {
     return { kind: 'blank', zoom: BLANK_CANVAS_ZOOM };
   }
-  return { kind: 'fit', padding: fitViewPadding(FIT_VIEW_PADDING), maxZoom: FIT_VIEW_MAX_ZOOM };
+  return {
+    kind: 'fit',
+    padding: fitViewPadding(FIT_VIEW_PADDING),
+    maxZoom: FIT_VIEW_MAX_ZOOM,
+    includeHiddenNodes: true,
+  };
 }
 
 /** Whole-percent label for the canvas zoom control (1.0 → `100%`). */

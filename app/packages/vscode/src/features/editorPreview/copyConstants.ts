@@ -29,7 +29,6 @@ export const KEEP_FILES_COPY = 'Keep current files';
 export const WRITE_BLUEPRINT_COPY = 'Write blueprint';
 export const WRITE_FAILED_COPY =
   'Could not write the blueprint. Your previous files are unchanged.';
-export const GENERATE_DIAGRAM_COPY = 'Generate diagram';
 export const WHOLE_WORKSPACE_COPY = 'Whole workspace';
 export const THIS_FOLDER_COPY = 'This folder';
 export const CUSTOM_FILES_COPY = 'Custom files';

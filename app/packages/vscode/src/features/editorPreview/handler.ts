@@ -63,14 +63,25 @@ export async function openArchitectureMap(host: EditorHost): Promise<void> {
 }
 
 export async function revealNodeInMap(host: EditorHost): Promise<void> {
+  await revealFileInMap(host, 'command');
+}
+
+/** Move the open map to the node for the active editor without taking focus. */
+export async function followActiveFile(host: EditorHost): Promise<void> {
+  await revealFileInMap(host, 'follow');
+}
+
+async function revealFileInMap(host: EditorHost, mode: 'command' | 'follow'): Promise<void> {
+  const quiet = mode === 'follow';
+  if (quiet && !host.visibleMap()) return;
   if (!host.isTrusted()) {
-    host.showMessage(TRUST_COPY);
+    if (!quiet) host.showMessage(TRUST_COPY);
     return;
   }
 
   const targetPath = host.selectedPath() ?? host.hintPath();
   if (!targetPath) {
-    host.showMessage(NO_ACTIVE_FILE_COPY);
+    if (!quiet) host.showMessage(NO_ACTIVE_FILE_COPY);
     return;
   }
 
@@ -80,14 +91,14 @@ export async function revealNodeInMap(host: EditorHost): Promise<void> {
     hintPath: targetPath,
   });
   if (choice.kind !== 'folder') {
-    host.showMessage(OUTSIDE_WORKSPACE_COPY);
+    if (!quiet) host.showMessage(OUTSIDE_WORKSPACE_COPY);
     return;
   }
 
   const workspaceRoot =
     folders.find(folder => sameEditorPath(folder.path, choice.path))?.path ?? choice.path;
   if (!isInsideEditorPath(targetPath, workspaceRoot)) {
-    host.showMessage(OUTSIDE_WORKSPACE_COPY);
+    if (!quiet) host.showMessage(OUTSIDE_WORKSPACE_COPY);
     return;
   }
   const files = await host.listBlueprintFiles(workspaceRoot);
@@ -95,10 +106,13 @@ export async function revealNodeInMap(host: EditorHost): Promise<void> {
 
   switch (decision.kind) {
     case 'diagram':
-      await host.showDiagram(decision.diagram, { focusEntityRef: decision.entityRef });
+      await host.showDiagram(decision.diagram, {
+        focusEntityRef: decision.entityRef,
+        ...(quiet ? { preserveFocus: true } : {}),
+      });
       return;
     case 'not-found':
-      host.showMessage(decision.message);
+      if (!quiet) host.showMessage(decision.message);
       return;
     default: {
       const unexpected: never = decision;
@@ -116,7 +130,7 @@ export async function generateFromWorkspace(host: EditorHost): Promise<void> {
     await offerGenerateInterest(host);
     return;
   }
-  await reviewWorkspaceScan(host, 'review', true);
+  await reviewWorkspaceScan(host, 'review');
 }
 
 export async function compareWithScan(host: EditorHost): Promise<void> {
@@ -132,7 +146,7 @@ export async function compareWithScan(host: EditorHost): Promise<void> {
     host.showMessage(UNSAVED_BLUEPRINT_COPY);
     return;
   }
-  await reviewWorkspaceScan(host, 'message', false);
+  await reviewWorkspaceScan(host, 'message');
 }
 
 async function offerGenerateInterest(host: EditorHost): Promise<void> {
@@ -153,11 +167,7 @@ async function offerGenerateInterest(host: EditorHost): Promise<void> {
   }
 }
 
-async function reviewWorkspaceScan(
-  host: EditorHost,
-  empty: 'review' | 'message',
-  confirm: boolean
-): Promise<void> {
+async function reviewWorkspaceScan(host: EditorHost, empty: 'review' | 'message'): Promise<void> {
   const folders = host.workspaceFolders();
   const selectedFolder = host.selectedFolder();
   const picked = folders.length > 1 && !selectedFolder ? await host.pickFolder(folders) : undefined;
@@ -190,7 +200,6 @@ async function reviewWorkspaceScan(
   if (!files) return;
 
   const blueprintsRoot = host.blueprintsRoot?.(workspaceRoot) ?? workspaceRoot;
-  if (confirm && (await host.confirmGenerate()) !== 'generate') return;
 
   const scanRoot = scope === 'folder' ? (selectedFolder ?? workspaceRoot) : workspaceRoot;
   const outcome = await host.scanFolder(scanRoot);
@@ -229,7 +238,7 @@ async function reviewWorkspaceScan(
       return unexpected;
     }
   }
-  if ((await host.showReview(rows)) !== 'write') return;
+  if (empty === 'message' && (await host.showReview(rows)) !== 'write') return;
 
   const runWithProgress = <T>(title: string, task: () => Promise<T>): Promise<T> =>
     host.withProgress ? host.withProgress(title, task) : task();

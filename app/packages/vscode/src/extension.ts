@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import {
   copyDiagram,
+  followActiveFile,
   generateFromWorkspace,
   openArchitectureMap,
   revealNodeInMap,
@@ -189,6 +190,11 @@ export function activate(context: vscode.ExtensionContext): void {
         toResourceUri(resource),
         refreshTrees
       );
+    }),
+    vscode.window.onDidChangeActiveTextEditor(editor => {
+      const uri = editor?.document.uri;
+      if (!uri || uri.scheme !== 'file') return;
+      void run(context.extensionUri, storageUri, () => followActiveFile, uri, refreshTrees);
     })
   );
 }

@@ -126,6 +126,21 @@ describe('architecture map panel', () => {
     expect(system).toContain("scheme.matches ? 'blueprint' : 'light'");
   });
 
+  it('opens in the blueprint theme when dark is selected', () => {
+    const html = renderCanvasShell({
+      yaml: 'name: Checkout API\n',
+      hotspots: false,
+      nonce: 'nonce-1',
+      scriptSrc: 'canvas-preview.js',
+      styleSrc: 'canvas-preview.css',
+      cspSource: '',
+      theme: 'dark',
+    });
+
+    expect(html).toContain('data-theme="blueprint"');
+    expect(html).not.toContain('prefers-color-scheme');
+  });
+
   it('lets a canvas node move instead of starting a browser drag', () => {
     const html = renderCanvasShell({
       yaml: 'name: Checkout API\n',

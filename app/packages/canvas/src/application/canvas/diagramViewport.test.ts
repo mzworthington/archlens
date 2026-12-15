@@ -12,16 +12,25 @@ describe('viewportForLoadedDiagram', () => {
     expect(BLANK_CANVAS_ZOOM).toBeLessThan(1);
   });
 
+  it('fits nodes React Flow has not measured, because only on-screen cards get a size', () => {
+    expect(viewportForLoadedDiagram(4)).toMatchObject({
+      kind: 'fit',
+      includeHiddenNodes: true,
+    });
+  });
+
   it('fits populated diagrams without zooming a single node to maxZoom', () => {
     expect(viewportForLoadedDiagram(1)).toEqual({
       kind: 'fit',
       padding: '12%',
       maxZoom: 1.15,
+      includeHiddenNodes: true,
     });
     expect(viewportForLoadedDiagram(12)).toEqual({
       kind: 'fit',
       padding: '12%',
       maxZoom: 1.15,
+      includeHiddenNodes: true,
     });
   });
 

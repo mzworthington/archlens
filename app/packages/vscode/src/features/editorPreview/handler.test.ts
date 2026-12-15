@@ -21,6 +21,7 @@ import {
   copyDiagram,
   generateFromWorkspace,
   openArchitectureMap,
+  followActiveFile,
   revealNodeInMap,
   showHotspots,
 } from './handler';
@@ -82,7 +83,6 @@ function host(input: {
   gitignore?: string;
   scope?: ScanScopeChoice;
   glob?: string;
-  confirm?: 'generate' | 'cancel';
   scan?: ScanOutcome;
   review?: ReviewChoice;
   writeResult?: 'written' | 'failed';
@@ -175,7 +175,6 @@ function host(input: {
       return input.scope ?? 'escape';
     },
     askScanGlob: async () => input.glob,
-    confirmGenerate: async () => input.confirm ?? 'cancel',
     scanFolder: async root => {
       calls.push(`scan:${root}`);
       return input.scan ?? 'ready';
@@ -191,7 +190,10 @@ function host(input: {
       calls.push(`blueprint:${documents.map(document => document.path).join(',')}`);
       return input.writeResult ?? 'written';
     },
-    readSource: async path => input.sourceText?.[path] ?? null,
+    readSource: async path => {
+      calls.push(`read:${path}`);
+      return input.sourceText?.[path] ?? null;
+    },
   };
 }
 
@@ -371,7 +373,6 @@ describe('generate diagram command', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirm: 'generate',
       review: 'write',
       sourceFiles: [domain, handlerPath],
       sourceText: {
@@ -392,7 +393,6 @@ describe('generate diagram command', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirm: 'generate',
       gitignore: '.pnpm-store/\n',
       sourceFiles: [
         '/repo/src/catalog.ts',
@@ -403,73 +403,27 @@ describe('generate diagram command', () => {
 
     await generateFromWorkspace(editor);
 
-    expect(editor.reviews).toEqual([[{ status: 'Added', name: 'core' }]]);
+    expect(editor.calls).toContain('read:/repo/src/catalog.ts');
+    expect(editor.calls.some(call => call.includes('.pnpm-store'))).toBe(false);
+    expect(editor.calls.some(call => call.includes('codeql'))).toBe(false);
+    expect(editor.reviews).toEqual([]);
   });
 
-  it('reviews systems before writing into extension storage', async () => {
+  it('writes the generated blueprint without a confirm or review dialog', async () => {
     const editor = host({
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirm: 'generate',
       review: 'keep',
       blueprintsRoot: '/extension-storage',
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
       sourceFiles: ['/repo/src/catalog.ts'],
     });
 
     await generateFromWorkspace(editor);
 
-    expect(editor.reviews).toEqual([
-      [
-        { status: 'Added', name: 'core' },
-        { status: 'Removed', name: 'Checkout API' },
-        { status: 'Removed', name: 'Billing' },
-      ],
-    ]);
-    expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
-  });
-
-  it('shows added, changed and removed rows and writes nothing', async () => {
-    const editor = host({
-      trusted: true,
-      enabled: true,
-      scope: 'workspace',
-      confirm: 'generate',
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
-      sourceFiles: ['/repo/checkout/api.ts', '/repo/src/catalog.ts'],
-    });
-
-    await generateFromWorkspace(editor);
-
-    expect(editor.reviews).toEqual([
-      [
-        { status: 'Added', name: 'checkout' },
-        { status: 'Added', name: 'core' },
-        { status: 'Removed', name: 'Checkout API' },
-        { status: 'Removed', name: 'Billing' },
-      ],
-    ]);
-    expect(editor.discussions).toEqual([]);
-    expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
-    expect(editor.diagrams).toEqual([]);
-  });
-
-  it('keeps the current files when the review is dismissed', async () => {
-    const editor = host({
-      trusted: true,
-      enabled: true,
-      scope: 'workspace',
-      confirm: 'generate',
-      review: 'escape',
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
-      sourceFiles: ['/repo/src/catalog.ts'],
-    });
-
-    await generateFromWorkspace(editor);
-
-    expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
-    expect(editor.diagrams).toEqual([]);
+    expect(editor.reviews).toEqual([]);
+    expect(editor.calls).not.toContain(REVIEW_TITLE);
+    expect(editor.calls.some(call => call.startsWith('blueprint:/extension-storage/'))).toBe(true);
   });
 
   it('writes the review and shows those systems', async () => {
@@ -477,7 +431,6 @@ describe('generate diagram command', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirm: 'generate',
       review: 'write',
       files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
       sourceFiles: ['/repo/checkout/api.ts', '/repo/src/catalog.ts'],
@@ -499,7 +452,6 @@ describe('generate diagram command', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirm: 'generate',
       review: 'write',
       writeResult: 'failed',
       files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
@@ -517,7 +469,6 @@ describe('generate diagram command', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirm: 'generate',
       sourceFiles: ['/repo/README.md'],
     });
 
@@ -533,7 +484,6 @@ describe('generate diagram command', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirm: 'generate',
       scan: 'cancelled',
       sourceFiles: ['/repo/src/api.ts'],
       files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
@@ -550,7 +500,6 @@ describe('generate diagram command', () => {
       trusted: true,
       enabled: true,
       scope: 'folder',
-      confirm: 'generate',
       selectedFolder: '/repo/checkout',
       files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
       sourceFiles: ['/repo/checkout/api.ts'],
@@ -561,13 +510,8 @@ describe('generate diagram command', () => {
     expect(editor.calls).toContain('list:/repo');
     expect(editor.calls).not.toContain('list:/repo/checkout');
     expect(editor.calls).toContain('scan:/repo/checkout');
-    expect(editor.reviews).toEqual([
-      [
-        { status: 'Added', name: 'checkout' },
-        { status: 'Removed', name: 'Checkout API' },
-        { status: 'Removed', name: 'Billing' },
-      ],
-    ]);
+    expect(editor.calls).not.toContain(REVIEW_TITLE);
+    expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(true);
   });
 
   it('does not scan a custom glob that was dismissed', async () => {
@@ -769,5 +713,68 @@ dependencies: []
     await revealNodeInMap(editor);
 
     expect(editor.messages).toEqual([NO_NODE_FOR_FILE_COPY]);
+  });
+});
+
+describe('follow the active editor', () => {
+  it('focuses the matching node on the open map and stays quiet otherwise', async () => {
+    const componentBlueprint = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: API
+  entityRef: checkout/api
+nodes:
+  - entityRef: checkout/api/handler
+    type: component
+    name: Handler
+    properties:
+      filepath: src/handler.ts
+dependencies: []
+`;
+    const focused: { sourcePath: string; focusEntityRef?: string; preserveFocus?: boolean }[] = [];
+    const editor = host({
+      trusted: true,
+      map: true,
+      selectedPath: '/repo/src/handler.ts',
+      files: [{ path: '/repo/blueprints/api.yaml', content: componentBlueprint }],
+    });
+    const baseShowDiagram = editor.showDiagram;
+    editor.showDiagram = async (diagram, options) => {
+      focused.push({
+        sourcePath: diagram.sourcePath,
+        focusEntityRef: options?.focusEntityRef,
+        preserveFocus: options?.preserveFocus,
+      });
+      await baseShowDiagram(diagram, options);
+    };
+
+    await followActiveFile(editor);
+
+    expect(focused).toEqual([
+      {
+        sourcePath: '/repo/blueprints/api.yaml',
+        focusEntityRef: 'checkout/api/handler',
+        preserveFocus: true,
+      },
+    ]);
+    expect(editor.messages).toEqual([]);
+
+    const closed = host({
+      trusted: true,
+      selectedPath: '/repo/src/handler.ts',
+      files: [{ path: '/repo/blueprints/api.yaml', content: componentBlueprint }],
+    });
+    await followActiveFile(closed);
+    expect(closed.diagrams).toEqual([]);
+
+    const unmatched = host({
+      trusted: true,
+      map: true,
+      selectedPath: '/repo/src/unknown.ts',
+      files: [{ path: '/repo/blueprints/api.yaml', content: componentBlueprint }],
+    });
+    await followActiveFile(unmatched);
+    expect(unmatched.diagrams).toEqual([]);
+    expect(unmatched.messages).toEqual([]);
   });
 });

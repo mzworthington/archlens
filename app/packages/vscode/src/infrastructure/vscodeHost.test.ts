@@ -59,7 +59,6 @@ function editor(input: {
   activePath?: string;
   git?: boolean;
   scope?: 'workspace';
-  confirmGenerate?: boolean;
   cancelScan?: boolean;
   writeBlueprint?: boolean;
   failWrite?: boolean;
@@ -181,7 +180,6 @@ function editor(input: {
       showInformationMessage: async (message, options, ...items) => {
         calls.push(`message:${message}`);
         if (options.detail) calls.push(`detail:${options.detail}`);
-        if (message === 'Generate diagram' && input.confirmGenerate) return items[0];
         if (message === 'Review blueprint changes') {
           return input.writeBlueprint ? items[1] : items[0];
         }
@@ -663,12 +661,11 @@ describe('editor host', () => {
     expect(fake.html.at(-1)).not.toContain('Hotspot');
   });
 
-  it('reviews the workspace when a generate setting would say off', async () => {
+  it('generates without a review dialog when the old generate setting would say off', async () => {
     const fake = editor({
       trusted: true,
       enabled: false,
       scope: 'workspace',
-      confirmGenerate: true,
       files: [
         { path: '/repo/blueprints/context.yaml', content: checkout },
         { path: '/repo/src/catalog.ts', content: 'export {}' },
@@ -678,16 +675,17 @@ describe('editor host', () => {
 
     await generateFromWorkspace(host);
 
-    expect(fake.calls).toContain('message:Review blueprint changes');
+    expect(fake.calls).not.toContain('message:Generate diagram');
+    expect(fake.calls).not.toContain('message:Review blueprint changes');
+    expect(fake.calls.some(call => call.startsWith('blueprint:'))).toBe(true);
     expect(fake.opened).toEqual([]);
   });
 
-  it('reviews source files when generation is on and writes nothing', async () => {
+  it('writes source files when generation is on without a review dialog', async () => {
     const fake = editor({
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirmGenerate: true,
       files: [
         { path: '/repo/blueprints/context.yaml', content: checkout },
         { path: '/repo/src/catalog.ts', content: 'export {}' },
@@ -697,11 +695,10 @@ describe('editor host', () => {
 
     await generateFromWorkspace(host);
 
-    expect(fake.calls).toContain('message:Review blueprint changes');
-    expect(fake.calls.some(call => call.includes('1 added'))).toBe(true);
-    expect(fake.calls.some(call => call.includes('Added catalog'))).toBe(false);
-    expect(fake.calls.some(call => call.includes(REVIEW_NOTE))).toBe(true);
-    expect(fake.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
+    expect(fake.calls).not.toContain('message:Generate diagram');
+    expect(fake.calls).not.toContain('message:Review blueprint changes');
+    expect(fake.calls.some(call => call.includes(REVIEW_NOTE))).toBe(false);
+    expect(fake.calls.some(call => call.startsWith('blueprint:'))).toBe(true);
   });
 
   it('writes the blueprint when the review is accepted and shows the new systems', async () => {
@@ -709,7 +706,6 @@ describe('editor host', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirmGenerate: true,
       writeBlueprint: true,
       files: [
         { path: '/repo/blueprints/context.yaml', content: checkout },
@@ -730,7 +726,6 @@ describe('editor host', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirmGenerate: true,
       writeBlueprint: true,
       failWrite: true,
       files: [
@@ -828,7 +823,6 @@ dependencies: []
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      confirmGenerate: true,
       files: [{ path: '/repo/infra/stack.tf.json', content: '{}' }],
     });
     const host = await createEditorHost(fake.api);
@@ -836,8 +830,8 @@ dependencies: []
     await generateFromWorkspace(host);
 
     expect(fake.patterns).toContainEqual({ base: '/repo', pattern: '**/*.tf.json' });
-    expect(fake.calls.some(call => call.includes('1 added'))).toBe(true);
-    expect(fake.calls.some(call => call.includes('Added stack'))).toBe(false);
+    expect(fake.calls).toContain('read:/repo/infra/stack.tf.json');
+    expect(fake.calls).not.toContain('message:Review blueprint changes');
   });
 
   it('does not scan when the scope picker is dismissed', async () => {
@@ -890,7 +884,6 @@ dependencies: []
       enabled: true,
       files: [{ path: '/repo/src/orders/handler.ts', content: 'export const ok = true;' }],
       scope: 'workspace',
-      confirmGenerate: true,
       writeBlueprint: true,
     });
     let refreshedCount = 0;
@@ -906,8 +899,8 @@ dependencies: []
 
     await generateFromWorkspace(host);
 
-    expect(fake.calls).toContain('message:Generate diagram');
-    expect(fake.calls).toContain('message:Review blueprint changes');
+    expect(fake.calls).not.toContain('message:Generate diagram');
+    expect(fake.calls).not.toContain('message:Review blueprint changes');
     const writtenCalls = fake.calls.filter(call => call.startsWith('blueprint:'));
     expect(writtenCalls.some(call => call.startsWith('blueprint:/ext-storage/blueprints/'))).toBe(
       true

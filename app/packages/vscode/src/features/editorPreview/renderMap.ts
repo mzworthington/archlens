@@ -216,7 +216,7 @@ for (const crumb of document.querySelectorAll('[data-crumb]')) {
 </script>`;
 }
 
-export type MapColorTheme = 'light' | 'system';
+export type MapColorTheme = 'light' | 'dark' | 'system';
 
 export function renderCanvasShell(input: {
   yaml: string;
@@ -232,7 +232,8 @@ export function renderCanvasShell(input: {
   const hotspots = input.hotspots ? 'on' : 'off';
   const yaml = JSON.stringify(input.yaml).replaceAll('<', '\\u003c');
   const blueprints = JSON.stringify(input.blueprints ?? []).replaceAll('<', '\\u003c');
-  const theme = input.theme === 'system' ? 'system' : 'light';
+  const theme = input.theme === 'system' || input.theme === 'dark' ? input.theme : 'light';
+  const colorTheme = theme === 'dark' ? 'blueprint' : 'light';
   const systemTheme =
     theme === 'system'
       ? `<script nonce="${escapeHtml(input.nonce)}">
@@ -320,7 +321,7 @@ document.addEventListener('pointerdown', (event) => {
 }, true);
 </script>`;
   return `<!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="${colorTheme}">
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src${csp} data: blob:; style-src${csp} 'unsafe-inline' https://fonts.googleapis.com; font-src${csp} https://fonts.gstatic.com; script-src 'nonce-${escapeHtml(input.nonce)}'${csp};" />

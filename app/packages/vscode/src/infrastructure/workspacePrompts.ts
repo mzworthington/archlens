@@ -4,7 +4,6 @@ import {
   CUSTOM_FILES_COPY,
   CUSTOM_GLOB_HINT,
   DEFAULT_SOURCE_GLOB,
-  GENERATE_DIAGRAM_COPY,
   GENERATE_OFF_COPY,
   GENERATE_TITLE,
   KEEP_FILES_COPY,
@@ -94,18 +93,6 @@ export async function askScanGlob<Uri extends FileUri>(
   });
   const trimmed = glob?.trim();
   return trimmed ? trimmed : undefined;
-}
-
-export async function confirmGenerate<Uri extends FileUri>(
-  api: VsCodeLike<Uri>
-): Promise<'generate' | 'cancel'> {
-  const choice = await api.window.showInformationMessage(
-    GENERATE_DIAGRAM_COPY,
-    { modal: true },
-    GENERATE_DIAGRAM_COPY,
-    CANCEL_COPY
-  );
-  return choice === GENERATE_DIAGRAM_COPY ? 'generate' : 'cancel';
 }
 
 export async function scanFolder<Uri extends FileUri>(

@@ -41,11 +41,20 @@ export function useCanvasLoadLayout(
         const nodeCount = schema.nodes.length;
         const viewport = viewportForLoadedDiagram(nodeCount);
         if (viewport.kind === 'blank') return;
-        fitViewRef.current({
-          padding: viewport.padding,
-          maxZoom: viewport.maxZoom,
-          duration: 200,
-        });
+        const fit = (attempt: number) => {
+          void Promise.resolve(
+            fitViewRef.current({
+              padding: viewport.padding,
+              maxZoom: viewport.maxZoom,
+              includeHiddenNodes: viewport.includeHiddenNodes,
+              duration: attempt === 0 ? 200 : 0,
+            })
+          ).then(applied => {
+            if (applied !== false || attempt >= 12) return;
+            innerRaf = requestAnimationFrame(() => fit(attempt + 1));
+          });
+        };
+        fit(0);
       });
     });
     return () => {
@@ -106,19 +115,14 @@ export function useCanvasLoadLayout(
         useBlueprintStore.getState().currentFilePath === filePathAtStart;
       if (!stillCurrent || controller.signal.aborted || fittedAfterLayout) return;
 
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const { focusNodeRequest, schema } = useBlueprintStore.getState();
-          if (focusNodeRequest) return;
-          const nodeCount = schema.nodes.length;
-          const viewport = viewportForLoadedDiagram(nodeCount);
-          if (viewport.kind === 'blank') {
-            void setViewportRef.current?.({ x: 0, y: 0, zoom: viewport.zoom });
-            return;
-          }
-          fitViewRef.current({ padding: viewport.padding, maxZoom: viewport.maxZoom });
-        });
-      });
+      const loaded = useBlueprintStore.getState();
+      if (loaded.focusNodeRequest) return;
+      const viewport = viewportForLoadedDiagram(loaded.schema.nodes.length);
+      if (viewport.kind === 'blank') {
+        void setViewportRef.current?.({ x: 0, y: 0, zoom: viewport.zoom });
+        return;
+      }
+      useBlueprintStore.getState().requestFitView();
     };
 
     void run();
