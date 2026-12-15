@@ -204,7 +204,10 @@ export class CodebaseAnalyzer {
     if (pythonFiles.length === 0) return [];
 
     const candidateDirs = new Set<string>(['']);
-    const normalizedSystemRoot = systemRootPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const normalizedSystemRoot = systemRootPath
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '')
+      .replace(/\/+$/, '');
     if (normalizedSystemRoot) candidateDirs.add(normalizedSystemRoot);
 
     for (const file of pythonFiles) {
