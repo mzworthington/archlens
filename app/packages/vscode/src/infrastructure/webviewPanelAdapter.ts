@@ -38,7 +38,18 @@ type ActiveMapPanel = {
     blueprints?: readonly { name: string; content: string }[],
     focusEntityRef?: string
   ) => void;
+  focus: (entityRef: string) => void;
 };
+
+// TODO: Only editor saves, map writes and Generate clear this cache. YAML changed outside the
+// editor (git checkout, files added or deleted on disk, other tools) stays stale until then.
+// Fine while the map is read-only; clear it from the `**/*.{yaml,yml}` watcher in
+// extension.ts before the map becomes editable.
+const blueprintCatalogs = new Map<string, readonly BlueprintFile[]>();
+
+export function forgetBlueprintCatalog(): void {
+  blueprintCatalogs.clear();
+}
 
 const activePanels = new WeakMap<object, ActiveMapPanel>();
 
@@ -79,6 +90,9 @@ export async function listBlueprintFiles<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   folderPath: string
 ): Promise<readonly BlueprintFile[]> {
+  const catalogKey = trimTrailingSlashes(folderPath.replaceAll('\\', '/'));
+  const cached = blueprintCatalogs.get(catalogKey);
+  if (cached) return cached;
   const blueprintsFolder = configuredBlueprintsFolder(api);
   const uris = await api.workspace.findFiles({
     base: folderPath,
@@ -97,6 +111,7 @@ export async function listBlueprintFiles<Uri extends FileUri>(
     seen.add(key);
     combined.push(file);
   }
+  blueprintCatalogs.set(catalogKey, combined);
   return combined;
 }
 
@@ -154,6 +169,15 @@ export async function showDiagram<Uri extends FileUri>(
   diagram: DiagramView,
   options?: { focusEntityRef?: string; preserveFocus?: boolean }
 ): Promise<void> {
+  const openPanel = activePanels.get(panelKey(api));
+  if (
+    openPanel &&
+    options?.focusEntityRef &&
+    sameEditorPath(openPanel.shown.path, diagram.sourcePath)
+  ) {
+    openPanel.focus(options.focusEntityRef);
+    return;
+  }
   postMapBusy(api, true);
   try {
     await paintDiagram(api, diagram, options);
@@ -189,7 +213,7 @@ async function paintDiagram<Uri extends FileUri>(
     }
     existingPanel.paint(blueprints, options?.focusEntityRef);
     if (!options?.preserveFocus) {
-      existingPanel.panel.reveal?.(api.ViewColumn.Active, false);
+      existingPanel.panel.reveal?.(undefined, false);
     }
     return;
   }
@@ -200,7 +224,7 @@ async function paintDiagram<Uri extends FileUri>(
   const panel = api.window.createWebviewPanel(
     'archlens.architectureMap',
     'Architecture map',
-    api.ViewColumn.Active,
+    api.ViewColumn.Beside,
     {
       enableScripts: true,
       ...(mediaRoot ? { localResourceRoots: [mediaRoot] } : {}),
@@ -263,11 +287,20 @@ async function paintDiagram<Uri extends FileUri>(
       blueprints: currentBlueprints,
     });
   };
+  const focus = (entityRef: string) => {
+    if (ready) {
+      shown.pendingFocusEntityRef = undefined;
+      panel.webview.postMessage?.({ type: 'focusNode', entityRef });
+      return;
+    }
+    shown.pendingFocusEntityRef = entityRef;
+  };
   panelPainters.set(shown.session, paint);
   activePanels.set(key, {
     panel,
     shown,
     paint,
+    focus,
   });
   paint();
   const messages = panel.webview.onDidReceiveMessage(message => {
@@ -288,6 +321,7 @@ async function paintDiagram<Uri extends FileUri>(
     return onPanelMessage(api, panel, shown, message, paint);
   });
   const listener = api.workspace.onDidSaveTextDocument(saved => {
+    forgetBlueprintCatalog();
     if (!sameEditorPath(saved.uri.fsPath, shown.path)) return;
     if (saved.getText() === shown.synced) return;
     const decision = decideOpenMap({
@@ -459,7 +493,7 @@ async function openWorkspaceSourceFile<Uri extends FileUri>(
     const stat = await api.workspace.fs.stat(uri);
     if ((stat.type & api.FileType.File) === 0) return false;
     const document = await api.workspace.openTextDocument(uri);
-    await api.window.showTextDocument(document, api.ViewColumn.Active);
+    await api.window.showTextDocument(document, api.ViewColumn.One);
     return true;
   } catch {
     return false;
@@ -483,6 +517,7 @@ async function writeSyncedBlueprint<Uri extends FileUri>(
   shown.synced = yaml;
   setSessionSchema(shown.session, schema);
   if (current === yaml) return;
+  forgetBlueprintCatalog();
   await apply(uri, yaml);
   await save(uri);
 }

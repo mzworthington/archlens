@@ -13,10 +13,12 @@ import {
   compareWithScan,
   generateFromWorkspace,
   openArchitectureMap,
+  followActiveFile,
   revealNodeInMap,
   showHotspots,
 } from '../features/editorPreview/handler';
 import { resetDiagramSession } from './diagramSession';
+import { forgetBlueprintCatalog } from './webviewPanelAdapter';
 import { createEditorHost, type VsCodeLike } from './vscodeHost';
 
 const checkout = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
@@ -77,10 +79,11 @@ function editor(input: {
   }[] = [];
   let onSave: ((document: { uri: { fsPath: string }; getText(): string }) => void) | undefined;
   resetDiagramSession();
+  forgetBlueprintCatalog();
   const files = input.files ?? [];
   const api: VsCodeLike = {
     FileType: { File: 1, Directory: 2 },
-    ViewColumn: { Active: 1, Beside: 2 },
+    ViewColumn: { Active: 1, Beside: 2, One: 3 },
     Uri: {
       file: path => ({ fsPath: path, toString: () => path }),
       parse: value => ({ fsPath: value, toString: () => value }),
@@ -224,6 +227,9 @@ function editor(input: {
           onDidDispose: listener => {
             panel.onDispose = listener;
           },
+          reveal: (viewColumn?: number) => {
+            calls.push(`reveal:${viewColumn ?? 'stay'}`);
+          },
         };
       },
     },
@@ -316,6 +322,51 @@ describe('editor host', () => {
     expect(fake.calls.some(call => call.startsWith('show:'))).toBe(false);
   });
 
+  it('focuses a node on the open diagram without reading the blueprints again', async () => {
+    const component = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: API
+  entityRef: checkout/api
+nodes:
+  - entityRef: checkout/api/handler
+    type: component
+    name: Handler
+    properties:
+      filepath: src/handler.ts
+dependencies: []
+`;
+    const fake = editor({
+      trusted: true,
+      activePath: '/repo/blueprints/api.yaml',
+      files: [
+        { path: '/repo/blueprints/api.yaml', content: component },
+        { path: '/repo/src/handler.ts', content: 'export {}' },
+      ],
+    });
+    const opener = await createEditorHost(fake.api);
+    await openArchitectureMap(opener);
+    fake.send({ type: 'ready' });
+    const readsBefore = fake.calls.filter(
+      call => call === 'findFiles' || call.startsWith('read:')
+    ).length;
+
+    const follower = await createEditorHost(fake.api, {
+      fsPath: '/repo/src/handler.ts',
+      toString: () => '/repo/src/handler.ts',
+    });
+    await followActiveFile(follower);
+
+    const readsAfter = fake.calls.filter(
+      call => call === 'findFiles' || call.startsWith('read:')
+    ).length;
+    expect(readsAfter).toBe(readsBefore);
+    expect(fake.posted.at(-1)).toEqual({
+      type: 'focusNode',
+      entityRef: 'checkout/api/handler',
+    });
+  });
+
   it('opens the diagram beside the blueprint in a trusted folder', async () => {
     const fake = editor({
       trusted: true,
@@ -326,19 +377,18 @@ describe('editor host', () => {
     await openArchitectureMap(host);
 
     expect(fake.calls).toContain('findFiles');
-    expect(fake.patterns).toEqual([
-      { base: '/repo', pattern: 'blueprints/**/*.{yaml,yml}' },
-      { base: '/repo', pattern: 'blueprints/**/*.{yaml,yml}' },
-    ]);
+    expect(fake.patterns).toEqual([{ base: '/repo', pattern: 'blueprints/**/*.{yaml,yml}' }]);
     expect(fake.calls).toContain('read:/repo/blueprints/context.yaml');
     expect(fake.calls.some(call => call.startsWith('text:'))).toBe(false);
-    expect(fake.calls).toContain('panel:1');
+    expect(fake.calls).toContain('panel:2');
     expect(fake.html[0]).toContain('Checkout API');
     expect(fake.html[0]).toContain('canvas-preview.js');
 
     await openArchitectureMap(host);
 
-    expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:1']);
+    expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:2']);
+    expect(fake.calls).toContain('reveal:stay');
+    expect(fake.calls.some(call => call.startsWith('reveal:1'))).toBe(false);
     expect(fake.calls.some(call => call.startsWith('text:'))).toBe(false);
     expect(fake.html).toHaveLength(1);
   });
@@ -606,6 +656,7 @@ describe('editor host', () => {
 
     await fake.send({ type: 'openSource', requestId: 'req-1', filepath: 'infra/envResolve.ts' });
     expect(fake.calls).toContain('show:/repo/infra/envResolve.ts');
+    expect(fake.calls).toContain('text:3');
     expect(fake.posted.at(-1)).toEqual({
       type: 'openSourceResult',
       requestId: 'req-1',
@@ -780,6 +831,28 @@ describe('editor host', () => {
     expect(fake.calls).toContain('blueprint:/repo/blueprints/context.yaml');
     expect(fake.html.at(-1)).toContain('name: core');
     expect(fake.html.at(-1)).not.toContain('Billing');
+  });
+
+  it('sends the regenerated blueprints to a map that was already open', async () => {
+    const fake = editor({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      writeBlueprint: true,
+      files: [
+        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/src/catalog.ts', content: 'export {}' },
+      ],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
+
+    await generateFromWorkspace(host);
+
+    const sent = (fake.lastShow() as { blueprints?: { content: string }[] } | undefined)
+      ?.blueprints;
+    expect(sent?.some(file => file.content.includes('name: core'))).toBe(true);
   });
 
   it('restores the previous blueprint when the write fails', async () => {
@@ -1001,12 +1074,12 @@ dependencies: []
       entityRef: 'checkout/api/handler',
     });
 
+    const pages = fake.html.length;
     await revealNodeInMap(host);
-    expect(fake.posted).toContainEqual(
-      expect.objectContaining({
-        type: 'show',
-        focusEntityRef: 'checkout/api/handler',
-      })
-    );
+    expect(fake.html).toHaveLength(pages);
+    expect(fake.posted.at(-1)).toEqual({
+      type: 'focusNode',
+      entityRef: 'checkout/api/handler',
+    });
   });
 });

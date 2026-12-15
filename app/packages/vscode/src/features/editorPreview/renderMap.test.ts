@@ -113,6 +113,21 @@ describe('architecture map panel', () => {
     expect(html).toContain('html.archlens-busy, html.archlens-busy * { cursor: wait !important; }');
   });
 
+  it('shows a loading status inside the canvas root until the canvas renders', () => {
+    const html = renderCanvasShell({
+      yaml: 'name: Checkout API\n',
+      hotspots: false,
+      nonce: 'nonce-1',
+      scriptSrc: 'https://webview/canvas-preview.js',
+      styleSrc: 'https://webview/canvas-preview.css',
+      cspSource: 'https://webview',
+    });
+
+    const root = /<div id="root">([\s\S]*?)<\/div>\s*<script/.exec(html)?.[1] ?? '';
+    expect(root).toMatch(/role="status"/);
+    expect(root).toMatch(/aria-live="polite"/);
+  });
+
   it('opens in light mode and can follow the system appearance', () => {
     const light = renderCanvasShell({
       yaml: 'name: Checkout API\n',

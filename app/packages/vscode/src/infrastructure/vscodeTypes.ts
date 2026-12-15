@@ -30,7 +30,7 @@ export interface VsCodeHostLike<
   Document extends OpenDocument<Uri> = OpenDocument<Uri>,
 > {
   FileType: { readonly File: number; readonly Directory: number };
-  ViewColumn: { readonly Active: number; readonly Beside: number };
+  ViewColumn: { readonly Active: number; readonly Beside: number; readonly One: number };
   Uri: {
     file(path: string): Uri;
     parse(value: string): Uri;

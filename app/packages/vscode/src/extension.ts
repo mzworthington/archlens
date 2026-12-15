@@ -19,6 +19,7 @@ function vscodeApi(
     ViewColumn: {
       Active: vscode.ViewColumn.Active,
       Beside: vscode.ViewColumn.Beside,
+      One: vscode.ViewColumn.One,
     },
     Uri: {
       file: filePath => vscode.Uri.file(filePath),

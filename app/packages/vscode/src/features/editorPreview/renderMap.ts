@@ -328,10 +328,11 @@ document.addEventListener('pointerdown', (event) => {
 <style id="archlens-busy-cursor">html.archlens-busy, html.archlens-busy * { cursor: wait !important; }</style>
 <link rel="stylesheet" href="${escapeHtml(input.styleSrc)}" />
 <title>Architecture map</title>
+<style>.archlens-boot{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:13px/1.4 var(--vscode-font-family,system-ui,sans-serif);color:var(--vscode-descriptionForeground,#64748b);background:var(--vscode-editor-background,transparent);} .archlens-boot-spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--vscode-editorWidget-border,rgba(100,116,139,.3));border-top-color:var(--vscode-progressBar-background,#3b82f6);animation:archlens-spin .8s linear infinite;} @keyframes archlens-spin{to{transform:rotate(360deg);}} @media (prefers-reduced-motion:reduce){.archlens-boot-spinner{animation:none;}}</style>
 <style>html,body,#root{height:100%;margin:0;} .react-flow__node,.react-flow__node *,.react-flow__pane,.react-flow__edge{user-select:none;-webkit-user-drag:none;touch-action:none;}</style>
 </head>
 <body data-hotspots="${hotspots}">
-<div id="root"></div>
+<div id="root"><div class="archlens-boot" role="status" aria-live="polite"><div class="archlens-boot-spinner" aria-hidden="true"></div><span>Loading architecture map…</span></div></div>
 <script nonce="${escapeHtml(input.nonce)}" type="application/json" id="blueprint">${yaml}</script>
 <script nonce="${escapeHtml(input.nonce)}" type="application/json" id="blueprints">${blueprints}</script>
 ${systemTheme}

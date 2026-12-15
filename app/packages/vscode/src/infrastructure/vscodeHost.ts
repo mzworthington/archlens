@@ -11,6 +11,7 @@ import {
   configuredForensicsSettings,
   listBlueprintFiles,
   panelPainters,
+  forgetBlueprintCatalog,
   postMapBusy,
   readFile,
   showDiagram,
@@ -193,6 +194,7 @@ async function applyBlueprintWrite<Uri extends FileUri>(
     for (const document of documents) {
       await writeBlueprintDocument(api, document);
     }
+    forgetBlueprintCatalog();
     return 'written';
   } catch {
     for (const original of originals) {
