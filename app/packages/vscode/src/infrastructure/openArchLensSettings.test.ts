@@ -13,7 +13,7 @@ describe('openArchLensSettings', () => {
     expect(calls).toEqual([
       {
         command: 'workbench.action.openSettings',
-        query: '@ext:mzworthington.archlens',
+        query: '@ext:mzworthington.archlens-ide-companion',
       },
     ]);
   });

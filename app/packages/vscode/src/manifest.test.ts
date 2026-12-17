@@ -50,8 +50,8 @@ describe('marketplace pre-release', () => {
   };
 
   it('lists ArchLens as a Marketplace pre-release with the preview commands', () => {
-    expect(manifest.name).toBe('archlens');
-    expect(manifest.displayName).toBe('ArchLens');
+    expect(manifest.name).toBe('archlens-ide-companion');
+    expect(manifest.displayName).toBe('ArchLens IDE companion');
     expect(manifest.publisher).toBe('mzworthington');
     expect(manifest.preview).toBe(true);
     expect(manifest.private).toBe(true);

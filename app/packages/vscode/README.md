@@ -1,4 +1,4 @@
-# ArchLens for Visual Studio Code
+# ArchLens IDE companion
 
 Pre-release extension. It shows a read-only BlueprintSpec map beside the YAML. Generate writes the blueprint into extension storage.
 
@@ -65,10 +65,10 @@ Compile again and run **Developer: Reload Window** after an edit.
 ```bash
 cd app
 pnpm --filter ./packages/vscode package:pre-release
-code --install-extension packages/vscode/archlens-0.1.0.vsix
+code --install-extension packages/vscode/archlens-ide-companion-0.1.0.vsix
 ```
 
-Version `0.1.0` produces `archlens-0.1.0.vsix`. The Extensions view `…` menu has **Install from VSIX…**. Repeat the checks in a normal window. Uninstall **ArchLens** from that view when you want the copy gone, then reinstall the new VSIX after the next package.
+Version `0.1.0` produces `archlens-ide-companion-0.1.0.vsix`. The Extensions view `…` menu has **Install from VSIX…**. Repeat the checks in a normal window. Uninstall **ArchLens** from that view when you want the copy gone, then reinstall the new VSIX after the next package.
 
 ## Marketplace pre-release listing
 
@@ -87,7 +87,7 @@ Cursor's Extensions search reads Open VSX. Publish the same pre-release VSIX und
 1. Sign in at [open-vsx.org](https://open-vsx.org), link an Eclipse account and sign the Publisher Agreement.
 2. Create an access token.
 3. `npx ovsx create-namespace mzworthington -p "$OVSX_PAT"` once.
-4. `npx ovsx publish archlens-0.1.0.vsix --pre-release -p "$OVSX_PAT"`.
+4. `npx ovsx publish archlens-ide-companion-0.1.0.vsix --pre-release -p "$OVSX_PAT"`.
 
 Cursor search can lag that publish. Until then, install the VSIX in Cursor the same way as in VS Code.
 

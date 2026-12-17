@@ -2,7 +2,7 @@
 
 Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketplace pre-release from CI. What the extension includes, and what stays in Canvas, is in [Editor](../guide/vscode.md).
 
-The package is [app/packages/vscode](../../app/packages/vscode). The publisher id in `package.json` is `mzworthington`. `"preview": true` marks the listing as a preview. `"private": true` keeps the package off npm.
+The package is [app/packages/vscode](../../app/packages/vscode). The listing name is `archlens-ide-companion`, and the display name is **ArchLens IDE companion**. The publisher id in `package.json` is `mzworthington`. `"preview": true` marks the listing as a preview. `"private": true` keeps the package off npm.
 
 A push to `main` publishes the packaged pre-release to the Visual Studio Marketplace from `publish-vscode-marketplace` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). The job runs `vsce publish --oidc --pre-release`. It does not publish a stable release. The Open VSX listing that Cursor searches stays unchanged. See [Workflows](../guide/ci-workflows.md).
 
@@ -59,10 +59,10 @@ To start the same host with F5, open `app/packages/vscode` and use a launch conf
 ```bash
 cd app
 pnpm --filter ./packages/vscode package:pre-release
-code --install-extension packages/vscode/archlens-0.1.0.vsix
+code --install-extension packages/vscode/archlens-ide-companion-0.1.0.vsix
 ```
 
-The current version is `0.1.0`, so the file name is `archlens-0.1.0.vsix`. `vsce` marks that file as a pre-release with `--pre-release`. A semver tag such as `0.1.0-preview.1` is not a Marketplace version. In the Extensions view, the `…` menu has **Install from VSIX…**. Reload the window and repeat the checks above in a normal window, outside the development host.
+The current version is `0.1.0`, so the file name is `archlens-ide-companion-0.1.0.vsix`. `vsce` marks that file as a pre-release with `--pre-release`. A semver tag such as `0.1.0-preview.1` is not a Marketplace version. In the Extensions view, the `…` menu has **Install from VSIX…**. Reload the window and repeat the checks above in a normal window, outside the development host.
 
 CI uploads the same package as the `archlens-vscode-pre-release` artifact from the `package-vscode` job. Download that file and install it the same way.
 

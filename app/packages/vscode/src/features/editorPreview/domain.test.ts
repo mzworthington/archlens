@@ -377,14 +377,14 @@ describe('generate diagram from workspace', () => {
     ].join('\n');
 
     const plan = blueprintWritePlan({
-      root: '/ext-storage/mzworthington.archlens',
+      root: '/ext-storage/mzworthington.archlens-ide-companion',
       blueprintsFolder: 'blueprints',
       files: [],
       scanned: [{ name: 'App System', entityRef: 'archlens/app' }],
       sourceFiles: ['/repo/app/src/index.ts'],
       analyzed: [
         {
-          path: '/ext-storage/mzworthington.archlens/blueprints/archlens/context.yaml',
+          path: '/ext-storage/mzworthington.archlens-ide-companion/blueprints/archlens/context.yaml',
           content: analyzedContext,
         },
       ],
@@ -392,12 +392,12 @@ describe('generate diagram from workspace', () => {
 
     expect(plan.documents).toEqual([
       {
-        path: '/ext-storage/mzworthington.archlens/blueprints/archlens/context.yaml',
+        path: '/ext-storage/mzworthington.archlens-ide-companion/blueprints/archlens/context.yaml',
         content: analyzedContext,
       },
     ]);
     expect(plan.diagram.sourcePath).toBe(
-      '/ext-storage/mzworthington.archlens/blueprints/archlens/context.yaml'
+      '/ext-storage/mzworthington.archlens-ide-companion/blueprints/archlens/context.yaml'
     );
   });
 
