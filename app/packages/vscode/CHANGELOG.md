@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+Pre-release. The map records the links between source files. The listing describes the architecture map drawn from the code and each git checkout. The repository stays unchanged.
+
 ## 0.1.0
 
 Pre-release. Open an existing BlueprintSpec map in a trusted folder. Generate diagram from workspace reviews Added, Changed and Removed systems before it writes. There is no setting to turn that review off.

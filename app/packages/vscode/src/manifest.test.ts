@@ -55,7 +55,9 @@ describe('marketplace pre-release', () => {
     expect(manifest.publisher).toBe('mzworthington');
     expect(manifest.preview).toBe(true);
     expect(manifest.private).toBe(true);
-    expect(manifest.description).toContain('Preview a BlueprintSpec file');
+    expect(manifest.description).toContain('architecture map');
+    expect(manifest.description).toContain('git checkouts');
+    expect(manifest.description).not.toContain('BlueprintSpec');
     expect(manifest.description).not.toContain('turned off');
     expect(manifest.scripts['package:pre-release']).toContain('--pre-release');
     expect(manifest.scripts['package:pre-release']).not.toContain('publish');
