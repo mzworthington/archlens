@@ -60,6 +60,48 @@ describe('TraceLensSidePanelContent', () => {
     expect(useBlueprintStore.getState().isTraceLensMode).toBe(true);
   });
 
+  it('keeps TraceLens on a selected leaf that has no git metrics', () => {
+    const { initSchema } = useBlueprintStore.getState();
+    initSchema({
+      name: 'Analytics Components',
+      version: '1.0.0',
+      level: 'component',
+      nodes: [
+        {
+          entityRef: 'app/analytics/analytics-consent',
+          type: 'background-worker',
+          name: 'AnalyticsConsent',
+          position: { x: 0, y: 0 },
+          properties: { filepath: 'src/analytics/analytics-consent.ts' },
+        },
+        {
+          entityRef: 'app/analytics/posthog-config',
+          type: 'background-worker',
+          name: 'PosthogConfig',
+          position: { x: 80, y: 0 },
+        },
+      ],
+      dependencies: [
+        {
+          from: 'app/analytics/analytics-consent',
+          to: 'app/analytics/posthog-config',
+          type: 'direct-call',
+        },
+      ],
+    });
+
+    const nodeId = useBlueprintStore.getState().nodes[0]?.id;
+    useBlueprintStore.setState({ selectedNodeId: nodeId });
+
+    render(<TraceLensSidePanelContent panel="metrics" />);
+
+    expect(screen.queryByTestId('tracelens-empty-selection')).not.toBeInTheDocument();
+    expect(screen.getByTestId('tracelens-node-without-forensics')).toHaveTextContent(
+      'AnalyticsConsent'
+    );
+    expect(screen.getByTestId('dependency-view-control')).toBeInTheDocument();
+  });
+
   it('shows readonly git forensics when the selected node is enriched', () => {
     const { initSchema } = useBlueprintStore.getState();
     initSchema({

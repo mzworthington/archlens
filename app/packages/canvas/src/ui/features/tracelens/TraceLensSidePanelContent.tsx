@@ -124,6 +124,21 @@ export const TraceLensSidePanelContent: React.FC<{
           hideOpenLink
           hideSchemaDepsToggle
         />
+      ) : selectedNode ? (
+        <div
+          className="border-t border-slate-900 pt-4 space-y-2"
+          data-testid="tracelens-node-without-forensics"
+        >
+          <h4 className="text-[10px] font-bold font-mono text-accent uppercase tracking-wider">
+            TraceLens
+          </h4>
+          <p className="text-xs font-semibold text-slate-200">{selectedNode.name}</p>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            {isBrowserLiteWorkspace
+              ? 'Git metrics appear when history was read for this file. Schema dependencies and connections are listed below.'
+              : 'Git metrics and coupling peers are not on this node. Schema dependencies and connections are listed below. Generate with forensics enabled to attach git history.'}
+          </p>
+        </div>
       ) : (
         <div className="border-t border-slate-900 pt-4" data-testid="tracelens-empty-selection">
           <p className="text-xs text-slate-400 leading-relaxed">
