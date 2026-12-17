@@ -2,13 +2,7 @@
 
 See the architecture of the repository you already have open. ArchLens reads the source and each git checkout, then draws the systems and the links in the editor.
 
-![Architecture map in the editor](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-map.png)
-
-![Systems for the open workspace](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-systems.png)
-
-![A system opened to its containers](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-container.png)
-
-![Generate the map from the workspace](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-generate.png)
+![Architecture map and toolbar](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-map.png)
 
 ![TraceLens for the selected system](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-tracelens.png)
 
