@@ -199,7 +199,7 @@ describe('canvas preview', () => {
     expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /tracelens/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^ARCHLENS$/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId('toolbar-resilience-lens')).toBeInTheDocument();
+    expect(screen.queryByTestId('toolbar-resilience-lens')).not.toBeInTheDocument();
     expect(screen.queryByTestId('toolbar-resilience-simulate')).not.toBeInTheDocument();
   });
 

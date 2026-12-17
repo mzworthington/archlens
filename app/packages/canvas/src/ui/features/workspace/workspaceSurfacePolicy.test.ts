@@ -25,7 +25,7 @@ describe('workspaceSurfacePolicy', () => {
     });
   });
 
-  it('enforces read-only preview and hides editing, properties, collab, ChaosLens, and file pickers in the extension', () => {
+  it('enforces read-only preview and hides editing, properties, collab, ChaosLens, Resilience, and file pickers in the extension', () => {
     expect(getWorkspaceSurfacePolicy('extension')).toEqual({
       host: 'extension',
       readOnly: true,
@@ -34,7 +34,7 @@ describe('workspaceSurfacePolicy', () => {
       showPropertiesPanel: false,
       showCollabFeatures: false,
       showChaosLens: false,
-      showResilienceLens: true,
+      showResilienceLens: false,
       showDiagramEditing: false,
       showLocalFileActions: false,
       showFullExplorer: false,

@@ -40,7 +40,7 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
     showPropertiesPanel: false,
     showCollabFeatures: false,
     showChaosLens: false,
-    showResilienceLens: true,
+    showResilienceLens: false,
     showDiagramEditing: false,
     showLocalFileActions: false,
     showFullExplorer: false,
