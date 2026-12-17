@@ -196,6 +196,56 @@ describe('rollupDrillDown', () => {
     expect(childRefs.has(deps[0]!.from)).toBe(true);
   });
 
+  it('collapses nested file-leaf targets onto the rollup that is on this diagram', () => {
+    const childNodes: SystemNode[] = [
+      {
+        entityRef: 'blueprint/app/cli/analysis/domain/analyzer',
+        type: 'background-worker',
+        name: 'Analyzer',
+      },
+      {
+        entityRef: 'blueprint/app/cli/analysis/domain/systemdiscovery',
+        type: 'background-worker',
+        name: 'System Discovery',
+      },
+    ];
+    const emittedRefs = new Set([
+      'blueprint/app/cli/analysis/domain/analyzer',
+      'blueprint/app/cli/analysis/domain/systemdiscovery',
+      'blueprint/app/cli/analysis/domain/systemdiscovery/index',
+      'blueprint/app/cli/analysis/domain/systemdiscovery/helpers',
+    ]);
+
+    const deps = collectRollupDrillDownDependencies(
+      'blueprint/app/cli/analysis/domain',
+      childNodes,
+      [
+        {
+          from: 'blueprint/app/cli/analysis/domain/analyzer',
+          to: 'blueprint/app/cli/analysis/domain/systemdiscovery/index',
+          type: 'direct-call',
+          description: 'Calls module / service',
+        },
+        {
+          from: 'blueprint/app/cli/analysis/domain/analyzer',
+          to: 'blueprint/app/cli/analysis/domain/systemdiscovery/helpers',
+          type: 'direct-call',
+          description: 'Calls module / service',
+        },
+      ],
+      emittedRefs
+    );
+
+    expect(deps).toEqual([
+      {
+        from: 'blueprint/app/cli/analysis/domain/analyzer',
+        to: 'blueprint/app/cli/analysis/domain/systemdiscovery',
+        type: 'direct-call',
+        description: 'Calls module / service',
+      },
+    ]);
+  });
+
   it('rewrites cross-container deps to single-file rollup leaves onto the emitted rollup', () => {
     const analysisRollups: SystemNode[] = [
       {

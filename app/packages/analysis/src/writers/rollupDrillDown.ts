@@ -78,6 +78,21 @@ function resolveToEmittedEntityRef(ref: string, emittedRefs: ReadonlySet<string>
   return ref;
 }
 
+/**
+ * Nested file leaves live on a child drill-down. On this diagram they collapse
+ * onto the ancestor node that is actually present. Refs with no ancestor here
+ * stay as-is so the external pass can materialize them.
+ */
+function collapseToDiagramNode(ref: string, childRefs: ReadonlySet<string>): string {
+  if (childRefs.has(ref)) return ref;
+  let current = EntityRef.getParent(ref);
+  while (current) {
+    if (childRefs.has(current)) return current;
+    current = EntityRef.getParent(current);
+  }
+  return ref;
+}
+
 export function collectRollupDrillDownDependencies(
   _rollupEntityRef: string,
   childNodes: readonly SystemNode[],
@@ -92,7 +107,8 @@ export function collectRollupDrillDownDependencies(
     if (!childRefs.has(dep.from)) continue;
 
     const from = emittedRefs ? resolveToEmittedEntityRef(dep.from, emittedRefs) : dep.from;
-    const to = emittedRefs ? resolveToEmittedEntityRef(dep.to, emittedRefs) : dep.to;
+    const resolvedTo = emittedRefs ? resolveToEmittedEntityRef(dep.to, emittedRefs) : dep.to;
+    const to = collapseToDiagramNode(resolvedTo, childRefs);
     if (!childRefs.has(from)) continue;
     if (from === to) continue;
 

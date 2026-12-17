@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+Pre-release. Nested file links on a rollup drill-down collapse onto the system that is on that diagram.
+
 ## 0.1.3
 
 Pre-release. Drag a system to reposition it. Closing the map no longer reads a disposed webview. The listing shows the map and toolbar without the code view.
