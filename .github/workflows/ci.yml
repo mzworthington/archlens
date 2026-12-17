@@ -1,8 +1,9 @@
 name: CI & Deployment Pipeline
 
 # Visual Studio Marketplace: publish-vscode-marketplace publishes the packaged
-# pre-release with vsce publish --oidc --pre-release. It does not publish a
-# stable release. Open VSX stays a manual publish. See docs/guide/vscode.md.
+# pre-release with vsce publish --oidc --pre-release. A stable release runs only
+# from workflow_dispatch with publish_vscode_stable. Open VSX stays a manual
+# publish. See docs/guide/vscode.md.
 
 on:
   push:
@@ -15,6 +16,10 @@ on:
         description: Deploy Canvas (Pages) and collab Worker after CI (main only)
         type: boolean
         default: true
+      publish_vscode_stable:
+        description: Publish the Visual Studio Marketplace stable release after CI (main only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,6 +84,9 @@ jobs:
       - name: Check Go formatting and vet
         run: make check
         working-directory: resilience-engine
+
+      - name: Check Marketplace workflow contract
+        run: node --test .github/workflows/ci-vscode.test.cjs
 
   unit-tests:
     runs-on: ubuntu-latest
@@ -145,8 +153,8 @@ jobs:
               exit 1
               ;;
           esac
-          npm pkg set version="0.1.${patch}" --prefix packages/vscode
-          echo "Stamped archlens-ide-companion 0.1.${patch} for ${GITHUB_SHA}"
+          npm pkg set version="0.3.${patch}" --prefix packages/vscode
+          echo "Stamped archlens-ide-companion 0.3.${patch} for ${GITHUB_SHA}"
 
       - name: Package editor pre-release
         run: pnpm --filter ./packages/vscode package:pre-release
@@ -156,6 +164,44 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: archlens-vscode-pre-release
+          path: app/packages/vscode/*.vsix
+          if-no-files-found: error
+
+  package-vscode-stable:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_vscode_stable
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          # Full history so the stable patch is the commit count, not 1.
+          fetch-depth: 0
+
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
+
+      - name: Stamp the stable patch from the commit count
+        working-directory: app
+        run: |
+          patch=$(git rev-list --count HEAD)
+          case "$patch" in
+            ''|*[!0-9]*)
+              echo "Commit count is not a number: ${patch}" >&2
+              exit 1
+              ;;
+          esac
+          npm pkg set version="0.2.${patch}" --prefix packages/vscode
+          node -e 'const fs=require("fs"); const p="packages/vscode/package.json"; const j=JSON.parse(fs.readFileSync(p,"utf8")); j.preview=false; fs.writeFileSync(p, JSON.stringify(j,null,2)+"\n");'
+          echo "Stamped archlens-ide-companion 0.2.${patch} for ${GITHUB_SHA}"
+
+      - name: Package editor stable release
+        run: pnpm --filter ./packages/vscode package:release
+        working-directory: app
+
+      - name: Upload editor stable release
+        uses: actions/upload-artifact@v7
+        with:
+          name: archlens-vscode-stable
           path: app/packages/vscode/*.vsix
           if-no-files-found: error
 
@@ -567,7 +613,6 @@ jobs:
           path: dist/archives/
 
   # Trusted Publishing policy names this workflow file and no GitHub environment.
-  # A stable release is a later command, without --pre-release.
   publish-vscode-marketplace:
     needs: [package-vscode, quality, unit-tests, e2e, build]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.quality.result == 'success' && needs.unit-tests.result == 'success' && needs.e2e.result == 'success' && needs.build.result == 'success' && needs.package-vscode.result == 'success'
@@ -601,6 +646,44 @@ jobs:
           {
             echo "## Visual Studio Marketplace"
             echo "- **channel:** pre-release"
+            echo "- **package:** \`$(basename "$vsix")\`"
+            echo "- **sha:** \`${GITHUB_SHA}\`"
+            echo "- **listing:** https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-vscode-marketplace-stable:
+    needs: [package-vscode-stable, quality, unit-tests, e2e, build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_vscode_stable && needs.quality.result == 'success' && needs.unit-tests.result == 'success' && needs.e2e.result == 'success' && needs.build.result == 'success' && needs.package-vscode-stable.result == 'success'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vscode-marketplace-stable
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Download editor stable release
+        uses: actions/download-artifact@v8
+        with:
+          name: archlens-vscode-stable
+          path: dist
+
+      - name: Publish Visual Studio Marketplace stable release
+        run: |
+          vsix=$(find dist -name '*.vsix' -print -quit)
+          if [ -z "$vsix" ]; then
+            echo "No stable VSIX in the archlens-vscode-stable artifact."
+            exit 1
+          fi
+          npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "$vsix" --skip-duplicate
+          {
+            echo "## Visual Studio Marketplace"
+            echo "- **channel:** stable"
             echo "- **package:** \`$(basename "$vsix")\`"
             echo "- **sha:** \`${GITHUB_SHA}\`"
             echo "- **listing:** https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion"

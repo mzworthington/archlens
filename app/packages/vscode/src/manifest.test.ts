@@ -61,6 +61,9 @@ describe('marketplace pre-release', () => {
     expect(manifest.description).not.toContain('turned off');
     expect(manifest.scripts['package:pre-release']).toContain('--pre-release');
     expect(manifest.scripts['package:pre-release']).not.toContain('publish');
+    expect(manifest.scripts['package:release']).toContain('vsce package');
+    expect(manifest.scripts['package:release']).not.toContain('--pre-release');
+    expect(manifest.scripts['package:release']).not.toContain('publish');
     expect(manifest.contributes.commands.map(command => command.title)).toEqual([
       'Open architecture map',
       'Generate diagram from workspace',

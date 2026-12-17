@@ -19,9 +19,11 @@ Customer template files, not enabled here: [`blueprint-contract.yml.example`](..
 
 ## Visual Studio Marketplace
 
-`publish-vscode-marketplace` in [`ci.yml`](../../.github/workflows/ci.yml) runs on `main` after quality, unit tests, e2e, the verify build, and `package-vscode`. It does not wait for production smoke. It publishes the `archlens-vscode-pre-release` artifact with `vsce publish --oidc --pre-release`. Trusted Publishing on publisher `mzworthington` names this workflow file and no GitHub environment. The job requests `id-token: write` and stores no Personal Access Token. `package-vscode` sets the VSIX version to `0.1` plus the commit count and leaves that number out of git. `--skip-duplicate` leaves an already published commit in place. The job does not publish a stable release.
+`publish-vscode-marketplace` in [`ci.yml`](../../.github/workflows/ci.yml) runs on `main` after quality, unit tests, e2e, the verify build, and `package-vscode`. It does not wait for production smoke. It publishes the `archlens-vscode-pre-release` artifact with `vsce publish --oidc --pre-release`. Trusted Publishing on publisher `mzworthington` names this workflow file and no GitHub environment. The job requests `id-token: write` and stores no Personal Access Token. `package-vscode` sets the VSIX version to `0.3` plus the commit count and leaves that number out of git. `--skip-duplicate` leaves an already published commit in place.
 
 The `package-vscode` job runs `package:pre-release` and uploads that same artifact. Pull requests keep the file for sideload.
+
+`publish-vscode-marketplace-stable` runs only on `main` from `workflow_dispatch` when `publish_vscode_stable` is true. `package-vscode-stable` sets the version to `0.2` plus the commit count, sets `"preview": false`, and runs `package:release`. The publish step uses `vsce publish --oidc` with no `--pre-release` flag.
 
 `publish-cli-release` in that same file ships the ArchLens CLI to GitHub Releases. The catalog workflows in the table publish BlueprintSpec to object storage. Those jobs stay enabled. No workflow runs `ovsx publish`. The Open VSX listing that Cursor searches stays a manual publish.
 
