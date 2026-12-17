@@ -216,25 +216,29 @@ function editor(input: {
         const assertLive = () => {
           if (panel.disposed) throw new Error('Webview is disposed');
         };
-        return {
-          webview: {
-            set html(value: string) {
-              assertLive();
-              html.push(value);
-            },
-            get html() {
-              return html[html.length - 1] ?? '';
-            },
-            onDidReceiveMessage: listener => {
-              panel.onMessage = message => listener(message);
-              return { dispose: () => undefined };
-            },
-            postMessage: (message: unknown) => {
-              assertLive();
-              posted.push(message);
-            },
+        const webview = {
+          set html(value: string) {
+            assertLive();
+            html.push(value);
           },
-          onDidDispose: listener => {
+          get html() {
+            return html[html.length - 1] ?? '';
+          },
+          onDidReceiveMessage: (listener: (message: unknown) => void) => {
+            panel.onMessage = message => listener(message);
+            return { dispose: () => undefined };
+          },
+          postMessage: (message: unknown) => {
+            assertLive();
+            posted.push(message);
+          },
+        };
+        return {
+          get webview() {
+            assertLive();
+            return webview;
+          },
+          onDidDispose: (listener: () => void) => {
             panel.onDispose = listener;
           },
           reveal: (viewColumn?: number) => {
@@ -268,7 +272,10 @@ function editor(input: {
     patterns,
     send: (message: unknown) => panels.at(-1)?.onMessage?.(message),
     disposeOpenPanel: () => {
-      for (const panel of panels) panel.disposed = true;
+      for (const panel of panels) {
+        panel.disposed = true;
+        panel.onDispose?.();
+      }
     },
     lastShow: () =>
       [...posted]
@@ -436,6 +443,17 @@ dependencies: []
 
     expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:2', 'panel:2']);
     expect(fake.html.at(-1)).toContain('Checkout API');
+  });
+
+  it('closes the architecture map without reading a disposed webview', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+
+    expect(() => fake.disposeOpenPanel()).not.toThrow();
   });
 
   it('opens the map after the sidebar webviews are disposed', async () => {

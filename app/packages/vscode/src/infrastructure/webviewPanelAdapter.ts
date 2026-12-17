@@ -62,6 +62,7 @@ type MapPanel = Pick<WebviewPanel, 'webview' | 'reveal' | 'onDidDispose'>;
 
 type ActiveMapPanel = {
   panel: MapPanel;
+  webview: MapPanel['webview'];
   shown: { session: number; path: string; synced?: string; pendingFocusEntityRef?: string };
   paint: (
     blueprints?: readonly { name: string; content: string }[],
@@ -115,7 +116,7 @@ function isDisposedWebview(error: unknown): boolean {
 }
 
 function releaseMapPanel(key: object, active: ActiveMapPanel): void {
-  openMapWebviews.delete(active.panel.webview);
+  openMapWebviews.delete(active.webview);
   if (activePanels.get(key) === active) {
     activePanels.delete(key);
   }
@@ -146,7 +147,7 @@ export function postMapBusy<Uri extends FileUri>(api: VsCodeLike<Uri>, busy: boo
   const key = panelKey(api);
   const active = activePanels.get(key);
   if (!active) return;
-  if (!postToWebview(active.panel.webview, { type: 'busy', busy })) {
+  if (!postToWebview(active.webview, { type: 'busy', busy })) {
     releaseMapPanel(key, active);
   }
 }
@@ -415,6 +416,7 @@ async function paintDiagram<Uri extends FileUri>(
   openMapWebviews.add(panel.webview);
   activePanels.set(key, {
     panel,
+    webview: panel.webview,
     shown,
     paint,
     focus,
