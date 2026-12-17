@@ -297,6 +297,7 @@ function registerSidebarView(
       postMessage(message: unknown): void;
       asWebviewUri(uri: { fsPath: string }): { toString(): string };
       onDidReceiveMessage(listener: (message: unknown) => void): void;
+      onDidDispose(listener: () => void): void;
     };
     extensionFsPath: string;
     theme: 'light' | 'dark' | 'system';
@@ -335,6 +336,9 @@ function registerSidebarView(
             },
             onDidReceiveMessage(listener: (message: unknown) => void) {
               webviewView.webview.onDidReceiveMessage(listener);
+            },
+            onDidDispose(listener: () => void) {
+              webviewView.onDidDispose(listener);
             },
           },
           extensionFsPath: context.extensionUri.fsPath,

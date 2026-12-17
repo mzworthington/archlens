@@ -15,6 +15,7 @@ const TOOLCHAIN_JOBS = [
   'e2e',
   'build',
   'publish-docs-media',
+  'canvas-dist',
   'deploy-cloudflare',
   'deploy-collab',
   'smoke',
@@ -74,7 +75,7 @@ describe('ArchLens CI toolchain', () => {
     const gate = jobBody(ci, 'merge-gate');
     assert.match(gate, /deploy-context/);
     assert.match(gate, /needs\.deploy-context\.outputs\.is_main_deploy/);
-    for (const jobName of ['publish-docs-media', 'deploy-cloudflare', 'deploy-collab', 'smoke']) {
+    for (const jobName of ['publish-docs-media', 'canvas-dist', 'deploy-cloudflare', 'deploy-collab', 'smoke']) {
       const body = jobBody(ci, jobName);
       assert.match(body, /deploy-context/, `${jobName} must depend on deploy-context`);
       assert.match(
@@ -95,6 +96,7 @@ describe('ArchLens CI toolchain', () => {
       UNIT: 'success',
       E2E: 'success',
       BUILD: 'success',
+      VSIX: 'success',
     };
 
     function runGate(env) {
@@ -127,5 +129,56 @@ describe('ArchLens CI toolchain', () => {
 
     const gate = jobBody(read('ci.yml'), 'merge-gate');
     assert.match(gate, /bin\/ci-merge-gate\.sh/);
+  });
+
+  it('starts the verify build without waiting for unit tests', () => {
+    const build = jobBody(read('ci.yml'), 'build');
+    assert.doesNotMatch(build, /^\s+needs:/m, 'build must start with the other verify jobs');
+    assert.doesNotMatch(
+      build,
+      /generate:features-unit/,
+      'verify build must not re-run the unit suite to refresh features-unit',
+    );
+  });
+
+  it('uploads the features-unit report from unit tests and bakes it into the production dist', () => {
+    const ci = read('ci.yml');
+    const unit = jobBody(ci, 'unit-tests');
+    assert.match(unit, /name:\s*features-unit/);
+    assert.match(unit, /docs\/features-unit\.md/);
+
+    const dist = jobBody(ci, 'canvas-dist');
+    assert.match(dist, /needs:.*unit-tests/);
+    assert.match(dist, /needs:.*deploy-context/);
+    assert.match(dist, /needs\.deploy-context\.outputs\.is_main_deploy == 'true'/);
+    assert.match(dist, /download-artifact@v8/);
+    assert.match(dist, /name:\s*features-unit/);
+    assert.match(dist, /pnpm generate:schema/);
+    assert.doesNotMatch(dist, /generate:features-unit/);
+    assert.match(dist, /name:\s*canvas-dist/);
+  });
+
+  it('deploys Pages only after verify and the production dist, and still waits for unit tests', () => {
+    const deploy = jobBody(read('ci.yml'), 'deploy-cloudflare');
+    assert.match(deploy, /canvas-dist/);
+    assert.match(deploy, /quality/);
+    assert.match(deploy, /unit-tests/);
+    assert.match(deploy, /e2e/);
+    assert.match(deploy, /build/);
+  });
+
+  it('publishes the Marketplace pre-release after verify without waiting for production smoke', () => {
+    const publish = jobBody(read('ci.yml'), 'publish-vscode-marketplace');
+    assert.doesNotMatch(publish, /merge-gate/);
+    assert.match(publish, /package-vscode/);
+    assert.match(publish, /quality/);
+    assert.match(publish, /unit-tests/);
+    assert.match(publish, /e2e/);
+    assert.match(publish, /build/);
+    assert.match(publish, /needs\.quality\.result == 'success'/);
+    assert.match(publish, /needs\.unit-tests\.result == 'success'/);
+    assert.match(publish, /needs\.e2e\.result == 'success'/);
+    assert.match(publish, /needs\.build\.result == 'success'/);
+    assert.match(publish, /needs\.package-vscode\.result == 'success'/);
   });
 });

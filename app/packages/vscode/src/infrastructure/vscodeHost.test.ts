@@ -20,6 +20,7 @@ import {
 import { resetDiagramSession } from './diagramSession';
 import { forgetBlueprintCatalog, onBlueprintDiskChange } from './webviewPanelAdapter';
 import { resetMapScope, subscribeMapScope } from './mapScope';
+import { bindTraceLensView, bindWorkspaceDisplayView } from './traceLensView';
 import { createEditorHost, type VsCodeLike } from './vscodeHost';
 
 const checkout = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
@@ -435,6 +436,55 @@ dependencies: []
 
     expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:2', 'panel:2']);
     expect(fake.html.at(-1)).toContain('Checkout API');
+  });
+
+  it('opens the map after the sidebar webviews are disposed', async () => {
+    const sidebar = { disposed: false };
+    const view = {
+      html: '',
+      postMessage() {
+        if (sidebar.disposed) throw new Error('Webview is disposed');
+      },
+    };
+    bindTraceLensView({
+      webview: view,
+      extensionFsPath: '/ext',
+      theme: 'light',
+      nonce: 'trace',
+    });
+    bindWorkspaceDisplayView({
+      webview: view,
+      extensionFsPath: '/ext',
+      theme: 'light',
+      nonce: 'display',
+    });
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    fake.send({ type: 'ready' });
+    sidebar.disposed = true;
+
+    try {
+      await openArchitectureMap(host);
+      expect(fake.html.at(-1)).toContain('Checkout API');
+    } finally {
+      const idle = { html: '', postMessage() {} };
+      bindTraceLensView({
+        webview: idle,
+        extensionFsPath: '/ext',
+        theme: 'light',
+        nonce: 'idle-trace',
+      });
+      bindWorkspaceDisplayView({
+        webview: idle,
+        extensionFsPath: '/ext',
+        theme: 'light',
+        nonce: 'idle-display',
+      });
+    }
   });
 
   it('reads blueprints in the folder that was right-clicked', async () => {

@@ -59,10 +59,10 @@ To start the same host with F5, open `app/packages/vscode` and use a launch conf
 ```bash
 cd app
 pnpm --filter ./packages/vscode package:pre-release
-code --install-extension packages/vscode/archlens-ide-companion-0.1.1.vsix
+code --install-extension packages/vscode/archlens-ide-companion-0.1.2.vsix
 ```
 
-The current version is `0.1.1`, so the file name is `archlens-ide-companion-0.1.1.vsix`. `vsce` marks that file as a pre-release with `--pre-release`. A semver tag such as `0.1.0-preview.1` is not a Marketplace version. In the Extensions view, the `…` menu has **Install from VSIX…**. Reload the window and repeat the checks above in a normal window, outside the development host.
+The current version is `0.1.2`, so the file name is `archlens-ide-companion-0.1.2.vsix`. `vsce` marks that file as a pre-release with `--pre-release`. A semver tag such as `0.1.0-preview.1` is not a Marketplace version. In the Extensions view, the `…` menu has **Install from VSIX…**. Reload the window and repeat the checks above in a normal window, outside the development host.
 
 CI uploads the same package as the `archlens-vscode-pre-release` artifact from the `package-vscode` job. Download that file and install it the same way.
 

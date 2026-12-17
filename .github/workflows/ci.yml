@@ -116,6 +116,13 @@ jobs:
           json-summary-path: coverage/coverage-summary.json
           json-final-path: coverage/coverage-final.json
 
+      - name: Upload features-unit report
+        uses: actions/upload-artifact@v7
+        with:
+          name: features-unit
+          path: docs/features-unit.md
+          if-no-files-found: error
+
   package-vscode:
     runs-on: ubuntu-latest
     steps:
@@ -182,7 +189,6 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    needs: [quality, unit-tests]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -199,9 +205,9 @@ jobs:
           go-version-file: resilience-engine/go.mod
           cache-dependency-path: resilience-engine/go.mod
 
-      - name: Regenerate derived docs for production build
+      - name: Regenerate JSON Schema for production build
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: pnpm generate:schema && pnpm generate:features-unit
+        run: pnpm generate:schema
         working-directory: app
 
       - name: Compile Production Build
@@ -215,8 +221,48 @@ jobs:
         run: pnpm build
         working-directory: app
 
+  canvas-dist:
+    needs: [unit-tests, deploy-context]
+    if: needs.deploy-context.outputs.is_main_deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: resilience-engine/go.mod
+          cache-dependency-path: resilience-engine/go.mod
+
+      - name: Download features-unit report
+        uses: actions/download-artifact@v8
+        with:
+          name: features-unit
+          path: docs
+
+      - name: Regenerate JSON Schema for production build
+        run: pnpm generate:schema
+        working-directory: app
+
+      - name: Compile Production Build
+        env:
+          VITE_REMOTE_CATALOG_BASE_URL: https://blueprints.archlens.dev/estates/samples/
+          VITE_COLLAB_WS_URL: wss://collab.archlens.dev
+          VITE_DOCS_MEDIA_BASE_URL: https://media.archlens.dev/guides
+          VITE_ADVICELENS_CHAOSLENS: 'false'
+          POSTHOG_TOKEN: ${{ secrets.POSTHOG_TOKEN }}
+          POSTHOG_HOST: https://a.mzworthington.co.uk
+        run: pnpm build
+        working-directory: app
+
       - name: Upload canvas dist
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v7
         with:
           name: canvas-dist
@@ -246,7 +292,7 @@ jobs:
         run: bin/publish-docs-media.sh
 
   deploy-cloudflare:
-    needs: [build, e2e, publish-docs-media, deploy-context]
+    needs: [build, canvas-dist, quality, unit-tests, e2e, publish-docs-media, deploy-context]
     if: needs.deploy-context.outputs.is_main_deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
@@ -423,7 +469,7 @@ jobs:
         run: bin/ci-merge-gate.sh
 
   check-release:
-    needs: [build, e2e]
+    needs: [quality, unit-tests, build, e2e]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     outputs:
@@ -507,8 +553,8 @@ jobs:
   # Trusted Publishing policy names this workflow file and no GitHub environment.
   # A stable release is a later command, without --pre-release.
   publish-vscode-marketplace:
-    needs: [package-vscode, merge-gate]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.merge-gate.result == 'success' && needs.package-vscode.result == 'success'
+    needs: [package-vscode, quality, unit-tests, e2e, build]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.quality.result == 'success' && needs.unit-tests.result == 'success' && needs.e2e.result == 'success' && needs.build.result == 'success' && needs.package-vscode.result == 'success'
     runs-on: ubuntu-latest
     concurrency:
       group: vscode-marketplace-pre-release

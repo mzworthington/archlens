@@ -16,6 +16,7 @@ export interface TraceLensWebview {
   postMessage(message: unknown): void;
   asWebviewUri?(uri: { fsPath: string }): { toString(): string };
   onDidReceiveMessage?(listener: (message: unknown) => void): void;
+  onDidDispose?(listener: () => void): void;
 }
 
 interface TraceLensSnapshot {
@@ -55,8 +56,29 @@ export function setEditorThemeRelay(relay: (message: unknown) => void): (message
 export function publishEditorTheme(theme: MapColorTheme): void {
   const message = { type: 'theme', theme };
   themeRelay(message);
-  for (const view of boundViews.values()) {
+  for (const view of [...boundViews.values()]) {
+    postToBoundView(view, message);
+  }
+}
+
+function isDisposedWebview(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('disposed');
+}
+
+function unbindView(view: BoundSidebarView): void {
+  if (boundViews.get(view.surface) === view) {
+    boundViews.delete(view.surface);
+  }
+}
+
+function postToBoundView(view: BoundSidebarView, message: unknown): boolean {
+  try {
     view.webview.postMessage(message);
+    return true;
+  } catch (error) {
+    if (!isDisposedWebview(error)) throw error;
+    unbindView(view);
+    return false;
   }
 }
 
@@ -67,17 +89,22 @@ function resourceUri(webview: TraceLensWebview, extensionFsPath: string, fileNam
 }
 
 function paint(view: BoundSidebarView, snapshot: TraceLensSnapshot | undefined): void {
-  view.webview.html = renderCanvasShell({
-    yaml: snapshot?.yaml ?? '',
-    hotspots: snapshot?.hotspots ?? false,
-    theme: view.theme,
-    nonce: view.nonce,
-    scriptSrc: resourceUri(view.webview, view.extensionFsPath, 'canvas-preview.js'),
-    styleSrc: resourceUri(view.webview, view.extensionFsPath, 'canvas-preview.css'),
-    cspSource: view.webview.cspSource ?? '',
-    blueprints: snapshot?.blueprints ?? [],
-    surface: view.surface,
-  });
+  try {
+    view.webview.html = renderCanvasShell({
+      yaml: snapshot?.yaml ?? '',
+      hotspots: snapshot?.hotspots ?? false,
+      theme: view.theme,
+      nonce: view.nonce,
+      scriptSrc: resourceUri(view.webview, view.extensionFsPath, 'canvas-preview.js'),
+      styleSrc: resourceUri(view.webview, view.extensionFsPath, 'canvas-preview.css'),
+      cspSource: view.webview.cspSource ?? '',
+      blueprints: snapshot?.blueprints ?? [],
+      surface: view.surface,
+    });
+  } catch (error) {
+    if (!isDisposedWebview(error)) throw error;
+    unbindView(view);
+  }
 }
 
 function showMessage(snapshot: TraceLensSnapshot): {
@@ -97,13 +124,16 @@ function showMessage(snapshot: TraceLensSnapshot): {
 }
 
 function deliver(snapshot: TraceLensSnapshot): void {
-  for (const view of boundViews.values()) {
-    view.webview.postMessage(showMessage(snapshot));
+  for (const view of [...boundViews.values()]) {
+    postToBoundView(view, showMessage(snapshot));
   }
 }
 
 function bindSidebarView(input: BoundSidebarView): void {
   boundViews.set(input.surface, input);
+  input.webview.onDidDispose?.(() => {
+    unbindView(input);
+  });
   paint(input, latest);
   input.webview.onDidReceiveMessage?.(message => {
     if (
@@ -113,7 +143,8 @@ function bindSidebarView(input: BoundSidebarView): void {
       (message as { type?: unknown }).type === 'display'
     ) {
       displayRelay(message);
-      boundViews.get('tracelens')?.webview.postMessage(message);
+      const trace = boundViews.get('tracelens');
+      if (trace) postToBoundView(trace, message);
       return;
     }
     if (
@@ -122,10 +153,10 @@ function bindSidebarView(input: BoundSidebarView): void {
       (message as { type?: unknown }).type === 'ready' &&
       latest
     ) {
-      input.webview.postMessage(showMessage(latest));
+      postToBoundView(input, showMessage(latest));
     }
   });
-  if (latest) input.webview.postMessage(showMessage(latest));
+  if (latest) postToBoundView(input, showMessage(latest));
 }
 
 export function bindTraceLensView(input: {

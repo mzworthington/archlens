@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+Pre-release. The listing icon is the light logo.
+
 ## 0.1.1
 
 Pre-release. The map records the links between source files. The listing describes the architecture map drawn from the code and each git checkout. The repository stays unchanged.
