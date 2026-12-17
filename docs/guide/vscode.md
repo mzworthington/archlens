@@ -36,6 +36,7 @@ The extension reads a folder only after the workspace is trusted. In Restricted 
 - **Code** on a system opens that source file in the editor. A system with no file stays on the map.
 - Double-click a system, or press Enter, to open a child diagram. Alt+Left, or the parent in the breadcrumb, comes back. A system with no child diagram stays put.
 - **Copy diagram as Mermaid** copies a flowchart of the systems on screen. The YAML file stays as it is. An empty diagram says **Nothing to copy.**
+- **Clear generated diagrams**, on the Systems view, deletes diagrams this extension generated for the open workspace. It asks first. Blueprint files in the repository stay. Settings stay. The open map redraws from what remains.
 - The **Systems** view in the Activity Bar lists the systems. When the blueprint stores forensics, a node can show a hotspot count.
 - **Workspace display**, in the same Activity Bar, changes what the map draws: tests, externals, selected dependencies, the coupling lens, and the risk heatmap.
 - **TraceLens**, in the same Activity Bar, shows the metrics and graphs for the open diagram and for the node selected on the map.

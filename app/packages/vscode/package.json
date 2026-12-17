@@ -35,6 +35,7 @@
     "onCommand:archlens.copyDiagram",
     "onCommand:archlens.revealNodeInMap",
     "onCommand:archlens.openSettings",
+    "onCommand:archlens.clearGeneratedDiagrams",
     "onLanguage:yaml"
   ],
   "contributes": {
@@ -67,6 +68,12 @@
         "title": "Open Settings",
         "category": "ArchLens",
         "icon": "$(settings-gear)"
+      },
+      {
+        "command": "archlens.clearGeneratedDiagrams",
+        "title": "Clear generated diagrams",
+        "category": "ArchLens",
+        "icon": "$(trash)"
       }
     ],
     "viewsContainers": {
@@ -139,6 +146,11 @@
           "command": "archlens.openSettings",
           "when": "view == archlens.systems",
           "group": "navigation@3"
+        },
+        {
+          "command": "archlens.clearGeneratedDiagrams",
+          "when": "view == archlens.systems",
+          "group": "navigation@4"
         }
       ]
     },

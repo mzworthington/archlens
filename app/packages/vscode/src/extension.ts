@@ -10,6 +10,7 @@ import {
 } from './features/editorPreview';
 import { watchBlueprintProblems } from './infrastructure/blueprintDiagnostics';
 import { revealScopedSystem, SystemsTreeProvider } from './infrastructure/blueprintsTree';
+import { clearGeneratedDiagrams } from './infrastructure/clearGeneratedDiagrams';
 import { currentMapScope, subscribeMapScope } from './infrastructure/mapScope';
 import { openArchLensSettings } from './infrastructure/openArchLensSettings';
 import { createEditorHost, type VsCodeLike } from './infrastructure/vscodeHost';
@@ -20,8 +21,17 @@ import {
   TRACE_LENS_VIEW_ID,
   WORKSPACE_DISPLAY_VIEW_ID,
 } from './infrastructure/traceLensView';
+import {
+  CLEAR_GENERATED_CONFIRM,
+  CLEAR_GENERATED_DETAIL,
+  CLEAR_GENERATED_TITLE,
+} from './features/editorPreview/copyConstants';
 import type { MapColorTheme } from './features/editorPreview/renderMap';
-import { onBlueprintDiskChange } from './infrastructure/webviewPanelAdapter';
+import {
+  forgetBlueprintCatalog,
+  onBlueprintDiskChange,
+  reloadOpenArchitectureMap,
+} from './infrastructure/webviewPanelAdapter';
 
 function vscodeApi(
   extensionUri: vscode.Uri,
@@ -242,6 +252,30 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand('archlens.openSettings', () => {
       void openArchLensSettings((command, query) => vscode.commands.executeCommand(command, query));
+    }),
+    vscode.commands.registerCommand('archlens.clearGeneratedDiagrams', () => {
+      const storage = context.storageUri ?? context.globalStorageUri;
+      const folder = vscode.workspace
+        .getConfiguration('archlens')
+        .get<string>('blueprintsFolder', 'blueprints');
+      return clearGeneratedDiagrams({
+        storageRoot: storage.fsPath,
+        blueprintsFolder: folder,
+        confirm: async () => {
+          const choice = await vscode.window.showWarningMessage(
+            CLEAR_GENERATED_TITLE,
+            { modal: true, detail: CLEAR_GENERATED_DETAIL },
+            CLEAR_GENERATED_CONFIRM
+          );
+          return choice === CLEAR_GENERATED_CONFIRM;
+        },
+        forgetCatalog: () => {
+          forgetBlueprintCatalog();
+          refreshTrees();
+        },
+        clearProblems: () => problems.clear(),
+        reloadMap: () => reloadOpenArchitectureMap(vscodeApi(context.extensionUri, storage)),
+      });
     }),
     vscode.window.onDidChangeActiveTextEditor(editor => {
       const uri = editor?.document.uri;

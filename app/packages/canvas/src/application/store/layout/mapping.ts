@@ -292,7 +292,7 @@ export const mapDomainDepsToRFEdges = (deps: SystemDependency[]): BlueprintRFEdg
 
 export type LayoutDirection = 'TB' | 'LR';
 
-/** Default dependency edge routing: top-to-bottom (caller below callee connects downward). */
+/** Default dependency edge routing. A neighbour beside the node connects on that side. */
 const DEFAULT_LAYOUT_DIRECTION: LayoutDirection = 'TB';
 
 export const getClosestHandles = (
@@ -322,15 +322,10 @@ export const getClosestHandles = (
 
   const dx = cxB - cxA;
   const dy = cyB - cyA;
+  const horizontal =
+    direction === 'LR' ? Math.abs(dx) >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy);
 
-  if (direction === 'TB') {
-    if (dy >= 0) {
-      return { sourceHandle: 'bottom-source', targetHandle: 'top-target' };
-    }
-    return { sourceHandle: 'top-source', targetHandle: 'bottom-target' };
-  }
-
-  if (Math.abs(dx) > Math.abs(dy)) {
+  if (horizontal) {
     if (dx > 0) {
       return { sourceHandle: 'right-source', targetHandle: 'left-target' };
     }

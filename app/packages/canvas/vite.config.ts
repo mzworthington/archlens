@@ -19,6 +19,7 @@ import { syncTreeSitterWasms } from './vite/syncTreeSitterWasms';
 import { tracelensGuideHtmlPlugin } from './vite/tracelensGuideHtml';
 import { sanitizePrecacheManifest } from './vite/rewritePrecacheHtmlUrls';
 import { rawDesignTokens } from './vite/rawDesignTokens';
+import { dagreBrowserShimPlugin } from './vite/rewriteDagreBrowserShims';
 
 const base = process.env.VITE_BASE || '/';
 const deployIdentity = resolveDeployIdentity();
@@ -180,7 +181,7 @@ const previewConfig = defineConfig({
     __APP_BUILD_ID__: JSON.stringify('vscode-preview'),
     __APP_PACKAGE_VERSION__: JSON.stringify(appPackageVersion),
   },
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), dagreBrowserShimPlugin()],
   publicDir: false,
   build: {
     outDir: '../vscode/media/canvas-preview',

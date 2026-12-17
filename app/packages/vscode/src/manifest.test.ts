@@ -65,6 +65,7 @@ describe('marketplace pre-release', () => {
       'Copy diagram as Mermaid',
       'Reveal node in ArchLens',
       'Open Settings',
+      'Clear generated diagrams',
     ]);
     expect(manifest.activationEvents).toEqual([
       'onCommand:archlens.openArchitectureMap',
@@ -72,6 +73,7 @@ describe('marketplace pre-release', () => {
       'onCommand:archlens.copyDiagram',
       'onCommand:archlens.revealNodeInMap',
       'onCommand:archlens.openSettings',
+      'onCommand:archlens.clearGeneratedDiagrams',
       'onLanguage:yaml',
     ]);
     expect(manifest.contributes.menus?.['editor/title/context']).toEqual([
@@ -112,6 +114,11 @@ describe('marketplace pre-release', () => {
         command: 'archlens.openSettings',
         when: 'view == archlens.systems',
         group: 'navigation@3',
+      },
+      {
+        command: 'archlens.clearGeneratedDiagrams',
+        when: 'view == archlens.systems',
+        group: 'navigation@4',
       },
     ]);
   });

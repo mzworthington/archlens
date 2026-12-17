@@ -379,6 +379,51 @@ describe('layoutGroupedDomainNodes', () => {
     expect(github.y).toBeGreaterThanOrEqual(groupPos.y + groupHeight);
     expect(aws.y).toBeGreaterThanOrEqual(groupPos.y + groupHeight);
   });
+
+  it('places a person above the system they use', async () => {
+    const laidOut = await layoutGroupedDomainNodes(
+      [
+        { entityRef: 'archlens', type: 'group', name: 'ArchLens System' },
+        {
+          entityRef: 'archlens/app',
+          type: 'software-system',
+          name: 'App System',
+          parentEntityRef: 'archlens',
+        },
+        { entityRef: 'archlens/user', type: 'person', name: 'User' },
+        {
+          entityRef: 'archlens/cloudflare',
+          type: 'software-system',
+          name: 'Cloudflare System',
+          parentEntityRef: 'archlens',
+        },
+        {
+          entityRef: 'archlens/vendor-cloudflare',
+          type: 'software-system',
+          name: 'Cloudflare',
+          external: true,
+        },
+      ],
+      [
+        {
+          from: 'archlens',
+          to: 'archlens/vendor-cloudflare',
+          type: 'direct-call',
+          description: 'Depends on Cloudflare',
+        },
+        { from: 'archlens/user', to: 'archlens', type: 'direct-call', description: 'Uses' },
+      ],
+      'dagre',
+      createBrowserLayoutRegistry()
+    );
+    const group = getNodePosition(laidOut.find(node => node.entityRef === 'archlens')!)!;
+    const user = getNodePosition(laidOut.find(node => node.entityRef === 'archlens/user')!)!;
+    const vendor = getNodePosition(
+      laidOut.find(node => node.entityRef === 'archlens/vendor-cloudflare')!
+    )!;
+    expect(user.y + 184).toBeLessThanOrEqual(group.y);
+    expect(vendor.y).toBeGreaterThan(group.y);
+  });
 });
 
 describe('mapDomainDepsToRFEdges', () => {
@@ -405,10 +450,10 @@ describe('getClosestHandles', () => {
       data: { name: id, type: 'microservice', properties: {} },
     }) as ReturnType<typeof mapDomainNodeToRFNode>;
 
-  it('defaults to TB handles when the target is below the source', () => {
+  it('uses the facing sides when the target sits beside the source', () => {
     expect(getClosestHandles(node('a', 0, 0), node('b', 400, 0))).toEqual({
-      sourceHandle: 'bottom-source',
-      targetHandle: 'top-target',
+      sourceHandle: 'right-source',
+      targetHandle: 'left-target',
     });
   });
 

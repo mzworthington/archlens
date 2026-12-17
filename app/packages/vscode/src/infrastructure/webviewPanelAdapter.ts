@@ -81,6 +81,32 @@ export function onBlueprintDiskChange(refresh: () => void): void {
   refresh();
 }
 
+/** Redraw the open map from the files that remain after generated diagrams are removed. */
+export async function reloadOpenArchitectureMap<Uri extends FileUri>(
+  api: VsCodeLike<Uri>
+): Promise<void> {
+  forgetBlueprintCatalog();
+  const active = activePanels.get(panelKey(api));
+  if (!active) return;
+  const root =
+    workspaceRootFor(api, active.shown.path) ?? api.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (!root) return;
+  const files = await listBlueprintFiles(api, root).catch(() => []);
+  const current = files.find(file => sameEditorPath(file.path, active.shown.path));
+  const decision = decideOpenMap({
+    files,
+    ...(current ? { selectedPath: current.path } : {}),
+    blueprintsFolder: configuredBlueprintsFolder(api),
+  });
+  if (decision.kind === 'diagram') {
+    await showDiagram(api, decision.diagram);
+    return;
+  }
+  if (decision.kind === 'empty') {
+    active.panel.webview.html = renderEmptyMap();
+  }
+}
+
 const activePanels = new WeakMap<object, ActiveMapPanel>();
 const openMapWebviews = new Set<MapPanel['webview']>();
 
