@@ -3,7 +3,7 @@
 set -euo pipefail
 
 fail=0
-for name in QUALITY UNIT E2E BUILD; do
+for name in QUALITY UNIT E2E BUILD VSIX; do
   eval "val=\${$name-}"
   echo "$name=$val"
   if [[ "$val" != "success" ]]; then

@@ -37,6 +37,8 @@ cursor --extensionDevelopmentPath="$PWD" "$PWD/../../.."
 
 In that window:
 
+![Architecture map beside the blueprint](../screenshots/editor-map.png)
+
 | Check           | What you do                                                                                                 | What you should see                                                                                                                                                                                                                                                                                             |
 | --------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Preview         | Command Palette, then `ArchLens: Open architecture map`. Or right-click `blueprints/` or a `.yaml` file.    | Systems and links from the file. The map is read-only. A folder with no blueprint opens the same panel and says **No map in this folder.** Tab to a system to focus its name. The Activity Bar **Workspace display** section changes the drawing. **TraceLens** follows the open diagram and the selected node. |
@@ -62,7 +64,7 @@ code --install-extension packages/vscode/archlens-0.1.0.vsix
 
 The current version is `0.1.0`, so the file name is `archlens-0.1.0.vsix`. `vsce` marks that file as a pre-release with `--pre-release`. A semver tag such as `0.1.0-preview.1` is not a Marketplace version. In the Extensions view, the `…` menu has **Install from VSIX…**. Reload the window and repeat the checks above in a normal window, outside the development host.
 
-CI uploads the same package as the `archlens-vscode-pre-release` artifact on the unit-tests job. Download that file and install it the same way.
+CI uploads the same package as the `archlens-vscode-pre-release` artifact from the `package-vscode` job. Download that file and install it the same way.
 
 Uninstall **ArchLens** from the Extensions view when you want that copy gone. Package again and reinstall the new VSIX after each change. A Marketplace update does not replace it, because there is no listing yet.
 

@@ -4,6 +4,20 @@ Pre-release extension. It shows a read-only BlueprintSpec map beside the YAML. G
 
 ArchLens does not read a folder until the workspace is trusted.
 
+![Architecture map beside the blueprint](media/marketplace/editor-map.png)
+
+![Systems for the open workspace](media/marketplace/editor-systems.png)
+
+![Container opened from a system](media/marketplace/editor-container.png)
+
+![Generate diagram from workspace](media/marketplace/editor-generate.png)
+
+![TraceLens for the selected system](media/marketplace/editor-tracelens.png)
+
+![ArchLens commands](media/marketplace/editor-commands.png)
+
+![ArchLens settings](media/marketplace/editor-settings.png)
+
 What you get: [Editor](../../../docs/guide/vscode.md). Site copy of the packaging steps: [Package the editor extension](../../../docs/how-to/vscode-extension.md).
 
 ## Commands

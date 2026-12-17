@@ -1,7 +1,7 @@
 name: CI & Deployment Pipeline
 
 # Visual Studio Marketplace: publish-vscode-marketplace stays commented out below.
-# unit-tests packages a VSIX artifact for sideload. It does not run vsce publish.
+# package-vscode builds a VSIX artifact for sideload. It does not run vsce publish.
 # Editor sandbox and the manual pre-release: docs/guide/vscode.md.
 
 on:
@@ -108,6 +108,23 @@ jobs:
         run: pnpm test:ci
         working-directory: app
 
+      - name: Report Vitest Coverage
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: app
+          json-summary-path: coverage/coverage-summary.json
+          json-final-path: coverage/coverage-final.json
+
+  package-vscode:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
+
       - name: Package editor pre-release
         run: pnpm --filter ./packages/vscode package:pre-release
         working-directory: app
@@ -118,14 +135,6 @@ jobs:
           name: archlens-vscode-pre-release
           path: app/packages/vscode/*.vsix
           if-no-files-found: error
-
-      - name: Report Vitest Coverage
-        uses: davelosert/vitest-coverage-report-action@v2
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          working-directory: app
-          json-summary-path: coverage/coverage-summary.json
-          json-final-path: coverage/coverage-final.json
 
   e2e:
     runs-on: ubuntu-latest
@@ -395,7 +404,7 @@ jobs:
 
   merge-gate:
     name: merge-gate
-    needs: [quality, unit-tests, e2e, build, smoke, deploy-context]
+    needs: [quality, unit-tests, e2e, build, smoke, deploy-context, package-vscode]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -408,6 +417,7 @@ jobs:
           UNIT: ${{ needs.unit-tests.result }}
           E2E: ${{ needs.e2e.result }}
           BUILD: ${{ needs.build.result }}
+          VSIX: ${{ needs.package-vscode.result }}
           SMOKE: ${{ needs.smoke.result }}
           IS_MAIN_DEPLOY: ${{ needs.deploy-context.outputs.is_main_deploy }}
         run: bin/ci-merge-gate.sh

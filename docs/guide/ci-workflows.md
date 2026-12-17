@@ -21,7 +21,7 @@ Customer template files, not enabled here: [`blueprint-contract.yml.example`](..
 
 `publish-vscode-marketplace` stays commented out in [`ci.yml`](../../.github/workflows/ci.yml). No workflow runs `vsce publish` or `ovsx publish`. A merge to `main` leaves the Visual Studio Marketplace listing unchanged, and it leaves the Open VSX listing that Cursor searches unchanged.
 
-The unit-tests job runs `package:pre-release` and uploads the `archlens-vscode-pre-release` artifact. That file is for sideload. It's not a Marketplace release.
+The `package-vscode` job runs `package:pre-release` and uploads the `archlens-vscode-pre-release` artifact. That file is for sideload. It's not a Marketplace release.
 
 `publish-cli-release` in that same file ships the ArchLens CLI to GitHub Releases. The catalog workflows in the table publish BlueprintSpec to object storage. Those jobs stay enabled. They don't list the editor extension.
 
