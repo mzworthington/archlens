@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+Pre-release. Drag a system to reposition it. Closing the map no longer reads a disposed webview. The listing shows the map and toolbar without the code view.
+
 ## 0.1.2
 
 Pre-release. The listing icon is the light logo.
