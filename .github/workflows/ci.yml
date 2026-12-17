@@ -128,9 +128,25 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          # Full history so the pre-release patch is the commit count, not 1.
+          fetch-depth: 0
 
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup-archlens-node
+
+      - name: Stamp the pre-release patch from the commit count
+        working-directory: app
+        run: |
+          patch=$(git rev-list --count HEAD)
+          case "$patch" in
+            ''|*[!0-9]*)
+              echo "Commit count is not a number: ${patch}" >&2
+              exit 1
+              ;;
+          esac
+          npm pkg set version="0.1.${patch}" --prefix packages/vscode
+          echo "Stamped archlens-ide-companion 0.1.${patch} for ${GITHUB_SHA}"
 
       - name: Package editor pre-release
         run: pnpm --filter ./packages/vscode package:pre-release

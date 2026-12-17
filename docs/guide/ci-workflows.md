@@ -19,7 +19,7 @@ Customer template files, not enabled here: [`blueprint-contract.yml.example`](..
 
 ## Visual Studio Marketplace
 
-`publish-vscode-marketplace` in [`ci.yml`](../../.github/workflows/ci.yml) runs on `main` after quality, unit tests, e2e, the verify build, and `package-vscode`. It does not wait for production smoke. It publishes the `archlens-vscode-pre-release` artifact with `vsce publish --oidc --pre-release`. Trusted Publishing on publisher `mzworthington` names this workflow file and no GitHub environment. The job requests `id-token: write` and stores no Personal Access Token. `--skip-duplicate` leaves an already published `major.minor.patch` in place, so the next pre-release needs a new version in `app/packages/vscode/package.json`. The job does not publish a stable release.
+`publish-vscode-marketplace` in [`ci.yml`](../../.github/workflows/ci.yml) runs on `main` after quality, unit tests, e2e, the verify build, and `package-vscode`. It does not wait for production smoke. It publishes the `archlens-vscode-pre-release` artifact with `vsce publish --oidc --pre-release`. Trusted Publishing on publisher `mzworthington` names this workflow file and no GitHub environment. The job requests `id-token: write` and stores no Personal Access Token. `package-vscode` sets the VSIX version to `0.1` plus the commit count and leaves that number out of git. `--skip-duplicate` leaves an already published commit in place. The job does not publish a stable release.
 
 The `package-vscode` job runs `package:pre-release` and uploads that same artifact. Pull requests keep the file for sideload.
 
