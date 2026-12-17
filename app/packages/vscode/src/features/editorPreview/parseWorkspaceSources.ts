@@ -4,8 +4,8 @@ import Parser from 'web-tree-sitter';
 import { extractParsedSourceFileFromTree } from '@archlens/analysis/tree-sitter-extract';
 import type { ParsedSourceFile } from '@archlens/analysis/types';
 import { extensionToTreeSitterLanguage, wasmFileName } from '@archlens/core';
-import { resolveTreeSitterWasmSourceDirs } from '@archlens/core/tree-sitter-wasm';
 import { trimTrailingSlashes } from './copyConstants';
+import { resolveEditorTreeSitterDirs } from './editorWasmDirs';
 
 type SourceText = { path: string; content: string };
 
@@ -82,7 +82,7 @@ async function languageFor(relativePath: string): Promise<Parser.Language | null
 }
 
 function wasmDirs() {
-  return resolveTreeSitterWasmSourceDirs(moduleUrl());
+  return resolveEditorTreeSitterDirs(__filename, moduleUrl());
 }
 
 function moduleUrl(): string {
