@@ -114,8 +114,8 @@ describe('docs link resolution', () => {
 
     const sandbox = findDocsPage('/how-to/vscode-extension');
     expect(sandbox?.markdown).toMatch(/extensionDevelopmentPath/);
-    expect(sandbox?.markdown).toMatch(/vsce publish --pre-release/);
-    expect(sandbox?.markdown).toMatch(/Marketplace listing unchanged/);
+    expect(sandbox?.markdown).toMatch(/vsce publish --oidc --pre-release/);
+    expect(sandbox?.markdown).toMatch(/does not publish a stable release/);
     expect(
       DOCS_SIDEBAR.find(section => section.title === 'Learn')?.items.some(
         item => item.path === '/how-to/vscode-extension'

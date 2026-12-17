@@ -108,7 +108,7 @@ Product guide and reference live as Markdown under [`docs/`](./docs/) (same file
 - **[System Architecture & Security](./docs/architecture.md)**
 - **[Setup & Local Development](./docs/setup.md)**
 - **[Editor](./docs/guide/vscode.md)** - VS Code and Cursor, compared with Canvas, a browser scan, and the CLI
-- **[Package the editor extension](./docs/how-to/vscode-extension.md)** - local sandbox and manual pre-release
+- **[Package the editor extension](./docs/how-to/vscode-extension.md)** - local sandbox and Marketplace pre-release
 
 ```bash
 cd app

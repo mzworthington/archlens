@@ -19,13 +19,13 @@ Customer template files, not enabled here: [`blueprint-contract.yml.example`](..
 
 ## Visual Studio Marketplace
 
-`publish-vscode-marketplace` stays commented out in [`ci.yml`](../../.github/workflows/ci.yml). No workflow runs `vsce publish` or `ovsx publish`. A merge to `main` leaves the Visual Studio Marketplace listing unchanged, and it leaves the Open VSX listing that Cursor searches unchanged.
+`publish-vscode-marketplace` in [`ci.yml`](../../.github/workflows/ci.yml) runs on `main` after `merge-gate`. It publishes the `archlens-vscode-pre-release` artifact with `vsce publish --oidc --pre-release`. Trusted Publishing on publisher `mzworthington` names this workflow file and no GitHub environment. The job requests `id-token: write` and stores no Personal Access Token. `--skip-duplicate` leaves an already published `major.minor.patch` in place, so the next pre-release needs a new version in `app/packages/vscode/package.json`. The job does not publish a stable release.
 
-The `package-vscode` job runs `package:pre-release` and uploads the `archlens-vscode-pre-release` artifact. That file is for sideload. It's not a Marketplace release.
+The `package-vscode` job runs `package:pre-release` and uploads that same artifact. Pull requests keep the file for sideload.
 
-`publish-cli-release` in that same file ships the ArchLens CLI to GitHub Releases. The catalog workflows in the table publish BlueprintSpec to object storage. Those jobs stay enabled. They don't list the editor extension.
+`publish-cli-release` in that same file ships the ArchLens CLI to GitHub Releases. The catalog workflows in the table publish BlueprintSpec to object storage. Those jobs stay enabled. No workflow runs `ovsx publish`. The Open VSX listing that Cursor searches stays a manual publish.
 
-See [Package the editor extension](../how-to/vscode-extension.md) for the local sandbox, VSIX sideload, and the manual pre-release command. What the extension includes is in [Editor](./vscode.md).
+See [Package the editor extension](../how-to/vscode-extension.md) for the local sandbox, VSIX sideload, and the Marketplace pre-release. What the extension includes is in [Editor](./vscode.md).
 
 Make `merge-gate` the required status check on `main` for both pull requests and pushes. Pull requests skip smoke. The gate treats that skip as success and requires smoke only when `main` deploys.
 

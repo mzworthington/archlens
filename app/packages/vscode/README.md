@@ -28,9 +28,9 @@ What you get: [Editor](../../../docs/guide/vscode.md). Site copy of the packagin
 - **Copy diagram as Mermaid** copies a flowchart of the systems on screen. The YAML file stays as it is. An empty diagram says **Nothing to copy.**
 - Opening or saving a blueprint puts a cycle, or the first failed check, in Problems. YAML that is not a blueprint gets no ArchLens problem. Restricted Mode adds none.
 
-## A merge does not publish
+## Marketplace pre-release
 
-A merge to `main` leaves the Visual Studio Marketplace listing unchanged. It also leaves the Open VSX listing unchanged. No workflow runs `vsce publish` or `ovsx publish`. The Marketplace job in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) stays commented out. CI uploads `archlens-vscode-pre-release` so you can sideload that VSIX. `"private": true` keeps this package off npm. Cursor loads this same package. Its Extensions panel lists extensions from Open VSX, not from the Visual Studio Marketplace.
+A push to `main` publishes this package to the Visual Studio Marketplace as a pre-release. `publish-vscode-marketplace` in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) runs `vsce publish --oidc --pre-release` on the `archlens-vscode-pre-release` artifact. It does not publish a stable release. No workflow runs `ovsx publish`, so the Open VSX listing stays unchanged. `"private": true` keeps this package off npm. Cursor loads this same package. Its Extensions panel lists extensions from Open VSX, not from the Visual Studio Marketplace.
 
 Publisher id: `mzworthington`. `"preview": true` marks the listing as a preview.
 
@@ -70,19 +70,13 @@ code --install-extension packages/vscode/archlens-0.1.0.vsix
 
 Version `0.1.0` produces `archlens-0.1.0.vsix`. The Extensions view `…` menu has **Install from VSIX…**. Repeat the checks in a normal window. Uninstall **ArchLens** from that view when you want the copy gone, then reinstall the new VSIX after the next package.
 
-## Marketplace, when you choose to publish
+## Marketplace pre-release listing
 
 The first publish creates a public listing. VS Code and Cursor do not share that listing.
 
 ### Visual Studio Marketplace
 
-The pre-release channel stays off the default **Install** button.
-
-1. Create publisher `mzworthington` at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage).
-2. Create an Azure DevOps Personal Access Token with **Marketplace (Manage)**.
-3. `npx @vscode/vsce login mzworthington`
-4. `npx @vscode/vsce publish --pre-release` (or upload that VSIX on the management page).
-5. A stable release is later: `npx @vscode/vsce publish` with a new version and no `--pre-release` flag.
+The pre-release channel stays off the default **Install** button. CI publishes it from `main` with `npx @vscode/vsce publish --oidc --pre-release`. Trusted Publishing names workflow `ci.yml`. A stable release is later: `npx @vscode/vsce publish` with a new version and no `--pre-release` flag.
 
 Use `0.1.x` for pre-release and `0.2.x` for the first stable release. Each `major.minor.patch` can be published once. Publish the next pre-release before a release when testers should stay on the experiment.
 

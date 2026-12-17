@@ -57,7 +57,7 @@ For building ArchLens or extending the engine. These pages stay Markdown in this
 - [Design system](../design-system.md) - visual assets and the identity sandbox
 - [Setup and local development](../setup.md)
 - [GitHub Actions workflows](./ci-workflows.md) - every workflow, its purpose, and its trigger
-- [Package the editor extension](../how-to/vscode-extension.md) - local sandbox, VSIX sideload, and manual pre-release for VS Code and Cursor
+- [Package the editor extension](../how-to/vscode-extension.md) - local sandbox, VSIX sideload, and the Marketplace pre-release for VS Code
 - [Technology stack](../tech-stack.md) - React, Pulumi, Cloudflare, CI, and the toolchain
 - [Architecture and security](../architecture.md)
 - [ChaosLens engine](../chaoslens-engine.md) - Go and WebAssembly (WASM) core, local build, and the contributor API

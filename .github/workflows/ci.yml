@@ -1,8 +1,8 @@
 name: CI & Deployment Pipeline
 
-# Visual Studio Marketplace: publish-vscode-marketplace stays commented out below.
-# package-vscode builds a VSIX artifact for sideload. It does not run vsce publish.
-# Editor sandbox and the manual pre-release: docs/guide/vscode.md.
+# Visual Studio Marketplace: publish-vscode-marketplace publishes the packaged
+# pre-release with vsce publish --oidc --pre-release. It does not publish a
+# stable release. Open VSX stays a manual publish. See docs/guide/vscode.md.
 
 on:
   push:
@@ -504,18 +504,45 @@ jobs:
           name: ts-cli-binaries
           path: dist/archives/
 
-  # publish-vscode-marketplace is commented out on purpose.
-  # Do not enable vsce publish, a VSIX upload, or a Marketplace release from this file.
-  # publish-cli-release below ships the ArchLens CLI to GitHub Releases only.
-  # Local sandbox and the manual Marketplace pre-release: docs/guide/vscode.md
-  #
-  # publish-vscode-marketplace:
-  #   needs: [check-release]
-  #   if: false
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: Publish Visual Studio Marketplace pre-release
-  #       run: echo "disabled - see docs/guide/vscode.md"
+  # Trusted Publishing policy names this workflow file and no GitHub environment.
+  # A stable release is a later command, without --pre-release.
+  publish-vscode-marketplace:
+    needs: [package-vscode, merge-gate]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.merge-gate.result == 'success' && needs.package-vscode.result == 'success'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vscode-marketplace-pre-release
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Download editor pre-release
+        uses: actions/download-artifact@v8
+        with:
+          name: archlens-vscode-pre-release
+          path: dist
+
+      - name: Publish Visual Studio Marketplace pre-release
+        run: |
+          vsix=$(find dist -name '*.vsix' -print -quit)
+          if [ -z "$vsix" ]; then
+            echo "No pre-release VSIX in the archlens-vscode-pre-release artifact."
+            exit 1
+          fi
+          npx --yes @vscode/vsce@4.1.1 publish --oidc --pre-release --packagePath "$vsix" --skip-duplicate
+          {
+            echo "## Visual Studio Marketplace"
+            echo "- **channel:** pre-release"
+            echo "- **package:** \`$(basename "$vsix")\`"
+            echo "- **sha:** \`${GITHUB_SHA}\`"
+            echo "- **listing:** https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publish-cli-release:
     needs: [check-release, build-ts-cli-binaries]

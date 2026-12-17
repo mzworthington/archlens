@@ -82,7 +82,7 @@ const PAGE_SEO: Record<string, SeoOverride> = {
   '/how-to/vscode-extension': {
     headline: 'Package the editor extension',
     description:
-      'Compile the ArchLens editor extension, sideload a VSIX, and publish a pre-release to the Marketplace or Open VSX by hand.',
+      'Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketplace pre-release from CI.',
   },
   '/explanation/architecture-concepts': {
     headline: 'Architecture concepts',

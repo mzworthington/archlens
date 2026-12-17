@@ -1,10 +1,10 @@
 # Package the editor extension
 
-Compile the ArchLens editor extension, sideload a VSIX, and publish a pre-release by hand. What the extension includes, and what stays in Canvas, is in [Editor](../guide/vscode.md).
+Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketplace pre-release from CI. What the extension includes, and what stays in Canvas, is in [Editor](../guide/vscode.md).
 
-The package is [app/packages/vscode](../../app/packages/vscode). The publisher id in `package.json` is `mzworthington`. `"preview": true` marks the listing as a preview. `"private": true` keeps the package off npm. A later manual `vsce` command can still package it.
+The package is [app/packages/vscode](../../app/packages/vscode). The publisher id in `package.json` is `mzworthington`. `"preview": true` marks the listing as a preview. `"private": true` keeps the package off npm.
 
-A merge to `main` leaves the Visual Studio Marketplace listing unchanged, and it leaves the Open VSX listing that Cursor searches unchanged. No workflow runs `vsce publish` or `ovsx publish`. The only publish job in CI ships the ArchLens CLI to GitHub Releases. The Marketplace job stays commented out in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). See [Workflows](../guide/ci-workflows.md).
+A push to `main` publishes the packaged pre-release to the Visual Studio Marketplace from `publish-vscode-marketplace` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). The job runs `vsce publish --oidc --pre-release`. It does not publish a stable release. The Open VSX listing that Cursor searches stays unchanged. See [Workflows](../guide/ci-workflows.md).
 
 The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`.
 
@@ -66,17 +66,15 @@ The current version is `0.1.0`, so the file name is `archlens-0.1.0.vsix`. `vsce
 
 CI uploads the same package as the `archlens-vscode-pre-release` artifact from the `package-vscode` job. Download that file and install it the same way.
 
-Uninstall **ArchLens** from the Extensions view when you want that copy gone. Package again and reinstall the new VSIX after each change. A Marketplace update does not replace it, because there is no listing yet.
+Uninstall **ArchLens** from the Extensions view when you want that copy gone. Package again and reinstall the new VSIX after each change. A Marketplace update does not replace that copy.
 
-## Marketplace, when you choose to publish
+## Marketplace pre-release
 
-The public Marketplace has no hidden sandbox. The first publish creates a public listing. The pre-release channel stays off the default **Install** button. Cursor's listing is the Open Visual Studio Extension (VSX) registry, so publish there separately with `npx ovsx publish --pre-release` after `npx ovsx create-namespace mzworthington`.
+The public Marketplace has no hidden sandbox. The first publish creates a public listing. The pre-release channel stays off the default **Install** button. VS Code shows **Install Pre-Release Version**. People who leave that switch off don't get the build.
 
-1. Create the publisher `mzworthington` at [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage). The name matches `publisher` in `package.json`.
-2. In Azure DevOps, create a Personal Access Token with the Marketplace Manage scope.
-3. From `app/packages/vscode`, sign in once with `npx @vscode/vsce login mzworthington`.
-4. Publish the opt-in build with `npx @vscode/vsce publish --pre-release`. You can also upload the pre-release VSIX on the management page. The listing is public. VS Code shows **Install Pre-Release Version**. People who leave that switch off don't get the build.
-5. A stable release is a later command, `npx @vscode/vsce publish`, with no `--pre-release` flag, and a new version number.
+`publish-vscode-marketplace` publishes that channel after `merge-gate` on `main`. It downloads the `archlens-vscode-pre-release` artifact and runs `npx @vscode/vsce publish --oidc --pre-release`. Trusted Publishing on publisher `mzworthington` names workflow `ci.yml` and no GitHub environment. The same `major.minor.patch` is published once. Bump `version` in `app/packages/vscode/package.json` for the next pre-release.
+
+A stable release is a later command, `npx @vscode/vsce publish`, with no `--pre-release` flag, and a new version number. Cursor's listing is the Open Visual Studio Extension (VSX) registry, so publish there separately with `npx ovsx publish --pre-release` after `npx ovsx create-namespace mzworthington`.
 
 Microsoft keeps one slot per `major.minor.patch`. `0.1.0` can be the pre-release or the release, and then you have spent that number. Use an odd minor for pre-release, `0.1.x`, which this package already uses, and the next even minor for the release, `0.2.x`. VS Code moves someone who opted into pre-release onto a release version when that release has a higher number. Publish the next pre-release before the release when testers should stay on the experiment.
 
