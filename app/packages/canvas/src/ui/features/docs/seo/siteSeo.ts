@@ -159,7 +159,7 @@ const PAGE_SEO: Record<string, SeoOverride> = {
     headline: 'Editor',
     title: 'Editor - VS Code and Cursor | ArchLens',
     description:
-      'The ArchLens editor is a read-only BlueprintSpec map in VS Code and Cursor. Compare it with Canvas, a browser scan, and the CLI.',
+      'The ArchLens editor is a BlueprintSpec map in VS Code and Cursor. Drag systems to move them. Compare it with Canvas, a browser scan, and the CLI.',
     softwareName: 'ArchLens',
   },
   '/setup': {

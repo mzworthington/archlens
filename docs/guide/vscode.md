@@ -1,6 +1,6 @@
 # Editor
 
-The ArchLens editor extension shows a read-only BlueprintSpec map beside your code in Visual Studio Code and in Cursor. Both hosts run the same package. Generate a map from the open workspace, then move between a system and its source file. Draw, share, and simulate in [ArchLens Canvas](./canvas.md). The map banner says **Read-only preview**.
+The ArchLens editor extension shows a BlueprintSpec map beside your code in Visual Studio Code and in Cursor. Both hosts run the same package. Generate a map from the open workspace, then move between a system and its source file. Drag a system to reposition it. Links, notes, and live share stay in [ArchLens Canvas](./canvas.md). The map banner says **Read-only preview**.
 
 ![Architecture map beside the blueprint](../screenshots/editor-map.png)
 

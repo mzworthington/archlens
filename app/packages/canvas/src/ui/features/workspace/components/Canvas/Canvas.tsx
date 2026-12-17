@@ -268,7 +268,7 @@ export const Canvas: React.FC = () => {
           if (!entityRef || !resolveChildDiagramEntry(workspaceCatalog, entityRef)) return;
           goToEntity(entityRef, { workspaceCatalog });
         }}
-        nodesDraggable={policy.showDiagramEditing}
+        nodesDraggable={policy.nodesDraggable}
         nodesConnectable={policy.showDiagramEditing}
         deleteKeyCode={policy.showDiagramEditing ? undefined : null}
         onDragOver={policy.showDiagramEditing ? onDragOver : undefined}

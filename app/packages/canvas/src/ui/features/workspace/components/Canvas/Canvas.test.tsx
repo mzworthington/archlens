@@ -8,7 +8,11 @@ import type { GraphChangePort } from '../../../../../core';
 
 const mockSetLocation = vi.fn();
 let flowNodesChange: ((changes: { toArray: () => unknown[] }) => void) | undefined;
-let lastFlowProps: { nodesDraggable?: boolean; onDrop?: unknown } = {};
+let lastFlowProps: {
+  nodesDraggable?: boolean;
+  nodesConnectable?: boolean;
+  onDrop?: unknown;
+} = {};
 
 vi.mock('wouter', () => ({
   useLocation: () => ['/workspace/application', mockSetLocation],
@@ -25,6 +29,7 @@ vi.mock('@xyflow/react', () => {
     onNodesChange?: (changes: { toArray: () => unknown[] }) => void;
     onNodeDoubleClick?: (event: MouseEvent | null, node: MockFlowNode) => void;
     nodesDraggable?: boolean;
+    nodesConnectable?: boolean;
     onDrop?: unknown;
   };
   type MockPanelProps = {
@@ -41,10 +46,11 @@ vi.mock('@xyflow/react', () => {
       onNodeDoubleClick,
       onNodesChange,
       nodesDraggable,
+      nodesConnectable,
       onDrop,
     }: MockReactFlowProps) => {
       flowNodesChange = onNodesChange;
-      lastFlowProps = { nodesDraggable, onDrop };
+      lastFlowProps = { nodesDraggable, nodesConnectable, onDrop };
       return (
         <div data-testid="react-flow">
           <div data-testid="nodes-count">{nodes.length}</div>
@@ -549,14 +555,15 @@ describe('Canvas Component', () => {
     expect(useBlueprintStore.getState().selectedNodeId).toBeNull();
   });
 
-  it('does not drag or drop nodes in the extension preview', () => {
+  it('lets the extension preview drag nodes without connecting or dropping', () => {
     render(
       <ExtensionPreviewProvider>
         <Canvas />
       </ExtensionPreviewProvider>
     );
 
-    expect(lastFlowProps.nodesDraggable).toBe(false);
+    expect(lastFlowProps.nodesDraggable).toBe(true);
+    expect(lastFlowProps.nodesConnectable).toBe(false);
     expect(lastFlowProps.onDrop).toBeUndefined();
   });
 });

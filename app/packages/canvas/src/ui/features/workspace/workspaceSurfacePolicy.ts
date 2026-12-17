@@ -10,6 +10,7 @@ export interface WorkspaceSurfacePolicy {
   readonly showChaosLens: boolean;
   readonly showResilienceLens: boolean;
   readonly showDiagramEditing: boolean;
+  readonly nodesDraggable: boolean;
   readonly showLocalFileActions: boolean;
   readonly showFullExplorer: boolean;
   readonly showTraceLensPanel: boolean;
@@ -27,6 +28,7 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
     showChaosLens: true,
     showResilienceLens: true,
     showDiagramEditing: true,
+    nodesDraggable: true,
     showLocalFileActions: true,
     showFullExplorer: true,
     showTraceLensPanel: true,
@@ -42,6 +44,7 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
     showChaosLens: false,
     showResilienceLens: false,
     showDiagramEditing: false,
+    nodesDraggable: true,
     showLocalFileActions: false,
     showFullExplorer: false,
     showTraceLensPanel: false,
