@@ -11,8 +11,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // Single worker: Vite + ChaosLens WASM + demo bootstrap are unstable under parallel page loads.
-  workers: 1,
+  // Two workers stayed green across repeated CI-mode runs. One worker left the suite serial.
+  workers: 2,
   timeout: 180_000,
   reporter: [['list'], ['html']],
   use: {

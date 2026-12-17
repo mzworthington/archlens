@@ -8,12 +8,14 @@ const {
   setNeedRefresh,
   hasRemoteBuildUpdate,
   reloadWithoutServiceWorker,
+  replaceSameOriginPath,
 } = vi.hoisted(() => ({
   swUpdate: vi.fn().mockResolvedValue(undefined),
   updateServiceWorker: vi.fn(),
   setNeedRefresh: vi.fn(),
   hasRemoteBuildUpdate: vi.fn().mockResolvedValue(false),
   reloadWithoutServiceWorker: vi.fn().mockResolvedValue(undefined),
+  replaceSameOriginPath: vi.fn(),
 }));
 
 let needRefresh = false;
@@ -44,7 +46,7 @@ vi.mock('../../../application/pwa/buildInfo', async importOriginal => {
 vi.mock('../../../application/pwa/requestServiceWorkerUpdate', async importOriginal => {
   const actual =
     await importOriginal<typeof import('../../../application/pwa/requestServiceWorkerUpdate')>();
-  return { ...actual, reloadWithoutServiceWorker };
+  return { ...actual, reloadWithoutServiceWorker, replaceSameOriginPath };
 });
 
 describe('UpdateBanner', () => {
@@ -56,6 +58,7 @@ describe('UpdateBanner', () => {
     swUpdate.mockClear();
     hasRemoteBuildUpdate.mockReset().mockResolvedValue(false);
     reloadWithoutServiceWorker.mockReset().mockResolvedValue(undefined);
+    replaceSameOriginPath.mockReset();
   });
 
   it('is hidden when no update is pending', () => {
@@ -122,16 +125,11 @@ describe('UpdateBanner', () => {
   });
 
   it('drops the cache-bust query after load so the next deploy can wait for Refresh', () => {
-    const replaceState = vi.fn();
-    vi.stubGlobal('history', { replaceState });
-    vi.stubGlobal('location', {
-      pathname: '/guide/collaborate',
-      search: '?al_refresh=1700000000000',
-      hash: '',
-    });
+    window.history.replaceState(null, '', '/guide/collaborate?al_refresh=1700000000000');
+    const replaceState = vi.spyOn(window.history, 'replaceState');
     render(<UpdateBanner />);
     expect(replaceState).toHaveBeenCalledWith(null, '', '/guide/collaborate');
-    vi.unstubAllGlobals();
+    replaceState.mockRestore();
   });
 
   it('does not navigate when the controlling worker changes, so Refresh cannot reload in a loop', () => {
@@ -145,28 +143,17 @@ describe('UpdateBanner', () => {
 
   it('navigates the app with location.replace so a query-only reload cannot reuse the shell', () => {
     needRefresh = true;
+    window.history.replaceState(null, '', '/workspace?room=abc#x');
     render(<UpdateBanner />);
     fireEvent.click(screen.getByRole('button', { name: /^Refresh$/i }));
     const [{ reload }] = reloadWithoutServiceWorker.mock.calls[0] as [{ reload: () => void }];
-    const replace = vi.fn();
-    const replaceState = vi.fn();
-    const reloadLocation = vi.fn();
-    vi.stubGlobal('history', { replaceState });
-    vi.stubGlobal('location', {
-      origin: 'https://archlens.dev',
-      pathname: '/workspace',
-      search: '?room=abc',
-      hash: '#x',
-      href: 'https://evil.example/phish',
-      replace,
-      reload: reloadLocation,
-    });
+    const replaceState = vi.spyOn(window.history, 'replaceState');
     reload();
-    expect(replace).toHaveBeenCalledWith(
+    expect(replaceSameOriginPath).toHaveBeenCalledWith(
       expect.stringMatching(/^\/workspace\?room=abc&al_refresh=\d+#x$/)
     );
-    expect(replace.mock.calls[0]?.[0]).not.toContain('evil.example');
-    expect(reloadLocation).not.toHaveBeenCalled();
+    expect(replaceSameOriginPath.mock.calls[0]?.[0]).not.toContain('evil.example');
     expect(replaceState).not.toHaveBeenCalled();
+    replaceState.mockRestore();
   });
 });

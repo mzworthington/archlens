@@ -22,6 +22,10 @@ export function cacheBustingReloadUrl(href: string, now: number = Date.now()): s
   return url.toString();
 }
 
+export function replaceSameOriginPath(path: string): void {
+  window.location.replace(path);
+}
+
 /** Same-origin relative path so `location.replace` cannot open-redirect off-site. */
 export function cacheBustingReloadPath(
   location: Pick<Location, 'pathname' | 'search' | 'hash'>,

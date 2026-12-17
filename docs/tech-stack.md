@@ -114,17 +114,18 @@ Canonical map of every workflow (purpose + triggers): [GitHub Actions workflows]
 `.github/workflows/ci.yml` on push/PR to `main`:
 
 1. **quality** - format, lint, typecheck, schema check, knip, Go vet
-2. **unit-tests** - Vitest coverage, Go tests
+2. **unit-tests** - Vitest coverage, Go tests, `docs/features-unit.md`
 3. **e2e** - Playwright
-4. **build** - production canvas + CLI artifacts (`VITE_COLLAB_WS_URL` on `main`)
-5. **deploy-cloudflare** - Wrangler upload to Pages (`main` only)
-6. **deploy-collab** - Wrangler deploy of `@archlens/collab` (`main` only)
-7. **smoke** - live SHA + `/workspace` + collab `/health`; restore previous Pages/Worker identity on failure
-8. **merge-gate** - required-check aggregator (verify on every run; smoke on main deploys)
+4. **build** - verify canvas + CLI compile, in parallel with the other verify jobs
+5. **canvas-dist** - production Canvas artifact with the fresh features-unit report (`main` deploy only)
+6. **deploy-cloudflare** - Wrangler upload to Pages (`main` only)
+7. **deploy-collab** - Wrangler deploy of `@archlens/collab` (`main` only)
+8. **smoke** - live SHA + `/workspace` + collab `/health`; restore previous Pages/Worker identity on failure
+9. **merge-gate** - required-check aggregator (verify on every run; smoke on main deploys)
 
 CLI releases are a separate job chain (`release-cli.sh`) when conventional commits warrant a tag. Catalog publish and `samples/` publish live in sibling workflows (see the map above).
 
-The editor extension publishes after that chain. `publish-vscode-marketplace` in `ci.yml` sends the pre-release VSIX to the Visual Studio Marketplace on `main`. Sandbox and sideload: [Package the editor extension](./how-to/vscode-extension.md). What it includes: [Editor](./guide/vscode.md).
+The editor extension publishes after verify. `publish-vscode-marketplace` in `ci.yml` sends the pre-release VSIX to the Visual Studio Marketplace on `main`. Sandbox and sideload: [Package the editor extension](./how-to/vscode-extension.md). What it includes: [Editor](./guide/vscode.md).
 
 ---
 

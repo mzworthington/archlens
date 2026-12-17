@@ -6,6 +6,7 @@ import {
   cacheBustingReloadPath,
   pathWithoutRefreshParam,
   reloadWithoutServiceWorker,
+  replaceSameOriginPath,
   requestServiceWorkerUpdate,
   UPDATE_REFRESH_QUERY_PARAM,
   waitForControllerChange,
@@ -73,7 +74,7 @@ export function UpdateBanner() {
     // after replaceState only changes al_refresh and boots the cached shell.
     const next = new URL(cacheBustingReloadPath(window.location), window.location.origin);
     if (next.origin !== window.location.origin) return;
-    window.location.replace(`${next.pathname}${next.search}${next.hash}`);
+    replaceSameOriginPath(`${next.pathname}${next.search}${next.hash}`);
   };
 
   const dropWorkerAndOpen = () => {

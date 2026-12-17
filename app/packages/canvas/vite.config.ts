@@ -152,6 +152,7 @@ const siteConfig = defineConfig({
   test: {
     name: 'canvas',
     ...(process.env.CI ? { maxWorkers: '100%' as const } : {}),
+    pool: 'vmThreads',
     environment: 'jsdom',
     setupFiles: './src/setupTests.ts',
     exclude: ['**/node_modules/**', '**/dist/**', '**/*.spec.ts'],
