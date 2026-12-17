@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { listChildDiagramExternals } from '@archlens/core';
 import { useBlueprintStore } from '../application/store/store';
 import { CanvasPreview } from './CanvasPreview';
 import { readBlueprintPayload } from './webview';
@@ -198,7 +199,7 @@ describe('canvas preview', () => {
     expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /tracelens/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^ARCHLENS$/i })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('toolbar-resilience-lens')).not.toBeInTheDocument();
+    expect(screen.getByTestId('toolbar-resilience-lens')).toBeInTheDocument();
     expect(screen.queryByTestId('toolbar-resilience-simulate')).not.toBeInTheDocument();
   });
 
@@ -252,6 +253,40 @@ dependencies: []
     expect(
       useBlueprintStore.getState().workspaceCatalog.some(entry => entry.entityRef === 'repo/vscode')
     ).toBe(true);
+  });
+
+  it('leaves child externals unloaded so the container matches the app', async () => {
+    const child = `
+version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  entityRef: repo/vscode
+  name: Vscode Components
+nodes:
+  - entityRef: repo/vscode/editorpreview
+    type: component
+    name: Editor Preview
+  - entityRef: npm/react
+    type: software-system
+    name: React
+    external: true
+dependencies: []
+`;
+    render(
+      <CanvasPreview
+        yaml={blueprint
+          .replace('entityRef: billing', 'entityRef: repo')
+          .replace('entityRef: billing/billing-service', 'entityRef: repo/vscode')}
+        blueprints={[{ name: 'vscode-components.yaml', content: child }]}
+      />
+    );
+
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+    const state = useBlueprintStore.getState();
+    expect(state.loadedSystems.map(system => system.path)).toEqual(['active.yaml']);
+    expect(
+      listChildDiagramExternals(state.workspaceCatalog, state.loadedSystems, 'repo/vscode')
+    ).toEqual([]);
   });
 
   it('hides the properties panel and shows the web app notification banner', async () => {
@@ -369,6 +404,9 @@ dependencies: []
   it('ignores a diagram posted from another origin', async () => {
     render(<CanvasPreview yaml={blueprint} />);
     expect(await screen.findByTestId('nodes-count')).toHaveTextContent('2');
+    act(() => {
+      useBlueprintStore.setState({ showHotspotHeatmap: false });
+    });
 
     const foreign = `
 version: https://archlens.dev/schemas/v4/blueprint.schema.json
@@ -424,6 +462,21 @@ dependencies: []
     expect(messages).toContainEqual({ type: 'selection', entityRef: 'billing/billing-service' });
   });
 
+  it('clears the in-scope node when the canvas selection is cleared', async () => {
+    const messages = installPreviewHost() as { type?: string; entityRef?: string }[];
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    act(() => {
+      useBlueprintStore.getState().selectNode('billing/billing-service');
+    });
+    act(() => {
+      useBlueprintStore.getState().selectNode(null);
+    });
+
+    expect(messages).toContainEqual({ type: 'selection' });
+  });
+
   it('switches the open preview when the theme changes', async () => {
     document.documentElement.dataset.theme = 'light';
     render(<CanvasPreview yaml={blueprint} />);
@@ -471,6 +524,9 @@ dependencies: []
 
   it('sends workspace display toggles from the display panel', async () => {
     const messages = installPreviewHost() as { type?: string; showHotspotHeatmap?: boolean }[];
+    act(() => {
+      useBlueprintStore.setState({ showHotspotHeatmap: false });
+    });
     render(<CanvasPreview yaml={blueprint} surface="display" />);
     fireEvent.click(await screen.findByTestId('toggle-show-hotspot-heatmap'));
 

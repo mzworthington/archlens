@@ -6,7 +6,13 @@ import {
   safeBlueprintsFolder,
 } from '../features/editorPreview/copyConstants';
 import type { BlueprintFile } from '../features/editorPreview/ports';
-import { buildSystemsTree, type SystemTreeNode } from '../features/editorPreview/systemsTree';
+import {
+  buildSystemsTree,
+  findScopedSystemNode,
+  parentIndex,
+  type SystemTreeNode,
+  type SystemTreeScope,
+} from '../features/editorPreview/systemsTree';
 import { listStoredBlueprintPaths } from './extensionStorage';
 
 async function findBlueprintUris(storageUri?: vscode.Uri): Promise<vscode.Uri[]> {
@@ -54,11 +60,27 @@ function levelIcon(level: C4Level): string {
 export class SystemsTreeProvider implements vscode.TreeDataProvider<SystemTreeNode> {
   private readonly onDidChangeEmitter = new vscode.EventEmitter<SystemTreeNode | undefined>();
   readonly onDidChangeTreeData = this.onDidChangeEmitter.event;
+  private roots: SystemTreeNode[] | undefined;
+  private parents = new Map<string, SystemTreeNode>();
+  private loading: Promise<SystemTreeNode[]> | undefined;
+  private generation = 0;
 
   constructor(private readonly storageUri?: vscode.Uri) {}
 
   refresh(): void {
+    this.generation += 1;
+    this.roots = undefined;
+    this.parents = new Map();
     this.onDidChangeEmitter.fire(undefined);
+  }
+
+  getParent(element: SystemTreeNode): SystemTreeNode | undefined {
+    return this.parents.get(element.id);
+  }
+
+  async nodeForScope(scope: SystemTreeScope): Promise<SystemTreeNode | undefined> {
+    const roots = await this.ensureRoots();
+    return findScopedSystemNode(roots, scope);
   }
 
   getTreeItem(node: SystemTreeNode): vscode.TreeItem {
@@ -86,6 +108,29 @@ export class SystemsTreeProvider implements vscode.TreeDataProvider<SystemTreeNo
     if (element) {
       return [...element.children];
     }
+    return this.ensureRoots();
+  }
+
+  private ensureRoots(): Promise<SystemTreeNode[]> {
+    if (this.roots) return Promise.resolve(this.roots);
+    const generation = this.generation;
+    if (this.loading) return this.loading;
+    const loading = this.readRoots().then(roots => {
+      if (this.generation !== generation) {
+        if (this.loading === loading) this.loading = undefined;
+        return this.ensureRoots();
+      }
+      this.roots = roots;
+      this.parents = new Map(parentIndex(roots));
+      return roots;
+    });
+    this.loading = loading;
+    return loading.finally(() => {
+      if (this.loading === loading) this.loading = undefined;
+    });
+  }
+
+  private async readRoots(): Promise<SystemTreeNode[]> {
     const uris = await findBlueprintUris(this.storageUri);
     if (uris.length === 0) {
       return [];
@@ -108,5 +153,29 @@ export class SystemsTreeProvider implements vscode.TreeDataProvider<SystemTreeNo
 
   dispose(): void {
     this.onDidChangeEmitter.dispose();
+  }
+}
+
+interface RevealableSystemsTree {
+  reveal(
+    element: SystemTreeNode,
+    options?: { select?: boolean; focus?: boolean; expand?: boolean | number }
+  ): Thenable<void>;
+}
+
+let revealToken = 0;
+
+export async function revealScopedSystem(
+  tree: RevealableSystemsTree,
+  provider: Pick<SystemsTreeProvider, 'nodeForScope'>,
+  scope: SystemTreeScope
+): Promise<void> {
+  const token = ++revealToken;
+  const node = await provider.nodeForScope(scope);
+  if (!node || token !== revealToken) return;
+  try {
+    await tree.reveal(node, { select: true, focus: false });
+  } catch {
+    // The systems view is hidden, or the row is not registered yet.
   }
 }

@@ -177,7 +177,18 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
         ...(typeof e.label === 'string' && e.label ? { label: e.label } : {}),
       }));
 
-    const positions = await computeClientLayout(engine, layoutInput, topLevelEdges, layoutRegistry);
+    const keep = new Map<string, { x: number; y: number }>();
+    for (const node of layoutNodes) {
+      keep.set(node.id, node.position);
+    }
+
+    const positions = await computeClientLayout(
+      engine,
+      layoutInput,
+      topLevelEdges,
+      layoutRegistry,
+      { keep }
+    );
     if (signal?.aborted) return;
 
     const laidOutVisible = refreshGroupBoundsFromChildren(

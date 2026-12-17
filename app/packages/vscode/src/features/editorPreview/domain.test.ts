@@ -444,6 +444,41 @@ dependencies: []
     expect(plan.diagram.systems.map(system => system.entityRef)).not.toContain('archlens/app');
   });
 
+  it('does not add a second repository onto an existing Archlens context', () => {
+    const archlens = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  entityRef: archlens
+  name: Archlens
+nodes:
+  - entityRef: archlens/app
+    type: software-system
+    name: app
+dependencies: []
+`;
+    const plan = blueprintWritePlan({
+      root: '/ext',
+      blueprintsFolder: 'blueprints',
+      files: [{ path: '/ext/blueprints/archlens/context.yaml', content: archlens }],
+      scanned: [
+        { name: 'app', entityRef: 'archlens/app' },
+        { name: 'dev-utils', entityRef: 'backstage/dev-utils' },
+      ],
+      sourceFiles: [
+        '/repos/archlens/src/index.ts',
+        '/repos/backstage/packages/dev-utils/src/index.ts',
+      ],
+    });
+
+    const written = plan.documents.find(document =>
+      document.path.endsWith('archlens/context.yaml')
+    );
+    expect(written?.content ?? archlens).not.toContain('backstage/dev-utils');
+    expect(plan.diagram.systems.map(system => system.entityRef)).not.toContain(
+      'backstage/dev-utils'
+    );
+  });
+
   it('records an import as a call when the analyzers run', async () => {
     const documents = await analyzeWorkspace({
       root: '/repo',
@@ -745,6 +780,22 @@ describe('diagram navigation', () => {
       'Checkout API',
       'Billing',
     ]);
+  });
+
+  it('opens the child diagram the canvas catalog resolves when the file has no entityRef', () => {
+    const unnamedChild = container.replace('  entityRef: checkout/api\n', '');
+    const decision = decideDrill({
+      files: [
+        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/blueprints/api.yaml', content: unnamedChild },
+      ],
+      focusedEntityRef: 'checkout-api',
+      currentPath: '/repo/blueprints/context.yaml',
+    });
+
+    expect(decision.kind).toBe('child');
+    if (decision.kind !== 'child') return;
+    expect(decision.diagram.sourcePath).toBe('/repo/blueprints/api.yaml');
   });
 
   it('stays put when the focused system has no child diagram', () => {

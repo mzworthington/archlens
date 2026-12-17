@@ -32,7 +32,7 @@ vi.mock('vscode', () => {
   };
 });
 
-const { SystemsTreeProvider } = await import('./blueprintsTree');
+const { SystemsTreeProvider, revealScopedSystem } = await import('./blueprintsTree');
 
 function node(level: SystemTreeNode['level'], name: string): SystemTreeNode {
   return {
@@ -80,5 +80,25 @@ describe('SystemsTreeProvider', () => {
     expect(provider.getTreeItem(node('component', 'Writers Components')).command).toMatchObject({
       command: 'archlens.openArchitectureMap',
     });
+  });
+
+  it('reveals the in-scope diagram without taking focus from the canvas', async () => {
+    const target = node('component', 'Canvas Components');
+    const revealed: { id?: string; options?: { select?: boolean; focus?: boolean } }[] = [];
+
+    await revealScopedSystem(
+      {
+        reveal: (element, options) => {
+          revealed.push({ id: element.id, options });
+          return Promise.resolve();
+        },
+      },
+      { nodeForScope: async () => target } as unknown as InstanceType<typeof SystemsTreeProvider>,
+      { path: target.path, entityRef: 'acme/app/canvas/statefragment' }
+    );
+
+    expect(revealed).toEqual([
+      { id: 'Canvas Components', options: { select: true, focus: false } },
+    ]);
   });
 });

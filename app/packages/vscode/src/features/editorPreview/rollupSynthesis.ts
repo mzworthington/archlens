@@ -154,7 +154,18 @@ function editedSchema(
   scanned: readonly NamedSystem[],
   acceptNew: boolean
 ): SystemSchema {
-  const byRef = new Map(scanned.map(system => [system.entityRef, system]));
+  const scannedLandscapes = new Set(
+    scanned.map(system => entityLandscape(system.entityRef)).filter(id => id.length > 0)
+  );
+  const schemaLandscape = entityLandscape(schema.entityRef);
+  const separateRepositories = scannedLandscapes.size > 1 && schemaLandscape.length > 0;
+  const inThisRepository = (entityRef: string) =>
+    !separateRepositories || entityLandscape(entityRef) === schemaLandscape;
+  const byRef = new Map(
+    scanned
+      .filter(system => inThisRepository(system.entityRef))
+      .map(system => [system.entityRef, system])
+  );
   const nodes = schema.nodes.flatMap(node => {
     const next = byRef.get(node.entityRef);
     if (!next) return [];
@@ -163,6 +174,7 @@ function editedSchema(
   if (acceptNew) {
     const present = new Set(nodes.map(node => node.entityRef));
     for (const system of scanned) {
+      if (!inThisRepository(system.entityRef)) continue;
       if (present.has(system.entityRef)) continue;
       nodes.push({
         entityRef: system.entityRef,

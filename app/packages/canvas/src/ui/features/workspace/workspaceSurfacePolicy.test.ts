@@ -16,6 +16,7 @@ describe('workspaceSurfacePolicy', () => {
       showPropertiesPanel: true,
       showCollabFeatures: true,
       showChaosLens: true,
+      showResilienceLens: true,
       showDiagramEditing: true,
       showLocalFileActions: true,
       showFullExplorer: true,
@@ -33,11 +34,12 @@ describe('workspaceSurfacePolicy', () => {
       showPropertiesPanel: false,
       showCollabFeatures: false,
       showChaosLens: false,
+      showResilienceLens: true,
       showDiagramEditing: false,
       showLocalFileActions: false,
       showFullExplorer: false,
       showTraceLensPanel: false,
-      layoutEveryLoad: true,
+      layoutEveryLoad: false,
     });
   });
 });

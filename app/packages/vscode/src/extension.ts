@@ -9,7 +9,8 @@ import {
   revealNodeInMap,
 } from './features/editorPreview';
 import { watchBlueprintProblems } from './infrastructure/blueprintDiagnostics';
-import { SystemsTreeProvider } from './infrastructure/blueprintsTree';
+import { revealScopedSystem, SystemsTreeProvider } from './infrastructure/blueprintsTree';
+import { currentMapScope, subscribeMapScope } from './infrastructure/mapScope';
 import { openArchLensSettings } from './infrastructure/openArchLensSettings';
 import { createEditorHost, type VsCodeLike } from './infrastructure/vscodeHost';
 import {
@@ -119,8 +120,17 @@ export function activate(context: vscode.ExtensionContext): void {
   const storageUri = context.storageUri ?? context.globalStorageUri;
   const problems = vscode.languages.createDiagnosticCollection('archlens');
   const systemsTree = new SystemsTreeProvider(storageUri);
+  const systemsView = vscode.window.createTreeView('archlens.systems', {
+    treeDataProvider: systemsTree,
+  });
+  const snapSystemsTree = () => {
+    const scope = currentMapScope();
+    if (!scope) return;
+    void revealScopedSystem(systemsView, systemsTree, scope);
+  };
   const refreshTrees = () => {
     systemsTree.refresh();
+    snapSystemsTree();
   };
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   const scheduleTreeRefresh = () => {
@@ -160,7 +170,11 @@ export function activate(context: vscode.ExtensionContext): void {
     refreshDisposable,
     configWatcher,
     themeWatcher,
-    vscode.window.registerTreeDataProvider('archlens.systems', systemsTree),
+    systemsView,
+    systemsView.onDidChangeVisibility(event => {
+      if (event.visible) snapSystemsTree();
+    }),
+    { dispose: subscribeMapScope(() => snapSystemsTree()) },
     watchBlueprintProblems<vscode.Uri>({
       isTrusted: () => vscode.workspace.isTrusted,
       onDidOpenTextDocument: listener =>

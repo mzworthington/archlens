@@ -29,7 +29,7 @@ describe('WorkspaceToolbar', () => {
     );
 
     expect(screen.queryByRole('button', { name: /tracelens/i })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('lens-toolbar-controls')).not.toBeInTheDocument();
+    expect(screen.getByTestId('toolbar-resilience-lens')).toBeInTheDocument();
     expect(useBlueprintStore.getState().leftCollapsed).toBe(true);
   });
 });

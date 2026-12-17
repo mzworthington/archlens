@@ -9,6 +9,7 @@ import {
   summarizeBlueprintForensics,
   type BlueprintForensicsSummary,
 } from '@archlens/core/forensics';
+import { sameEditorPath } from './copyConstants';
 import type { BlueprintFile } from './ports';
 
 export interface SystemTreeNode {
@@ -19,6 +20,57 @@ export interface SystemTreeNode {
   readonly path: string;
   readonly children: readonly SystemTreeNode[];
   readonly hotspotCount?: number;
+}
+
+/** Open canvas path, and the selected node when one is in scope. */
+export interface SystemTreeScope {
+  readonly path?: string;
+  readonly entityRef?: string;
+}
+
+function visitSystemTree(
+  nodes: readonly SystemTreeNode[],
+  visit: (node: SystemTreeNode, parent?: SystemTreeNode) => void,
+  parent?: SystemTreeNode
+): void {
+  for (const node of nodes) {
+    visit(node, parent);
+    visitSystemTree(node.children, visit, node);
+  }
+}
+
+export function parentIndex(roots: readonly SystemTreeNode[]): ReadonlyMap<string, SystemTreeNode> {
+  const parents = new Map<string, SystemTreeNode>();
+  visitSystemTree(roots, (node, parent) => {
+    if (parent) parents.set(node.id, parent);
+  });
+  return parents;
+}
+
+/**
+ * Row to reveal for the current map.
+ * A selected node that is itself a diagram wins. Otherwise the open canvas.
+ * With only an entity ref, the deepest diagram that owns that node.
+ */
+export function findScopedSystemNode(
+  roots: readonly SystemTreeNode[],
+  scope: SystemTreeScope
+): SystemTreeNode | undefined {
+  let exact: SystemTreeNode | undefined;
+  let canvas: SystemTreeNode | undefined;
+  let deepest: SystemTreeNode | undefined;
+  visitSystemTree(roots, node => {
+    if (!exact && scope.entityRef && node.entityRef === scope.entityRef) exact = node;
+    if (!canvas && scope.path && sameEditorPath(node.path, scope.path)) canvas = node;
+    if (
+      scope.entityRef &&
+      (scope.entityRef === node.entityRef || scope.entityRef.startsWith(`${node.entityRef}/`)) &&
+      (!deepest || node.entityRef.length > deepest.entityRef.length)
+    ) {
+      deepest = node;
+    }
+  });
+  return exact ?? canvas ?? deepest;
 }
 
 function summarizeFiles(files: readonly BlueprintFile[]): Map<string, BlueprintForensicsSummary> {

@@ -283,6 +283,21 @@ describe('shouldAutoLayoutOnLoad', () => {
     ).toBe(true);
   });
 
+  it('runs auto layout when saved coordinates sit in one stack', () => {
+    expect(
+      shouldAutoLayoutOnLoad({
+        name: 'Containers',
+        version: '1.0.0',
+        level: 'container',
+        nodes: [
+          { entityRef: 'app/a', type: 'container', name: 'A', position: { x: 120, y: 120 } },
+          { entityRef: 'app/b', type: 'container', name: 'B', position: { x: 121, y: 120 } },
+        ],
+        dependencies: [],
+      })
+    ).toBe(true);
+  });
+
   it('runs auto layout when multiple top-level nodes are stacked at (0, 0)', () => {
     expect(
       shouldAutoLayoutOnLoad({

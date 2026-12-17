@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSystemsTree } from './systemsTree';
+import { buildSystemsTree, findScopedSystemNode, type SystemTreeNode } from './systemsTree';
 
 const SCHEMA_VERSION = 'https://archlens.dev/schemas/v4/blueprint.schema.json';
 
@@ -190,5 +190,54 @@ dependencies: []
     expect(tree).toHaveLength(1);
     expect(tree[0]?.name).toBe('Writers Components');
     expect(tree[0]?.children).toEqual([]);
+  });
+});
+
+function system(
+  id: string,
+  entityRef: string,
+  children: readonly SystemTreeNode[] = []
+): SystemTreeNode {
+  return {
+    id,
+    name: entityRef,
+    level: 'component',
+    entityRef,
+    path: id,
+    children,
+  };
+}
+
+describe('findScopedSystemNode', () => {
+  const canvas = system('/bp/canvas.yaml', 'acme/app/canvas');
+  const app = system('/bp/app.yaml', 'acme/app', [canvas]);
+  const roots = [system('/bp/context.yaml', 'acme', [app])];
+
+  it('reveals the open canvas when the selected node is drawn on that canvas', () => {
+    expect(
+      findScopedSystemNode(roots, {
+        path: '/bp/app.yaml',
+        entityRef: 'acme/app/canvas/statefragment',
+      })
+    ).toBe(app);
+  });
+
+  it('reveals the child diagram when the selected node is that diagram', () => {
+    expect(
+      findScopedSystemNode(roots, {
+        path: '/bp/app.yaml',
+        entityRef: 'acme/app/canvas',
+      })
+    ).toBe(canvas);
+  });
+
+  it('reveals the deepest owning diagram when only a node is in scope', () => {
+    expect(findScopedSystemNode(roots, { entityRef: 'acme/app/canvas/statefragment' })?.path).toBe(
+      '/bp/canvas.yaml'
+    );
+  });
+
+  it('matches the canvas path with or without a trailing slash', () => {
+    expect(findScopedSystemNode(roots, { path: '/bp/app.yaml/' })).toBe(app);
   });
 });

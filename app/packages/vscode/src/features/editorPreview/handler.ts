@@ -23,6 +23,7 @@ import {
 import { blueprintWritePlan } from './rollupSynthesis';
 import {
   generateDecision,
+  groupFilesByGitRepo,
   pathsForScan,
   reviewRows,
   systemsFromSourcePaths,
@@ -211,8 +212,15 @@ async function reviewWorkspaceScan(host: EditorHost, empty: 'review' | 'message'
     return;
   }
 
+  const groups = await groupFilesByGitRepo(workspaceRoot, files, directory =>
+    host.hasGitHistory(directory)
+  );
+  if (groups.length === 0) {
+    host.showMessage(NO_SOURCE_FILES_COPY);
+    return;
+  }
   const existing = await host.listBlueprintFiles(workspaceRoot);
-  const scanned = systemsFromSourcePaths(workspaceRoot, files);
+  const scanned = groups.flatMap(group => systemsFromSourcePaths(group.root, group.files));
   const rows = reviewRows(systemsInBlueprints(existing), scanned);
   switch (empty) {
     case 'message':
@@ -234,27 +242,33 @@ async function reviewWorkspaceScan(host: EditorHost, empty: 'review' | 'message'
     host.withProgress ? host.withProgress(title, task) : task();
 
   const writeOutcome = await runWithProgress('Generating architecture blueprints…', async () => {
-    const sources: { path: string; content: string }[] = [];
-    for (const file of files) {
-      const content = await host.readSource(file);
-      if (content === null) continue;
-      sources.push({ path: file, content });
-    }
-    const parsed = await parseWorkspaceSources(workspaceRoot, sources);
-    const contentByAbsolute = new Map(sources.map(source => [source.path, source.content]));
-    const sourceTexts = new Map<string, string>();
-    for (const file of parsed) {
-      const content = contentByAbsolute.get(file.filePath);
-      if (content !== undefined) sourceTexts.set(file.relativePath, content);
-    }
     const outputDir = `${trimTrailingSeparators(blueprintsRoot)}/${host.blueprintsFolder()}`;
-    const analyzed = await analyzeWorkspace({
-      root: workspaceRoot,
-      outputDir,
-      files: parsed,
-      sourceTexts,
-      forensics: host.forensicsSettings(),
-    });
+    const analyzed: { path: string; content: string }[] = [];
+    for (const group of groups) {
+      const sources: { path: string; content: string }[] = [];
+      for (const file of group.files) {
+        const content = await host.readSource(file);
+        if (content === null) continue;
+        sources.push({ path: file, content });
+      }
+      if (sources.length === 0) continue;
+      const parsed = await parseWorkspaceSources(group.root, sources);
+      const contentByAbsolute = new Map(sources.map(source => [source.path, source.content]));
+      const sourceTexts = new Map<string, string>();
+      for (const file of parsed) {
+        const content = contentByAbsolute.get(file.filePath);
+        if (content !== undefined) sourceTexts.set(file.relativePath, content);
+      }
+      analyzed.push(
+        ...(await analyzeWorkspace({
+          root: group.root,
+          outputDir,
+          files: parsed,
+          sourceTexts,
+          forensics: host.forensicsSettings(),
+        }))
+      );
+    }
     const plan = blueprintWritePlan({
       root: blueprintsRoot,
       blueprintsFolder: host.blueprintsFolder(),

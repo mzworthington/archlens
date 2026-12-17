@@ -1,6 +1,8 @@
 export {
   seedPreservedPositions,
   hasCompleteSavedLayout,
+  positionsAreStacked,
+  STACKED_LAYOUT_SPREAD,
   nodesNeedingLayout,
   hasFinitePosition,
 } from './rules/layoutMerge';

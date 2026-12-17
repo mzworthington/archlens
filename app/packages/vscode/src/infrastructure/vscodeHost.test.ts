@@ -19,6 +19,7 @@ import {
 } from '../features/editorPreview/handler';
 import { resetDiagramSession } from './diagramSession';
 import { forgetBlueprintCatalog, onBlueprintDiskChange } from './webviewPanelAdapter';
+import { resetMapScope, subscribeMapScope } from './mapScope';
 import { createEditorHost, type VsCodeLike } from './vscodeHost';
 
 const checkout = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
@@ -81,6 +82,7 @@ function editor(input: {
   let onSave: ((document: { uri: { fsPath: string }; getText(): string }) => void) | undefined;
   resetDiagramSession();
   forgetBlueprintCatalog();
+  resetMapScope();
   const files = input.files ?? [];
   const api: VsCodeLike = {
     FileType: { File: 1, Directory: 2 },
@@ -668,6 +670,38 @@ dependencies: []
 
     expect(fake.lastShow()?.yaml).toContain('Checkout API');
     expect(fake.lastShow()?.yaml).toContain('Billing');
+  });
+
+  it('publishes the open canvas and the selected node for the systems tree', async () => {
+    const scopes: { path?: string; entityRef?: string }[] = [];
+    const stop = subscribeMapScope(scope => {
+      scopes.push(scope);
+    });
+    const fake = editor({
+      trusted: true,
+      files: [
+        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/blueprints/api.yaml', content: container },
+      ],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
+
+    expect(scopes.at(-1)).toEqual({ path: '/repo/blueprints/context.yaml' });
+
+    await fake.send({ type: 'selection', entityRef: 'checkout/api' });
+    expect(scopes.at(-1)).toEqual({
+      path: '/repo/blueprints/context.yaml',
+      entityRef: 'checkout/api',
+    });
+
+    await fake.send({ type: 'selection' });
+    expect(scopes.at(-1)).toEqual({ path: '/repo/blueprints/context.yaml' });
+
+    await fake.send({ type: 'drill', entityRef: 'checkout/api' });
+    expect(scopes.at(-1)).toEqual({ path: '/repo/blueprints/api.yaml' });
+    stop();
   });
 
   it('stays on the diagram when Enter has no child', async () => {

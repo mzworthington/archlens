@@ -4,6 +4,7 @@ import {
   hasFinitePosition,
   nodesNeedingLayout,
   hasCompleteSavedLayout,
+  positionsAreStacked,
   seedPreservedPositions,
 } from './layoutMerge';
 
@@ -42,6 +43,14 @@ describe('hasCompleteSavedLayout', () => {
 
   it('keeps a saved layout when two nodes share a non-zero coordinate', () => {
     expect(hasCompleteSavedLayout([node('a', 40, 40), node('b', 40, 40)])).toBe(true);
+  });
+});
+
+describe('positionsAreStacked', () => {
+  it('treats a near-duplicate box as unplaced', () => {
+    expect(
+      positionsAreStacked([node('a', 120, 120), node('b', 120, 121), node('c', 121, 120)])
+    ).toBe(true);
   });
 });
 

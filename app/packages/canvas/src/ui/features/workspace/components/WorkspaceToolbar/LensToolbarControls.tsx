@@ -120,9 +120,9 @@ function SimulateButton() {
 /** ChaosLens mode toggle - TraceLens lives in the Explorer side panel tabs. */
 export const LensToolbarControls: React.FC = () => {
   const isResilienceMode = useBlueprintStore(s => s.isResilienceMode);
-  const { showChaosLens } = useWorkspaceSurfacePolicy();
+  const { showChaosLens, showResilienceLens } = useWorkspaceSurfacePolicy();
 
-  if (!showChaosLens) return null;
+  if (!showChaosLens && !showResilienceLens) return null;
 
   return (
     <div

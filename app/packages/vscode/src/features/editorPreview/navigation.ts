@@ -1,5 +1,8 @@
 import {
+  buildWorkspaceCatalog,
   normalizeWorkspaceFilepath,
+  resolveChildDiagramEntry,
+  resolveEntityHome,
   resolveRepoRelativeFilePath,
   serializeSchemaToMermaid,
   type NodeForensics,
@@ -15,7 +18,6 @@ import {
   NO_NODE_FOR_FILE_COPY,
   normalizeEditorPath,
   NOTHING_TO_COPY,
-  type ParsedBlueprint,
   pathHasSegment,
   projectFile,
   readBlueprint,
@@ -176,21 +178,32 @@ export type DrillDecision =
   | { readonly kind: 'child'; readonly diagram: DiagramView; readonly schema: SystemSchema }
   | { readonly kind: 'none'; readonly message: string };
 
-/** Enter drills into the child diagram whose identity is the focused system. */
+/** Enter drills into the diagram the canvas catalog uses for Zoom. */
 export function decideDrill(input: {
   files: readonly BlueprintFile[];
   focusedEntityRef?: string;
   currentPath: string;
 }): DrillDecision {
   if (!input.focusedEntityRef) return { kind: 'none', message: NO_LOWER_COPY };
-  const child = input.files
-    .filter(file => !sameEditorPath(file.path, input.currentPath))
-    .map(readBlueprint)
-    .filter((blueprint): blueprint is ParsedBlueprint => blueprint !== undefined)
-    .filter(blueprint => blueprint.schema.entityRef === input.focusedEntityRef)
-    .sort((left, right) => left.diagram.sourcePath.localeCompare(right.diagram.sourcePath))[0];
-  return child
-    ? { kind: 'child', diagram: child.diagram, schema: child.schema }
+  const parsed = input.files.flatMap(file => {
+    const blueprint = readBlueprint(file);
+    return blueprint ? [{ file, blueprint }] : [];
+  });
+  const catalog = buildWorkspaceCatalog(
+    parsed.map(entry => ({ path: entry.file.path, schema: entry.blueprint.schema }))
+  );
+  const child = resolveChildDiagramEntry(catalog, input.focusedEntityRef);
+  const home = resolveEntityHome(catalog, input.focusedEntityRef);
+  const target =
+    child && !sameEditorPath(child.path, input.currentPath)
+      ? child
+      : home && !sameEditorPath(home.path, input.currentPath)
+        ? home
+        : undefined;
+  if (!target) return { kind: 'none', message: NO_LOWER_COPY };
+  const match = parsed.find(entry => sameEditorPath(entry.file.path, target.path));
+  return match
+    ? { kind: 'child', diagram: match.blueprint.diagram, schema: match.blueprint.schema }
     : { kind: 'none', message: NO_LOWER_COPY };
 }
 

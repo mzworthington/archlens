@@ -8,6 +8,7 @@ export interface WorkspaceSurfacePolicy {
   readonly showPropertiesPanel: boolean;
   readonly showCollabFeatures: boolean;
   readonly showChaosLens: boolean;
+  readonly showResilienceLens: boolean;
   readonly showDiagramEditing: boolean;
   readonly showLocalFileActions: boolean;
   readonly showFullExplorer: boolean;
@@ -24,6 +25,7 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
     showPropertiesPanel: true,
     showCollabFeatures: true,
     showChaosLens: true,
+    showResilienceLens: true,
     showDiagramEditing: true,
     showLocalFileActions: true,
     showFullExplorer: true,
@@ -38,11 +40,12 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
     showPropertiesPanel: false,
     showCollabFeatures: false,
     showChaosLens: false,
+    showResilienceLens: true,
     showDiagramEditing: false,
     showLocalFileActions: false,
     showFullExplorer: false,
     showTraceLensPanel: false,
-    layoutEveryLoad: true,
+    layoutEveryLoad: false,
   },
 };
 

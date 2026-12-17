@@ -23,6 +23,7 @@ import {
   showInSession,
 } from './diagramSession';
 import { listStoredBlueprintFiles } from './extensionStorage';
+import { publishMapScope } from './mapScope';
 import { publishTraceLens, setEditorThemeRelay, setWorkspaceDisplayRelay } from './traceLensView';
 import type { FileUri, VsCodeHostLike as VsCodeLike, WebviewPanel } from './vscodeTypes';
 
@@ -49,6 +50,10 @@ function rememberTraceLens(
     entityRef: entityRef ?? (sameDiagram ? openTraceLens?.entityRef : undefined),
   };
   publishTraceLens(openTraceLens);
+}
+
+function publishCanvasScope(path: string, entityRef?: string): void {
+  publishMapScope(entityRef ? { path, entityRef } : { path });
 }
 
 export const panelPainters = new Map<number, () => void>();
@@ -343,6 +348,7 @@ async function paintDiagram<Uri extends FileUri>(
     };
     deliveredBlueprints = currentBlueprints;
     rememberTraceLens(update.yaml, update.hotspots, currentBlueprints, resolvedFocus || undefined);
+    publishCanvasScope(shown.path, openTraceLens?.entityRef);
     if (ready) {
       shown.pendingFocusEntityRef = undefined;
       panel.webview.postMessage?.(update);
@@ -371,6 +377,7 @@ async function paintDiagram<Uri extends FileUri>(
         entityRef
       );
     }
+    publishCanvasScope(shown.path, entityRef);
     if (ready) {
       shown.pendingFocusEntityRef = undefined;
       panel.webview.postMessage?.({ type: 'focusNode', entityRef });
@@ -388,15 +395,14 @@ async function paintDiagram<Uri extends FileUri>(
   });
   paint();
   const messages = panel.webview.onDidReceiveMessage(message => {
-    if (
-      isRecord(message) &&
-      message.type === 'selection' &&
-      typeof message.entityRef === 'string' &&
-      message.entityRef.length > 0 &&
-      openTraceLens
-    ) {
-      openTraceLens = { ...openTraceLens, entityRef: message.entityRef };
+    if (isRecord(message) && message.type === 'selection' && openTraceLens) {
+      const entityRef =
+        typeof message.entityRef === 'string' && message.entityRef.length > 0
+          ? message.entityRef
+          : undefined;
+      openTraceLens = { ...openTraceLens, entityRef };
       publishTraceLens(openTraceLens);
+      publishCanvasScope(shown.path, entityRef);
       return;
     }
     if (isRecord(message) && message.type === 'ready') {

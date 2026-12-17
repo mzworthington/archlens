@@ -77,6 +77,7 @@ function host(input: {
   hotspotsOn?: boolean;
   workspaceRoot?: string;
   git?: boolean;
+  gitRoots?: readonly string[];
   map?: boolean;
   sourceFiles?: readonly string[];
   gitignore?: string;
@@ -159,6 +160,12 @@ function host(input: {
         : undefined,
     hasGitHistory: async root => {
       calls.push(`git:${root}`);
+      const normalized = root.replaceAll('\\', '/').replace(/\/+$/, '');
+      if (input.gitRoots) {
+        return input.gitRoots.some(
+          repo => repo.replaceAll('\\', '/').replace(/\/+$/, '') === normalized
+        );
+      }
       return input.git ?? false;
     },
     setHotspots: on => {
@@ -372,6 +379,38 @@ describe('generate diagram command', () => {
     expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
     expect(editor.reviews).toEqual([]);
     expect(editor.discussions).toEqual([]);
+  });
+
+  it('keeps a nested git checkout out of the parent repository system', async () => {
+    const archlens = '/repos/archlens/src/index.ts';
+    const backstage = '/repos/backstage/packages/dev-utils/src/index.ts';
+    const editor = host({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      review: 'write',
+      folders: [{ name: 'repos', path: '/repos' }],
+      gitRoots: ['/repos/archlens', '/repos/backstage'],
+      sourceFiles: [archlens, backstage],
+      sourceText: {
+        [archlens]: 'export const archlens = true;\n',
+        [backstage]: 'export const backstage = true;\n',
+      },
+    });
+
+    await generateFromWorkspace(editor);
+
+    const archlensBlueprint = editor.written
+      .filter(document => document.path.replaceAll('\\', '/').includes('/archlens/'))
+      .map(document => document.content ?? '')
+      .join('\n');
+    const backstageBlueprint = editor.written
+      .filter(document => document.path.replaceAll('\\', '/').includes('/backstage/'))
+      .map(document => document.content ?? '')
+      .join('\n');
+    expect(backstageBlueprint).toContain('entityRef: backstage');
+    expect(archlensBlueprint).not.toContain('entityRef: backstage');
+    expect(editor.diagrams.join('\n')).not.toContain('backstage');
   });
 
   it('writes a call edge when one source file imports another', async () => {

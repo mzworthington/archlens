@@ -6,6 +6,7 @@ import {
   groupLayoutDimensions,
   DEFAULT_NODE_SIZE,
   hasCompleteSavedLayout,
+  positionsAreStacked,
   positionExternalNodes,
 } from '@archlens/core/layout';
 import type { LayoutEngineId, LayoutRegistryPort } from '../../../core';
@@ -14,10 +15,11 @@ import { getAbsoluteNodePosition, getNodeDimensions, type BlueprintRFNode } from
 
 export { getAbsoluteNodePosition };
 
-/** Run automatic layout on load unless every node already has saved coordinates. */
+/** Run automatic layout on load unless every node already has a spread layout. */
 export function shouldAutoLayoutOnLoad(schema: SystemSchema): boolean {
   if (schema.nodes.length === 0) return false;
-  return !hasCompleteSavedLayout(schema.nodes);
+  if (!hasCompleteSavedLayout(schema.nodes)) return true;
+  return positionsAreStacked(schema.nodes);
 }
 
 export async function layoutGroupedDomainNodes(
@@ -53,7 +55,15 @@ export async function layoutGroupedDomainNodes(
     };
   });
 
-  const positions = await computeClientLayout(layoutEngine, layoutInput, topEdges, registry);
+  const keep = new Map<string, { x: number; y: number }>();
+  for (const node of layoutTopLevel) {
+    const pos = getNodePosition(node);
+    if (pos) keep.set(node.entityRef, pos);
+  }
+
+  const positions = await computeClientLayout(layoutEngine, layoutInput, topEdges, registry, {
+    keep,
+  });
 
   const laidOut = prepared.map(n => {
     if (n.parentEntityRef || n.external) return n;

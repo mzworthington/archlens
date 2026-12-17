@@ -21,6 +21,7 @@ import {
   NO_CHANGES_COPY,
   readableBlueprint,
   safeBlueprintsFolder,
+  sameEditorPath,
   TELL_US_COPY,
   TRUST_COPY,
   validEntityRef,
@@ -162,6 +163,58 @@ export function pathsForScan(
       : normalized;
     return !gitignore.ignores(relative) && !structural.shouldSkip(relative);
   });
+}
+
+/**
+ * One git checkout is one system. A nested repository stays out of its parent.
+ * `blueprint.config` in that checkout still names systems inside it. It does not
+ * pull a sibling checkout into this one.
+ */
+export async function groupFilesByGitRepo(
+  scanRoot: string,
+  files: readonly string[],
+  hasGitMetadata: (directory: string) => Promise<boolean>
+): Promise<readonly { readonly root: string; readonly files: readonly string[] }[]> {
+  const root = trimTrailingSlashes(scanRoot.replaceAll('\\', '/'));
+  const cache = new Map<string, boolean>();
+  const hasGit = async (directory: string): Promise<boolean> => {
+    const key = trimTrailingSlashes(directory.replaceAll('\\', '/'));
+    const cached = cache.get(key);
+    if (cached !== undefined) return cached;
+    const present = await hasGitMetadata(key);
+    cache.set(key, present);
+    return present;
+  };
+
+  const groups = new Map<string, string[]>();
+  for (const file of files) {
+    const normalized = file.replaceAll('\\', '/');
+    if (!isInsideEditorPath(normalized, root)) continue;
+    const repo = await deepestGitRoot(normalized, root, hasGit);
+    const listed = groups.get(repo);
+    if (listed) listed.push(file);
+    else groups.set(repo, [file]);
+  }
+
+  return [...groups.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([repoRoot, repoFiles]) => ({ root: repoRoot, files: repoFiles }));
+}
+
+async function deepestGitRoot(
+  file: string,
+  scanRoot: string,
+  hasGit: (directory: string) => Promise<boolean>
+): Promise<string> {
+  let directory = file.slice(0, file.lastIndexOf('/'));
+  while (directory.length > 0 && isInsideEditorPath(directory, scanRoot)) {
+    if (await hasGit(directory)) return directory;
+    if (sameEditorPath(directory, scanRoot)) break;
+    const slash = directory.lastIndexOf('/');
+    if (slash <= 0) break;
+    directory = directory.slice(0, slash);
+  }
+  return scanRoot;
 }
 
 /** One system per package or folder. Files inside it stay off the context map. */

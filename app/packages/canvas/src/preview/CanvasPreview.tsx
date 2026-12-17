@@ -145,6 +145,7 @@ export function CanvasPreview({
   const pendingFocusEntityRef = useRef<string | null>(null);
   const seenRef = useRef<string | null>(null);
   const lastBlueprintsRef = useRef<readonly PreviewBlueprint[] | null>(null);
+  const lastCatalogYaml = useRef<string | null>(null);
 
   if (seenRef.current !== yaml) {
     seenRef.current = yaml;
@@ -192,6 +193,10 @@ export function CanvasPreview({
     return useBlueprintStore.subscribe(state => {
       if (state.selectedNodeId === previous) return;
       previous = state.selectedNodeId;
+      if (!state.selectedNodeId) {
+        extensionHost()?.postMessage({ type: 'selection' });
+        return;
+      }
       const node = state.nodes.find(item => item.id === state.selectedNodeId);
       const entityRef = node?.data?.entityRef;
       if (typeof entityRef !== 'string' || entityRef.length === 0) return;
@@ -318,9 +323,10 @@ export function CanvasPreview({
       pending.clear();
     };
   }, []);
-  if (lastBlueprintsRef.current !== blueprints && blueprints.length > 0) {
+  if (lastBlueprintsRef.current !== blueprints || lastCatalogYaml.current !== yaml) {
     lastBlueprintsRef.current = blueprints;
-    const loaded = blueprints.flatMap(file => {
+    lastCatalogYaml.current = yaml;
+    const catalogSources = blueprints.flatMap(file => {
       try {
         const schema = parseSchemaFromYaml(file.content);
         return [{ path: file.name, name: schema.name || file.name, schema }];
@@ -328,21 +334,39 @@ export function CanvasPreview({
         return [];
       }
     });
+    let active: { path: string; name: string; schema: ReturnType<typeof parseSchemaFromYaml> }[] =
+      [];
+    try {
+      const schema = parseSchemaFromYaml(yaml);
+      const match = catalogSources.find(
+        file => file.schema.entityRef === schema.entityRef && file.schema.level === schema.level
+      );
+      active = match ? [match] : [{ path: 'active.yaml', name: schema.name || 'active', schema }];
+    } catch {
+      active = [];
+    }
+    const catalogFiles =
+      active[0] &&
+      !catalogSources.some(
+        file =>
+          file.schema.entityRef === active[0]?.schema.entityRef &&
+          file.schema.level === active[0]?.schema.level
+      )
+        ? [...catalogSources, active[0]]
+        : catalogSources;
     useBlueprintStore.setState({
-      loadedSystems: loaded,
+      loadedSystems: active,
       workspaceCatalog: buildWorkspaceCatalog(
-        loaded.map(file => ({ path: file.path, schema: file.schema }))
+        catalogFiles.map(file => ({ path: file.path, schema: file.schema }))
       ),
     });
   }
   const seenHotspots = useRef<boolean | null>(null);
-  if (seenHotspots.current === null) {
-    seenHotspots.current = hotspots;
-    if (useBlueprintStore.getState().showHotspotHeatmap !== hotspots) {
-      useBlueprintStore.setState({ showHotspotHeatmap: hotspots });
-    }
-  }
   useEffect(() => {
+    if (seenHotspots.current === null) {
+      seenHotspots.current = hotspots;
+      return;
+    }
     if (seenHotspots.current === hotspots) return;
     seenHotspots.current = hotspots;
     useBlueprintStore.setState({ showHotspotHeatmap: hotspots });

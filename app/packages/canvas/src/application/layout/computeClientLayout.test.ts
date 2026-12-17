@@ -83,6 +83,33 @@ describe('computeClientLayout', () => {
     expect(positions.get('a')).toEqual({ x: 40, y: 40 });
   });
 
+  it('keeps a spread layout when the engine throws', async () => {
+    const engine = fakeEngine(async () => {
+      throw new Error('Not possible to find intersection inside of the rectangle');
+    });
+    const keep = new Map([
+      ['a', { x: 40, y: 40 }],
+      ['b', { x: 400, y: 40 }],
+      ['c', { x: 40, y: 420 }],
+    ]);
+
+    const positions = await computeClientLayout(
+      'dagre',
+      nodes(['a', 'b', 'c']),
+      edges([
+        ['a', 'b'],
+        ['b', 'c'],
+        ['c', 'a'],
+      ]),
+      registryWith(engine),
+      { keep }
+    );
+
+    expect(positions.get('a')).toEqual({ x: 40, y: 40 });
+    expect(positions.get('b')).toEqual({ x: 400, y: 40 });
+    expect(positions.get('c')).toEqual({ x: 40, y: 420 });
+  });
+
   it('lays the graph out as a grid when the engine throws', async () => {
     const engine = fakeEngine(async () => {
       throw new Error('Not possible to find intersection inside of the rectangle');
