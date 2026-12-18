@@ -14,19 +14,24 @@ The panel is a read-only preview. Each card is a system found in the trusted fol
 
 ## TraceLens
 
-Select a system. TraceLens reads that system.
+Select a system. TraceLens reads that system. The left panel is the trend dashboard. The right panel is the same view, opened onto the metrics for that system.
 
-![TraceLens trend cards for hotspot score, churn, authors, and complexity](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-tracelens.png)
+<table>
+<tr>
+<td valign="top" width="50%">
+<img alt="TraceLens trend cards for hotspot score, churn, authors, and complexity" src="https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-tracelens.png" width="280">
+</td>
+<td valign="top" width="50%">
+<img alt="TraceLens metrics for complexity, source lines, churn, authors, and ownership" src="https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-heuristics.png" width="280">
+</td>
+</tr>
+</table>
 
 The header says what the panel is for: complexity from the source, and recent git history for hotspots, knowledge silos, and files that change together. **Hotspot score** is this week's complexity multiplied by this week's churn. It is not a history of earlier scans. **Churn** is the weekly commit count, oldest week on the left. **Authors** and **Complexity** show how the files under that system spread across people and across branching.
 
 Those git cards stay empty until `archlens.forensics.enabled` is on and you generate again. A folder with no commits has no hotspot history.
 
 ## The numbers on a system
-
-![TraceLens metrics for complexity, source lines, churn, authors, and ownership](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-heuristics.png)
-
-This is the same TraceLens view, opened onto the metrics for the selected system.
 
 - **complexity** is branching in the syntax tree. A higher number is a harder review.
 - **sloc** is source lines, excluding blanks and comments.
