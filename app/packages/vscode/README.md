@@ -6,6 +6,8 @@ See the architecture of the repository you already have open. ArchLens reads the
 
 ![TraceLens for the selected system](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-tracelens.png)
 
+![Heuristics for the selected system](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-heuristics.png)
+
 ![ArchLens commands](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-commands.png)
 
 ![ArchLens settings](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-settings.png)
