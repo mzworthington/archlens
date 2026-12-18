@@ -95,6 +95,7 @@ function ConnectionCard({
           <option value="publish-subscribe">Pub/Sub (Async)</option>
           <option value="read-write">Read/Write</option>
           <option value="provisions">Provisions (IaC → infra)</option>
+          <option value="implements">Implements</option>
         </select>
         <input
           type="text"

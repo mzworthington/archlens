@@ -101,6 +101,7 @@ describe('countCyclomaticComplexity', () => {
       'method_declaration',
       'constructor_declaration',
     ]);
+    expect([...FUNCTION_ROOT_TYPES.kotlin]).toEqual(['function_declaration']);
     expect([...FUNCTION_ROOT_TYPES.c_sharp]).toEqual([
       'method_declaration',
       'constructor_declaration',

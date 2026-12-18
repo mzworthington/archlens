@@ -1,4 +1,11 @@
-import { Project, SyntaxKind, ImportDeclaration, NewExpression, CallExpression } from 'ts-morph';
+import {
+  Project,
+  SyntaxKind,
+  ImportDeclaration,
+  NewExpression,
+  CallExpression,
+  type SourceFile,
+} from 'ts-morph';
 import * as path from 'path';
 import * as fs from 'fs';
 import type { CodebaseParserPort } from '@archlens/analysis/ports';
@@ -7,6 +14,22 @@ import type { AnalysisOptions } from '@archlens/analysis/options';
 import { isTestSourcePath } from '@archlens/analysis/test-path';
 import { createSourcePathFilter } from '../pathFilter/sourcePathFilter';
 import { throwIfAborted } from '@archlens/analysis/cancellation';
+
+function simpleTypeName(raw: string): string {
+  const withoutGenerics = raw.split('<')[0]?.trim() ?? '';
+  return withoutGenerics.slice(withoutGenerics.lastIndexOf('.') + 1);
+}
+
+function collectImplementedBaseTypes(sourceFile: SourceFile): string[] {
+  const baseTypes: string[] = [];
+  for (const cls of sourceFile.getClasses()) {
+    for (const impl of cls.getImplements()) {
+      const name = simpleTypeName(impl.getExpression().getText());
+      if (name) baseTypes.push(name);
+    }
+  }
+  return baseTypes;
+}
 
 export class TsMorphParserAdapter implements CodebaseParserPort {
   constructor(
@@ -64,6 +87,11 @@ export class TsMorphParserAdapter implements CodebaseParserPort {
         .getDescendantsOfKind(SyntaxKind.CallExpression)
         .map((callExpr: CallExpression) => callExpr.getExpression().getText());
 
+      const declaredInterfaces = sourceFile
+        .getInterfaces()
+        .map(iface => iface.getName())
+        .filter((name): name is string => Boolean(name));
+
       result.push({
         filePath,
         relativePath,
@@ -74,6 +102,9 @@ export class TsMorphParserAdapter implements CodebaseParserPort {
         newExpressions,
         callExpressions,
         namespaces: [],
+        declaredTypes: [...declaredInterfaces],
+        declaredInterfaces,
+        baseTypes: collectImplementedBaseTypes(sourceFile),
       });
     }
 

@@ -157,6 +157,13 @@ export const nodeTypeConfigs: Record<NodeType, BlueprintNodeTypeConfig> = {
     bg: 'rgba(99, 102, 241, 0.08)',
     border: 'rgba(99, 102, 241, 0.3)',
   },
+  interface: {
+    label: 'Interface',
+    icon: Code,
+    color: '#818cf8',
+    bg: 'rgba(129, 140, 248, 0.08)',
+    border: 'rgba(129, 140, 248, 0.3)',
+  },
   container: {
     label: 'Container',
     icon: Layers,

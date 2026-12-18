@@ -6,7 +6,19 @@ export interface ParsedGlobPattern {
   extensions: string[];
 }
 
-const DEFAULT_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.py', '.go', '.java', '.cs', '.rs'];
+const DEFAULT_EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.py',
+  '.go',
+  '.java',
+  '.kt',
+  '.kts',
+  '.cs',
+  '.rs',
+];
 
 function isExtensionChar(code: number): boolean {
   const isNum = code >= 48 && code <= 57;

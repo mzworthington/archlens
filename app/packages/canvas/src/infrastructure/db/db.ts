@@ -47,6 +47,7 @@ const DEPENDENCY_TYPES: ReadonlySet<string> = new Set([
   'read-write',
   'inter-container',
   'provisions',
+  'implements',
 ]);
 
 function parseC4Level(value: string | undefined): C4Level {

@@ -387,5 +387,86 @@ describe('pythonDependencies', () => {
         })
       );
     });
+
+    it('emits file-level implements when an imported base type is a declared interface', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies } = extractor.extractGraph([
+        {
+          filePath: 'src/orders/catalog_service.py',
+          relativePath: 'src/orders/catalog_service.py',
+          baseName: 'catalog_service',
+          isTestFile: false,
+          imports: [{ moduleSpecifier: 'orders.catalog_port', importedNames: ['CatalogPort'] }],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+          declaredTypes: ['CatalogService'],
+          baseTypes: ['CatalogPort'],
+        },
+        {
+          filePath: 'src/orders/catalog_port.py',
+          relativePath: 'src/orders/catalog_port.py',
+          baseName: 'catalog_port',
+          isTestFile: false,
+          imports: [],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+          declaredTypes: ['CatalogPort'],
+          declaredInterfaces: ['CatalogPort'],
+          baseTypes: ['Protocol'],
+        },
+      ]);
+
+      expect(fileLevelDependencies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: `${parentRef}/orders/orders/catalog_service`,
+            to: `${parentRef}/orders/orders/catalog_port`,
+            type: 'implements',
+            description: 'Implements interface',
+          }),
+        ])
+      );
+    });
+
+    it('does not emit implements for an imported Protocol that is not a class base', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies } = extractor.extractGraph([
+        {
+          filePath: 'src/orders/catalog_service.py',
+          relativePath: 'src/orders/catalog_service.py',
+          baseName: 'catalog_service',
+          isTestFile: false,
+          imports: [{ moduleSpecifier: 'orders.catalog_port', importedNames: ['CatalogPort'] }],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+          declaredTypes: ['CatalogService'],
+          baseTypes: [],
+        },
+        {
+          filePath: 'src/orders/catalog_port.py',
+          relativePath: 'src/orders/catalog_port.py',
+          baseName: 'catalog_port',
+          isTestFile: false,
+          imports: [],
+          newExpressions: [],
+          callExpressions: [],
+          namespaces: [],
+          declaredTypes: ['CatalogPort'],
+          declaredInterfaces: ['CatalogPort'],
+          baseTypes: ['Protocol'],
+        },
+      ]);
+
+      expect(fileLevelDependencies).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: 'implements',
+          }),
+        ])
+      );
+    });
   });
 });

@@ -144,8 +144,8 @@ export function extractRelativeImportsFromTree(ext: string, root: Parser.SyntaxN
       }
     }
 
-    if (ext === '.java' || ext === '.kt') {
-      if (node.type === 'import_declaration') {
+    if (ext === '.java' || ext === '.kt' || ext === '.kts') {
+      if (node.type === 'import_declaration' || node.type === 'import_header') {
         const nameNode = node.descendantsOfType(['scoped_identifier', 'identifier'])[0];
         if (nameNode && isRelativeSpecifier(nameNode.text)) imports.add(nameNode.text);
       }

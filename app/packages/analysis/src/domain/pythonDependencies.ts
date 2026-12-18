@@ -592,6 +592,14 @@ export function extractPythonDependencies(
     roots
   );
   const distributionPackage = sharedPythonDistributionPackage(sourceFiles, roots);
+  const declaredInterfacesByFileRef = new Map<string, Set<string>>();
+  if (filepathToFileEntityRef) {
+    for (const source of sourceFiles) {
+      const ref = filepathToFileEntityRef.get(source.relativePath);
+      if (!ref || !source.declaredInterfaces || source.declaredInterfaces.length === 0) continue;
+      declaredInterfacesByFileRef.set(ref, new Set(source.declaredInterfaces));
+    }
+  }
 
   for (const file of sourceFiles) {
     if (!isPythonSourcePath(file.relativePath)) continue;
@@ -609,6 +617,7 @@ export function extractPythonDependencies(
     if (!fromComponent) continue;
 
     const fromFileRef = filepathToFileEntityRef?.get(file.relativePath);
+    const sourceBaseTypes = new Set<string>(file.baseTypes ?? []);
 
     for (const imp of file.imports) {
       for (const target of resolvePythonImportTargets(file.relativePath, imp, moduleIndex, roots)) {
@@ -626,6 +635,24 @@ export function extractPythonDependencies(
             type: edge.type,
             description: edge.description,
           });
+          const targetInterfaces = declaredInterfacesByFileRef.get(toFileRef);
+          if (targetInterfaces) {
+            let implementsInterface = false;
+            for (const base of sourceBaseTypes) {
+              if (targetInterfaces.has(base)) {
+                implementsInterface = true;
+                break;
+              }
+            }
+            if (implementsInterface) {
+              pushUniqueDependency(fileLevelDependencies, {
+                from: fromFileRef,
+                to: toFileRef,
+                type: 'implements',
+                description: 'Implements interface',
+              });
+            }
+          }
         }
 
         if (fromComponent.entityRef === toComponent.entityRef) continue;

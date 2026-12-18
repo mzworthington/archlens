@@ -51,6 +51,7 @@ const COGNITIVE_INCREMENT_TYPES: Record<CyclomaticLanguage, readonly string[]> =
     'switch_label',
     'ternary_expression',
   ],
+  kotlin: ['if_expression', 'for_statement', 'while_statement', 'catch_block', 'when_entry'],
   c_sharp: [
     'if_statement',
     'for_statement',

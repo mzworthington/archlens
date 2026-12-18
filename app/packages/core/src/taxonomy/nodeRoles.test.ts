@@ -22,6 +22,7 @@ const ALL_NODE_TYPES: NodeType[] = [
   'rest-api',
   'gateway-api',
   'background-worker',
+  'interface',
   'group',
 ];
 

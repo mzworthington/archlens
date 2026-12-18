@@ -136,7 +136,7 @@ export function extractRelativeImports(relativePath: string, text: string): stri
     return [...imports];
   }
 
-  if (ext === '.java') {
+  if (ext === '.java' || ext === '.kt' || ext === '.kts') {
     return extractJavaRelativeImports(text);
   }
 

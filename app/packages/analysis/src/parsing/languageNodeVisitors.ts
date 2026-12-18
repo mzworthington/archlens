@@ -8,6 +8,8 @@ export interface AstExtractionCollectors {
   callExpressions: string[];
   namespaces: string[];
   declaredTypes: string[];
+  declaredInterfaces: string[];
+  baseTypes: string[];
   referencedTypes: string[];
   declaredExtensionMethods: string[];
 }
@@ -56,7 +58,39 @@ function visitTsJsNode(node: Parser.SyntaxNode, out: AstExtractionCollectors): v
       }
       return;
     }
+    case 'interface_declaration': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode?.text) {
+        out.declaredTypes.push(nameNode.text);
+        out.declaredInterfaces.push(nameNode.text);
+      }
+      return;
+    }
+    case 'implements_clause': {
+      for (const child of node.namedChildren) {
+        const withoutGenerics = child.text.split('<')[0]?.trim() ?? '';
+        const simpleName = withoutGenerics.slice(withoutGenerics.lastIndexOf('.') + 1);
+        if (simpleName) {
+          out.baseTypes.push(simpleName);
+        }
+      }
+      return;
+    }
   }
+}
+
+const PYTHON_INTERFACE_BASES = new Set(['ABC', 'ABCMeta', 'Protocol']);
+
+function pythonSimpleTypeName(raw: string): string {
+  const withoutGenerics = raw.split('[')[0]?.trim() ?? '';
+  return withoutGenerics.slice(withoutGenerics.lastIndexOf('.') + 1);
+}
+
+function pythonSuperclassSimpleName(child: Parser.SyntaxNode): string | undefined {
+  const raw =
+    child.type === 'keyword_argument' ? child.childForFieldName('value')?.text : child.text;
+  if (!raw) return undefined;
+  return pythonSimpleTypeName(raw) || undefined;
 }
 
 function visitPythonNode(node: Parser.SyntaxNode, out: AstExtractionCollectors): void {
@@ -98,6 +132,27 @@ function visitPythonNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
       }
       return;
     }
+    case 'class_definition': {
+      const nameNode = node.childForFieldName('name');
+      const className = nameNode?.text;
+      if (className) {
+        out.declaredTypes.push(className);
+      }
+      const superclasses = node.childForFieldName('superclasses');
+      if (!superclasses) return;
+      const bases: string[] = [];
+      for (const child of superclasses.namedChildren) {
+        const simpleName = pythonSuperclassSimpleName(child);
+        if (simpleName) {
+          bases.push(simpleName);
+          out.baseTypes.push(simpleName);
+        }
+      }
+      if (className && bases.some(base => PYTHON_INTERFACE_BASES.has(base))) {
+        out.declaredInterfaces.push(className);
+      }
+      return;
+    }
   }
 }
 
@@ -125,6 +180,11 @@ function collectCSharpBaseTypes(node: Parser.SyntaxNode, out: AstExtractionColle
     ) {
       out.newExpressions.push({ className: baseNode.text });
       addCSharpTypeRef(baseNode.text, out);
+      const withoutGenerics = baseNode.text.split('<')[0]?.trim() ?? '';
+      const simpleName = withoutGenerics.slice(withoutGenerics.lastIndexOf('.') + 1);
+      if (simpleName) {
+        out.baseTypes.push(simpleName);
+      }
     }
   }
 }
@@ -150,11 +210,19 @@ function visitCSharpNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
     }
     case 'class_declaration':
     case 'struct_declaration':
-    case 'record_declaration':
+    case 'record_declaration': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode?.text) {
+        out.declaredTypes.push(nameNode.text);
+      }
+      collectCSharpBaseTypes(node, out);
+      return;
+    }
     case 'interface_declaration': {
       const nameNode = node.childForFieldName('name');
       if (nameNode?.text) {
         out.declaredTypes.push(nameNode.text);
+        out.declaredInterfaces.push(nameNode.text);
       }
       collectCSharpBaseTypes(node, out);
       return;
@@ -216,6 +284,10 @@ function visitCSharpNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
       }
       return;
     }
+    case 'type_constraint': {
+      addCSharpTypeRef(node.text, out);
+      return;
+    }
     case 'attribute': {
       const nameNode = node.childForFieldName('name');
       if (nameNode) {
@@ -260,8 +332,85 @@ function visitCSharpNode(node: Parser.SyntaxNode, out: AstExtractionCollectors):
   }
 }
 
+function javaSimpleTypeName(raw: string): string {
+  const withoutGenerics = raw.split('<')[0]?.trim() ?? '';
+  if (!withoutGenerics) return '';
+  return withoutGenerics.slice(withoutGenerics.lastIndexOf('.') + 1);
+}
+
+function recordJavaHeritageClause(clause: Parser.SyntaxNode, out: AstExtractionCollectors): void {
+  const chunks =
+    clause.namedChildCount > 0
+      ? clause.namedChildren.map(child => child.text)
+      : [clause.text.replace(/^(extends|implements)\s+/u, '')];
+  for (const chunk of chunks) {
+    for (const part of chunk.split(',')) {
+      const simpleName = javaSimpleTypeName(part);
+      if (!simpleName) continue;
+      out.baseTypes.push(simpleName);
+      out.referencedTypes.push(simpleName);
+    }
+  }
+}
+
+function collectJavaHeritageTypes(node: Parser.SyntaxNode, out: AstExtractionCollectors): void {
+  const seen = new Set<number>();
+  const clauses = [
+    node.childForFieldName('superclass'),
+    node.childForFieldName('interfaces'),
+    node.childForFieldName('extends'),
+    ...node.namedChildren.filter(
+      child =>
+        child.type === 'superclass' ||
+        child.type === 'super_interfaces' ||
+        child.type === 'extends_interfaces'
+    ),
+  ];
+  for (const clause of clauses) {
+    if (!clause || seen.has(clause.id)) continue;
+    seen.add(clause.id);
+    recordJavaHeritageClause(clause, out);
+  }
+}
+
+function kotlinIdentifierText(node: Parser.SyntaxNode): string | undefined {
+  return node.descendantsOfType('identifier')[0]?.text;
+}
+
+function recordKotlinClassDeclaration(node: Parser.SyntaxNode, out: AstExtractionCollectors): void {
+  const nameNode = node.children.find(child => child.type === 'type_identifier');
+  const name = nameNode?.text;
+  if (name) {
+    out.declaredTypes.push(name);
+    if (node.children.some(child => child.type === 'interface')) {
+      out.declaredInterfaces.push(name);
+    }
+  }
+  for (const child of node.children) {
+    if (child.type !== 'delegation_specifier') continue;
+    const baseName = child.descendantsOfType('type_identifier')[0]?.text;
+    if (baseName) {
+      out.baseTypes.push(baseName);
+    }
+  }
+}
+
 function visitJavaKotlinNode(node: Parser.SyntaxNode, out: AstExtractionCollectors): void {
   switch (node.type) {
+    case 'package_header': {
+      const name = kotlinIdentifierText(node);
+      if (name) {
+        out.namespaces.push(name);
+      }
+      return;
+    }
+    case 'import_header': {
+      const name = kotlinIdentifierText(node);
+      if (name) {
+        out.imports.push({ moduleSpecifier: name });
+      }
+      return;
+    }
     case 'import_declaration': {
       const nameNode = node.descendantsOfType(['scoped_identifier', 'identifier'])[0];
       if (nameNode) {
@@ -291,6 +440,25 @@ function visitJavaKotlinNode(node: Parser.SyntaxNode, out: AstExtractionCollecto
       if (nameNode) {
         out.namespaces.push(nameNode.text);
       }
+      return;
+    }
+    case 'class_declaration': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode?.text) {
+        out.declaredTypes.push(nameNode.text);
+        collectJavaHeritageTypes(node, out);
+        return;
+      }
+      recordKotlinClassDeclaration(node, out);
+      return;
+    }
+    case 'interface_declaration': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode?.text) {
+        out.declaredTypes.push(nameNode.text);
+        out.declaredInterfaces.push(nameNode.text);
+      }
+      collectJavaHeritageTypes(node, out);
       return;
     }
   }
@@ -324,7 +492,28 @@ function visitGoNode(node: Parser.SyntaxNode, out: AstExtractionCollectors): voi
       }
       return;
     }
+    case 'type_spec': {
+      const nameNode = node.childForFieldName('name');
+      const typeNode = node.childForFieldName('type');
+      if (!nameNode?.text) return;
+      out.declaredTypes.push(nameNode.text);
+      if (goTypeIsInterface(typeNode)) {
+        out.declaredInterfaces.push(nameNode.text);
+      }
+      return;
+    }
   }
+}
+
+function goTypeIsInterface(typeNode: Parser.SyntaxNode | null): boolean {
+  if (!typeNode) return false;
+  if (typeNode.type === 'interface_type') return true;
+  if (typeNode.type === 'type_elem') {
+    for (let i = 0; i < typeNode.namedChildCount; i++) {
+      if (goTypeIsInterface(typeNode.namedChild(i))) return true;
+    }
+  }
+  return false;
 }
 
 function visitRustNode(node: Parser.SyntaxNode, out: AstExtractionCollectors): void {
@@ -362,6 +551,24 @@ function visitRustNode(node: Parser.SyntaxNode, out: AstExtractionCollectors): v
       }
       return;
     }
+    case 'trait_item': {
+      const nameNode = node.childForFieldName('name');
+      if (nameNode?.text) {
+        out.declaredTypes.push(nameNode.text);
+        out.declaredInterfaces.push(nameNode.text);
+      }
+      return;
+    }
+    case 'impl_item': {
+      const traitNode = node.childForFieldName('trait');
+      if (!traitNode) return;
+      const withoutGenerics = traitNode.text.split('<')[0]?.trim() ?? '';
+      const simpleName = withoutGenerics.slice(withoutGenerics.lastIndexOf('::') + 1);
+      if (simpleName) {
+        out.baseTypes.push(simpleName);
+      }
+      return;
+    }
   }
 }
 
@@ -374,6 +581,7 @@ const VISITORS_BY_EXTENSION: Readonly<Record<string, LanguageAstVisitor>> = {
   '.cs': visitCSharpNode,
   '.java': visitJavaKotlinNode,
   '.kt': visitJavaKotlinNode,
+  '.kts': visitJavaKotlinNode,
   '.go': visitGoNode,
   '.rs': visitRustNode,
 };

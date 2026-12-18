@@ -8,6 +8,8 @@ const DEFAULT_SOURCE_EXTENSIONS = [
   '.py',
   '.go',
   '.java',
+  '.kt',
+  '.kts',
   '.cs',
   '.rs',
 ];

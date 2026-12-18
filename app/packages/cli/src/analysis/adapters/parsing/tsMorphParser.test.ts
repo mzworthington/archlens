@@ -93,4 +93,40 @@ export { parseIacBatchToSchema } from './rules/iacImport';`,
       './rules/iacImport',
     ]);
   });
+
+  it('records TypeScript interface declarations on declaredInterfaces', async () => {
+    const ifaceDir = path.join(tempDir, 'iface');
+    fs.mkdirSync(ifaceDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(ifaceDir, 'ICatalogService.ts'),
+      `export interface ICatalogService {
+  getCatalog(): Promise<string[]>;
+}
+`,
+      'utf8'
+    );
+
+    const results = await parser.parseSourceFiles(`${relativePattern}/iface/**/*.ts`);
+    const parsed = results.find(f => f.baseName === 'ICatalogService');
+    expect(parsed).toBeDefined();
+    expect(parsed!.declaredTypes).toContain('ICatalogService');
+    expect(parsed!.declaredInterfaces).toContain('ICatalogService');
+  });
+
+  it('records ts-morph class implements type names as simple base types', async () => {
+    const implDir = path.join(tempDir, 'implements');
+    fs.mkdirSync(implDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(implDir, 'CatalogService.ts'),
+      `export class CatalogService implements ICatalogService, ILogger {}
+`,
+      'utf8'
+    );
+
+    const results = await parser.parseSourceFiles(`${relativePattern}/implements/**/*.ts`);
+    const parsed = results.find(f => f.baseName === 'CatalogService');
+    expect(parsed).toBeDefined();
+    expect(parsed!.baseTypes).toEqual(expect.arrayContaining(['ICatalogService', 'ILogger']));
+    expect(parsed!.declaredInterfaces ?? []).not.toContain('ICatalogService');
+  });
 });

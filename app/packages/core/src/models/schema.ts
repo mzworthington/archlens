@@ -22,6 +22,7 @@ export type NodeType =
   | 'rest-api'
   | 'gateway-api'
   | 'background-worker'
+  | 'interface'
   | 'group';
 
 export interface NodeResilience {
@@ -105,7 +106,9 @@ export type DependencyType =
   | 'read-write'
   | 'inter-container'
   /** IaC declaration → provisioned cloud resource (not a runtime call). */
-  | 'provisions';
+  | 'provisions'
+  /** Type implements an interface contract. */
+  | 'implements';
 
 export interface SystemDependency {
   from: EntityRef;

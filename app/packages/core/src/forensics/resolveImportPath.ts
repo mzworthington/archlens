@@ -10,6 +10,8 @@ const SOURCE_EXTENSIONS = [
   '.py',
   '.go',
   '.java',
+  '.kt',
+  '.kts',
   '.cs',
   '.rs',
 ];

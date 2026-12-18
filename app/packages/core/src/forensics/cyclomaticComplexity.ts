@@ -18,6 +18,7 @@ export const FUNCTION_ROOT_TYPES: Record<CyclomaticLanguage, ReadonlySet<string>
   python: new Set(['function_definition']),
   go: new Set(['function_declaration', 'method_declaration']),
   java: new Set(['method_declaration', 'constructor_declaration']),
+  kotlin: new Set(['function_declaration']),
   c_sharp: new Set([
     'method_declaration',
     'constructor_declaration',
@@ -59,6 +60,14 @@ const GO_DECISION_TYPES = new Set([
   'while_statement',
   'expression_case',
   'comm_case',
+]);
+
+const KOTLIN_DECISION_TYPES = new Set([
+  'if_expression',
+  'while_statement',
+  'for_statement',
+  'catch_block',
+  'when_entry',
 ]);
 
 const JAVA_DECISION_TYPES = new Set([
@@ -113,6 +122,12 @@ function incrementForLanguage(language: CyclomaticLanguage, node: CyclomaticAstN
     case 'java':
       if (JAVA_DECISION_TYPES.has(node.type)) return 1;
       if (isLogicalBinary(node)) return 1;
+      return 0;
+    case 'kotlin':
+      if (KOTLIN_DECISION_TYPES.has(node.type)) return 1;
+      if (node.type === 'conjunction_expression' || node.type === 'disjunction_expression') {
+        return 1;
+      }
       return 0;
     case 'c_sharp':
       if (CSHARP_DECISION_TYPES.has(node.type)) return 1;

@@ -7,6 +7,7 @@ import csharpHighlights from './queries/c-sharp.scm?raw';
 import goHighlights from './queries/go.scm?raw';
 import hclHighlights from './queries/hcl.scm?raw';
 import javaHighlights from './queries/java.scm?raw';
+import kotlinHighlights from './queries/kotlin.scm?raw';
 import javascriptHighlights from './queries/javascript.scm?raw';
 import pythonHighlights from './queries/python.scm?raw';
 import rustHighlights from './queries/rust.scm?raw';
@@ -21,6 +22,7 @@ const HIGHLIGHT_QUERIES: Record<TreeSitterWasmLanguage, string> = {
   python: pythonHighlights,
   go: goHighlights,
   java: javaHighlights,
+  kotlin: kotlinHighlights,
   c_sharp: csharpHighlights,
   rust: rustHighlights,
   terraform: hclHighlights,

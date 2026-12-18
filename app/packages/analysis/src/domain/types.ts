@@ -21,6 +21,10 @@ export interface ParsedSourceFile {
   namespaces?: string[];
   /** Type names declared in this file (e.g. C# classes, interfaces, structs, records, enums). */
   declaredTypes?: string[];
+  /** Interface names declared in this file. */
+  declaredInterfaces?: string[];
+  /** Base type names from class/interface inheritance or implementation clauses. */
+  baseTypes?: string[];
   /** Referenced type/symbol names (e.g. C# parameter types, fields, generics, base types, static access). */
   referencedTypes?: string[];
   /** Extension method names declared in this file (e.g. C# `this` parameter methods). */

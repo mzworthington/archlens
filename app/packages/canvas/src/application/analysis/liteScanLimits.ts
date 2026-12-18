@@ -20,6 +20,8 @@ const LITE_SCAN_EXTENSIONS = new Set([
   '.py',
   '.go',
   '.java',
+  '.kt',
+  '.kts',
   '.cs',
   '.rs',
 ]);

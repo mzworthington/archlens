@@ -176,6 +176,7 @@ export function extractCSharpDependencies(
     componentId: string;
     fileEntityRef?: string;
     declaredTypes: Set<string>;
+    declaredInterfaces: Set<string>;
     declaredExtensionMethods: Set<string>;
   };
 
@@ -189,9 +190,7 @@ export function extractCSharpDependencies(
     if (file.baseName === 'GlobalUsings') {
       const globals = globalUsingsByContainer.get(containerId) ?? new Set<string>();
       for (const imp of file.imports) {
-        if (!isFrameworkNamespace(imp.moduleSpecifier)) {
-          globals.add(imp.moduleSpecifier);
-        }
+        globals.add(imp.moduleSpecifier);
       }
       globalUsingsByContainer.set(containerId, globals);
       continue;
@@ -209,6 +208,7 @@ export function extractCSharpDependencies(
       componentId: componentIdentity.componentId,
       fileEntityRef: filepathToFileEntityRef?.get(file.relativePath),
       declaredTypes,
+      declaredInterfaces: new Set<string>(file.declaredInterfaces ?? []),
       declaredExtensionMethods: new Set<string>(file.declaredExtensionMethods ?? []),
     };
 
@@ -237,7 +237,7 @@ export function extractCSharpDependencies(
     return { referencedTypes, calledMethods };
   };
 
-  const hasSetIntersection = (a: Set<string>, b: Set<string>): boolean => {
+  const hasSetIntersection = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => {
     for (const item of b) {
       if (a.has(item)) return true;
     }
@@ -256,21 +256,40 @@ export function extractCSharpDependencies(
     fromContainerId: string,
     fromComponent: SystemNode,
     fromFileRef: string | undefined,
-    target: { containerId: string; componentId: string; fileEntityRef?: string }
+    target: {
+      containerId: string;
+      componentId: string;
+      fileEntityRef?: string;
+      declaredInterfaces?: ReadonlySet<string>;
+    },
+    sourceBaseTypes: ReadonlySet<string>,
+    referencedTypes: ReadonlySet<string>
   ) => {
     const toComponent = componentNodesMap.get(
       componentMapKey(target.containerId, target.componentId)
     );
     if (!toComponent) return;
 
-    const edge = dependencyTypeForTarget(toComponent);
+    const implementsInterface =
+      target.declaredInterfaces !== undefined &&
+      hasSetIntersection(sourceBaseTypes, target.declaredInterfaces);
+    const usesDeclaredInterface =
+      !implementsInterface &&
+      target.declaredInterfaces !== undefined &&
+      hasSetIntersection(referencedTypes, target.declaredInterfaces);
+    const folderEdge = implementsInterface
+      ? { type: 'implements' as const, description: 'Implements interface' }
+      : dependencyTypeForTarget(toComponent);
+    const fileEdge = usesDeclaredInterface
+      ? { type: 'direct-call' as const, description: 'Calls module / service' }
+      : folderEdge;
     const toFileRef = target.fileEntityRef ?? toComponent.entityRef;
     if (fromFileRef && toFileRef && fromFileRef !== toFileRef) {
       pushUniqueDependency(fileLevelDependencies, {
         from: fromFileRef,
         to: toFileRef,
-        type: edge.type,
-        description: edge.description,
+        type: fileEdge.type,
+        description: fileEdge.description,
       });
     }
 
@@ -278,8 +297,8 @@ export function extractCSharpDependencies(
       pushUniqueDependency(componentDependencies, {
         from: fromComponent.entityRef,
         to: toComponent.entityRef,
-        type: edge.type,
-        description: edge.description,
+        type: folderEdge.type,
+        description: folderEdge.description,
       });
     }
 
@@ -303,11 +322,31 @@ export function extractCSharpDependencies(
 
     const fromFileRef = filepathToFileEntityRef?.get(file.relativePath);
     const { referencedTypes, calledMethods } = buildReferencedSymbolSets(file);
+    const sourceBaseTypes = new Set<string>(file.baseTypes ?? []);
 
     const resolveNamespaceImport = (namespace: string, allowUnmatchedComponentEdge: boolean) => {
-      if (isFrameworkNamespace(namespace)) return;
-
       const exactTargets = filesByNamespace.get(namespace);
+      if (isFrameworkNamespace(namespace)) {
+        if (exactTargets && exactTargets.length > 0) {
+          const matched = exactTargets.filter(
+            target =>
+              target.relativePath !== file.relativePath &&
+              matchesTargetFile(referencedTypes, calledMethods, target)
+          );
+          for (const target of matched) {
+            emitTargetEdges(
+              fromContainerId,
+              fromComponent,
+              fromFileRef,
+              target,
+              sourceBaseTypes,
+              referencedTypes
+            );
+          }
+        }
+        return;
+      }
+
       if (exactTargets && exactTargets.length > 0) {
         const matched = exactTargets.filter(
           target =>
@@ -316,17 +355,38 @@ export function extractCSharpDependencies(
         );
         if (matched.length > 0) {
           for (const target of matched) {
-            emitTargetEdges(fromContainerId, fromComponent, fromFileRef, target);
+            emitTargetEdges(
+              fromContainerId,
+              fromComponent,
+              fromFileRef,
+              target,
+              sourceBaseTypes,
+              referencedTypes
+            );
           }
           return;
         }
         if (allowUnmatchedComponentEdge) {
           if (exactTargets.length === 1 && exactTargets[0]!.relativePath !== file.relativePath) {
-            emitTargetEdges(fromContainerId, fromComponent, fromFileRef, exactTargets[0]!);
+            emitTargetEdges(
+              fromContainerId,
+              fromComponent,
+              fromFileRef,
+              exactTargets[0]!,
+              sourceBaseTypes,
+              referencedTypes
+            );
           } else {
             const firstTarget = exactTargets.find(t => t.relativePath !== file.relativePath);
             if (firstTarget) {
-              emitTargetEdges(fromContainerId, fromComponent, undefined, firstTarget);
+              emitTargetEdges(
+                fromContainerId,
+                fromComponent,
+                undefined,
+                firstTarget,
+                sourceBaseTypes,
+                referencedTypes
+              );
             }
           }
         }
@@ -343,7 +403,14 @@ export function extractCSharpDependencies(
         );
         if (staticTargets.length > 0) {
           for (const target of staticTargets) {
-            emitTargetEdges(fromContainerId, fromComponent, fromFileRef, target);
+            emitTargetEdges(
+              fromContainerId,
+              fromComponent,
+              fromFileRef,
+              target,
+              sourceBaseTypes,
+              referencedTypes
+            );
           }
           return;
         }
@@ -352,7 +419,14 @@ export function extractCSharpDependencies(
       if (allowUnmatchedComponentEdge) {
         const fallback = resolveNamespaceTarget(namespace, namespaceIndex);
         if (fallback) {
-          emitTargetEdges(fromContainerId, fromComponent, undefined, fallback);
+          emitTargetEdges(
+            fromContainerId,
+            fromComponent,
+            undefined,
+            fallback,
+            sourceBaseTypes,
+            referencedTypes
+          );
         }
       }
     };
@@ -369,7 +443,14 @@ export function extractCSharpDependencies(
       for (const peer of filesByNamespace.get(ownNs) ?? []) {
         if (peer.relativePath === file.relativePath) continue;
         if (matchesTargetFile(referencedTypes, calledMethods, peer)) {
-          emitTargetEdges(fromContainerId, fromComponent, fromFileRef, peer);
+          emitTargetEdges(
+            fromContainerId,
+            fromComponent,
+            fromFileRef,
+            peer,
+            sourceBaseTypes,
+            referencedTypes
+          );
         }
       }
     }

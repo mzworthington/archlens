@@ -55,6 +55,33 @@ export class OrderService {
     expect(parsed.isTestFile).toBe(false);
   });
 
+  it('records TypeScript interface declarations separately from classes', async () => {
+    const parsed = await parse(
+      'src/catalog/ICatalogService.ts',
+      `export interface ICatalogService {
+  getCatalog(): Promise<string[]>;
+}
+`,
+      'typescript'
+    );
+
+    expect(parsed.declaredTypes).toContain('ICatalogService');
+    expect(parsed.declaredInterfaces).toContain('ICatalogService');
+  });
+
+  it('records TypeScript class implements_clause type names as simple base types', async () => {
+    const parsed = await parse(
+      'src/catalog/CatalogService.ts',
+      `export class CatalogService implements ICatalogService, ILogger {
+}
+`,
+      'typescript'
+    );
+
+    expect(parsed.baseTypes).toEqual(expect.arrayContaining(['ICatalogService', 'ILogger']));
+    expect(parsed.declaredInterfaces ?? []).not.toContain('ICatalogService');
+  });
+
   it('flags test files from their path', async () => {
     const parsed = await parse(
       'src/domain/orderService.test.ts',
@@ -85,6 +112,63 @@ def build():
     expect(parsed.newExpressions.map(n => n.className)).toContain('Repo');
   });
 
+  it('records Python class names on declaredTypes and simple superclass names on baseTypes', async () => {
+    const parsed = await parse(
+      'app/catalog_service.py',
+      `class CatalogService(CatalogPort):
+    pass
+`,
+      'python'
+    );
+
+    expect(parsed.declaredTypes).toContain('CatalogService');
+    expect(parsed.baseTypes).toContain('CatalogPort');
+    expect(parsed.declaredInterfaces ?? []).not.toContain('CatalogService');
+  });
+
+  it('records Python ABC, ABCMeta, and Protocol subclasses as declared interfaces', async () => {
+    const parsed = await parse(
+      'app/catalog_port.py',
+      `from abc import ABC, ABCMeta
+from typing import Protocol
+
+class CatalogPort(ABC):
+    pass
+
+class PaymentPort(Protocol):
+    pass
+
+class MetaPort(ABCMeta):
+    pass
+`,
+      'python'
+    );
+
+    expect(parsed.declaredTypes).toEqual(
+      expect.arrayContaining(['CatalogPort', 'PaymentPort', 'MetaPort'])
+    );
+    expect(parsed.declaredInterfaces).toEqual(
+      expect.arrayContaining(['CatalogPort', 'PaymentPort', 'MetaPort'])
+    );
+    expect(parsed.baseTypes).toEqual(expect.arrayContaining(['ABC', 'Protocol', 'ABCMeta']));
+  });
+
+  it('records a Python class with metaclass ABCMeta as a declared interface', async () => {
+    const parsed = await parse(
+      'app/legacy_port.py',
+      `from abc import ABCMeta
+
+class LegacyPort(metaclass=ABCMeta):
+    pass
+`,
+      'python'
+    );
+
+    expect(parsed.declaredTypes).toContain('LegacyPort');
+    expect(parsed.declaredInterfaces).toContain('LegacyPort');
+    expect(parsed.baseTypes).toContain('ABCMeta');
+  });
+
   it('extracts Go package clause, imports and exported constructors', async () => {
     const parsed = await parse(
       'internal/server/server.go',
@@ -106,6 +190,41 @@ func New() *http.ServeMux {
     expect(parsed.newExpressions.map(n => n.className)).toContain('http.NewServeMux');
   });
 
+  it('records Go interface type_spec names on declaredTypes and declaredInterfaces', async () => {
+    const parsed = await parse(
+      'internal/catalog/CatalogService.go',
+      `package catalog
+
+type CatalogService interface {
+	Get(id string) string
+}
+`,
+      'go'
+    );
+
+    expect(parsed.declaredTypes).toContain('CatalogService');
+    expect(parsed.declaredInterfaces).toContain('CatalogService');
+  });
+
+  it('records other Go type_spec names on declaredTypes only', async () => {
+    const parsed = await parse(
+      'internal/orders/Order.go',
+      `package orders
+
+type Order struct {
+	ID int
+}
+
+type Quantity int
+`,
+      'go'
+    );
+
+    expect(parsed.declaredTypes).toEqual(expect.arrayContaining(['Order', 'Quantity']));
+    expect(parsed.declaredInterfaces ?? []).not.toContain('Order');
+    expect(parsed.declaredInterfaces ?? []).not.toContain('Quantity');
+  });
+
   it('extracts Java package, imports and object creation', async () => {
     const parsed = await parse(
       'src/main/java/com/acme/OrderService.java',
@@ -123,6 +242,100 @@ public class OrderService {
     expect(parsed.namespaces).toContain('com.acme.orders');
     expect(parsed.imports.map(i => i.moduleSpecifier)).toContain('com.acme.repo.OrderRepository');
     expect(parsed.newExpressions.map(n => n.className)).toContain('OrderRepository');
+  });
+
+  it('records Java interface declarations separately from classes', async () => {
+    const parsed = await parse(
+      'src/main/java/com/acme/catalog/ICatalogService.java',
+      `package com.acme.catalog;
+
+public interface ICatalogService {
+    List<CatalogItem> getCatalog();
+}
+`,
+      'java'
+    );
+
+    expect(parsed.declaredTypes).toContain('ICatalogService');
+    expect(parsed.declaredInterfaces).toContain('ICatalogService');
+  });
+
+  it('does not record Java class declarations as interfaces', async () => {
+    const parsed = await parse(
+      'src/main/java/com/acme/catalog/CatalogService.java',
+      `package com.acme.catalog;
+
+public class CatalogService implements ICatalogService {
+}
+`,
+      'java'
+    );
+
+    expect(parsed.declaredTypes).toContain('CatalogService');
+    expect(parsed.declaredInterfaces ?? []).not.toContain('CatalogService');
+  });
+
+  it('records Java class implements and extends types as simple base types', async () => {
+    const parsed = await parse(
+      'src/main/java/com/acme/catalog/CatalogService.java',
+      `package com.acme.catalog;
+
+public class CatalogService extends BaseService implements ICatalogService, ICloseable<Item> {
+}
+`,
+      'java'
+    );
+
+    expect(parsed.baseTypes).toEqual(
+      expect.arrayContaining(['BaseService', 'ICatalogService', 'ICloseable'])
+    );
+    expect(parsed.referencedTypes).toEqual(
+      expect.arrayContaining(['BaseService', 'ICatalogService', 'ICloseable'])
+    );
+    expect(parsed.declaredInterfaces ?? []).not.toContain('ICatalogService');
+  });
+
+  it('records Java interface extends types as simple base types', async () => {
+    const parsed = await parse(
+      'src/main/java/com/acme/catalog/ICatalogService.java',
+      `package com.acme.catalog;
+
+public interface ICatalogService extends IReadService<Item>, ICloseable {
+}
+`,
+      'java'
+    );
+
+    expect(parsed.baseTypes).toEqual(expect.arrayContaining(['IReadService', 'ICloseable']));
+    expect(parsed.referencedTypes).toEqual(expect.arrayContaining(['IReadService', 'ICloseable']));
+    expect(parsed.declaredInterfaces).toContain('ICatalogService');
+  });
+
+  it('extracts Kotlin package, imports, interface declarations and supertypes', async () => {
+    const parsed = await parse(
+      'src/main/kotlin/com/acme/orders/OrderService.kt',
+      `package com.acme.orders
+
+import com.acme.repo.OrderRepository
+
+interface CatalogService {
+    fun list(): List<String>
+}
+
+class OrderService : CatalogService, OrderRepository by repo {
+    override fun list() = emptyList<String>()
+}
+`,
+      'kotlin'
+    );
+
+    expect(parsed.namespaces).toContain('com.acme.orders');
+    expect(parsed.imports.map(i => i.moduleSpecifier)).toContain('com.acme.repo.OrderRepository');
+    expect(parsed.declaredTypes).toContain('CatalogService');
+    expect(parsed.declaredInterfaces).toContain('CatalogService');
+    expect(parsed.declaredTypes).toContain('OrderService');
+    expect(parsed.declaredInterfaces).not.toContain('OrderService');
+    expect(parsed.baseTypes).toEqual(expect.arrayContaining(['CatalogService', 'OrderRepository']));
   });
 
   it('extracts C# namespace, usings and base types', async () => {
@@ -189,6 +402,56 @@ public class BasketService(IBasketRepository repository, ILogger<BasketService> 
     );
   });
 
+  it('records C# interface declarations separately from classes', async () => {
+    const parsed = await parse(
+      'src/ClientApp/Services/Catalog/ICatalogService.cs',
+      `namespace eShop.ClientApp.Services.Catalog;
+
+public interface ICatalogService
+{
+    Task<IEnumerable<CatalogItem>> GetCatalogAsync();
+}
+`,
+      'c_sharp'
+    );
+
+    expect(parsed.declaredTypes).toContain('ICatalogService');
+    expect(parsed.declaredInterfaces).toContain('ICatalogService');
+  });
+
+  it('does not record C# class declarations as interfaces', async () => {
+    const parsed = await parse(
+      'src/ClientApp/Services/Catalog/CatalogService.cs',
+      `namespace eShop.ClientApp.Services.Catalog;
+
+public class CatalogService : ICatalogService
+{
+}
+`,
+      'c_sharp'
+    );
+
+    expect(parsed.declaredTypes).toContain('CatalogService');
+    expect(parsed.declaredInterfaces ?? []).not.toContain('CatalogService');
+  });
+
+  it('records C# class base types separately from other referenced types', async () => {
+    const parsed = await parse(
+      'src/Basket.API/Repositories/RedisBasketRepository.cs',
+      `namespace eShop.Basket.API.Repositories;
+
+public class RedisBasketRepository : IBasketRepository
+{
+    public CustomerBasket GetBasket(string id) => new();
+}
+`,
+      'c_sharp'
+    );
+
+    expect(parsed.baseTypes).toContain('IBasketRepository');
+    expect(parsed.declaredInterfaces ?? []).not.toContain('IBasketRepository');
+  });
+
   it('extracts C# extension method names from this-parameter methods', async () => {
     const parsed = await parse(
       'src/ClientApp/Extensions/MauiAppBuilderExtensions.cs',
@@ -204,6 +467,30 @@ public static class MauiAppBuilderExtensions
 
     expect(parsed.declaredTypes).toContain('MauiAppBuilderExtensions');
     expect(parsed.declaredExtensionMethods).toContain('AddAppServices');
+  });
+
+  it('records C# type-parameter constraints as referenced types, not base types', async () => {
+    const parsed = await parse(
+      'src/EventBus/EventBusBuilderExtensions.cs',
+      `namespace Microsoft.Extensions.DependencyInjection;
+
+public static class EventBusBuilderExtensions
+{
+    public static IEventBusBuilder AddSubscription<T, TH>(this IEventBusBuilder eventBus)
+        where T : IntegrationEvent
+        where TH : class, IIntegrationEventHandler<T>
+        => eventBus;
+}
+`,
+      'c_sharp'
+    );
+
+    expect(parsed.referencedTypes).toEqual(
+      expect.arrayContaining(['IntegrationEvent', 'IIntegrationEventHandler'])
+    );
+    expect(parsed.baseTypes ?? []).not.toEqual(
+      expect.arrayContaining(['IntegrationEvent', 'IIntegrationEventHandler'])
+    );
   });
 
   it('extracts Rust use declarations, pub use re-exports, mod items, structs, and calls', async () => {
@@ -230,5 +517,37 @@ pub fn build() -> TickerPayload {
     expect(parsed.newExpressions.map(n => n.className)).toContain('AnalyticsSample');
     expect(parsed.callExpressions).toContain('authorize_bearer');
     expect(parsed.callExpressions).toContain('TickerPayload::inactive');
+  });
+
+  it('records Rust trait declarations as declared types and interfaces', async () => {
+    const parsed = await parse(
+      'crates/ticker-worker/src/catalog.rs',
+      `pub trait Catalog {
+    fn get(&self) -> String;
+}
+`,
+      'rust'
+    );
+
+    expect(parsed.declaredTypes).toContain('Catalog');
+    expect(parsed.declaredInterfaces).toContain('Catalog');
+  });
+
+  it('records the trait simple name on baseTypes for impl Trait for Type', async () => {
+    const parsed = await parse(
+      'crates/ticker-worker/src/basket.rs',
+      `pub struct Basket;
+
+impl Catalog for Basket {
+    fn get(&self) -> u32 {
+        1
+    }
+}
+`,
+      'rust'
+    );
+
+    expect(parsed.baseTypes).toContain('Catalog');
+    expect(parsed.declaredInterfaces ?? []).not.toContain('Catalog');
   });
 });

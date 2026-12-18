@@ -153,6 +153,32 @@ public class OrderService {
     expect(file.namespaces).toContain('com.acme.orders');
   });
 
+  it('should parse Kotlin files with the kotlin grammar, not Java node types', async () => {
+    const ktContent = `
+package com.acme.orders
+
+import com.acme.repo.OrderRepository
+
+interface CatalogService {
+    fun list(): List<String>
+}
+
+class OrderService : CatalogService
+`;
+    const ktFile = path.join(tempDir, 'OrderService.kt');
+    fs.writeFileSync(ktFile, ktContent, 'utf8');
+
+    const results = await parser.parseSourceFiles(`${relativePattern}/**/*.kt`);
+    expect(results).toHaveLength(1);
+
+    const file = results[0];
+    expect(file.baseName).toBe('OrderService');
+    expect(file.namespaces).toContain('com.acme.orders');
+    expect(file.imports.map(i => i.moduleSpecifier)).toContain('com.acme.repo.OrderRepository');
+    expect(file.declaredInterfaces).toContain('CatalogService');
+    expect(file.baseTypes).toContain('CatalogService');
+  });
+
   it('should parse imports, package clause and calls from Go files', async () => {
     const goContent = `
 package orders

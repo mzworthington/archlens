@@ -164,6 +164,8 @@ function technologyFor(type: NodeType, file: ParsedSourceFile): string {
       return 'REST Controller / Router';
     case 'cache-store':
       return `${lang} Cache Client`;
+    case 'interface':
+      return `${lang} Interface`;
     default:
       return `${lang} Domain Service`;
   }
@@ -181,6 +183,8 @@ function labelFor(type: NodeType, baseName: string): string {
       return `${baseName} REST Endpoint`;
     case 'cache-store':
       return `${baseName} Cache`;
+    case 'interface':
+      return `${baseName} Interface`;
     default:
       return `${baseName} Service`;
   }
@@ -190,8 +194,25 @@ function labelFor(type: NodeType, baseName: string): string {
  * Classify a parsed source file into a NodeType using language-agnostic markers
  * (imports, constructed types and path/name cues).
  */
+function declaresPrimaryInterface(file: ParsedSourceFile): boolean {
+  const declaredInterfaces = file.declaredInterfaces ?? [];
+  if (declaredInterfaces.length === 0) return false;
+  if (declaredInterfaces.includes(file.baseName)) return true;
+  const declaredTypes = file.declaredTypes ?? [];
+  return declaredTypes.length > 0 && declaredTypes.every(type => declaredInterfaces.includes(type));
+}
+
 export function classifyParsedSource(file: ParsedSourceFile): NodeHydration {
   const pathName = pathAndNameHaystack(file);
+
+  if (declaresPrimaryInterface(file)) {
+    return {
+      type: 'interface',
+      label: labelFor('interface', file.baseName),
+      technology: technologyFor('interface', file),
+      reason: 'interface-declaration',
+    };
+  }
 
   if (importMatches(file, UI_IMPORT_MARKERS)) {
     return {

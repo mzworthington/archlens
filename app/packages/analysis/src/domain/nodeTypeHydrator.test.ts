@@ -132,6 +132,47 @@ describe('nodeTypeHydrator', () => {
     ).toBe('event-broker');
   });
 
+  it('classifies files that declare an interface as interface', () => {
+    const result = classifyParsedSource(
+      file({
+        baseName: 'IOrderRepository',
+        relativePath: 'src/Ordering.Domain/AggregatesModel/OrderAggregate/IOrderRepository.cs',
+        declaredTypes: ['IOrderRepository'],
+        declaredInterfaces: ['IOrderRepository'],
+      })
+    );
+    expect(result.type).toBe('interface');
+    expect(result.reason).toBe('interface-declaration');
+  });
+
+  it('classifies a Go file whose primary declaration is an interface', () => {
+    const result = classifyParsedSource(
+      file({
+        baseName: 'CatalogService',
+        relativePath: 'internal/catalog/CatalogService.go',
+        declaredTypes: ['CatalogService'],
+        declaredInterfaces: ['CatalogService'],
+      })
+    );
+    expect(result.type).toBe('interface');
+    expect(result.reason).toBe('interface-declaration');
+    expect(result.technology).toBe('Go Interface');
+  });
+
+  it('classifies a Kotlin interface file as interface', () => {
+    const result = classifyParsedSource(
+      file({
+        baseName: 'CatalogService',
+        relativePath: 'src/main/kotlin/com/acme/orders/CatalogService.kt',
+        declaredTypes: ['CatalogService'],
+        declaredInterfaces: ['CatalogService'],
+      })
+    );
+    expect(result.type).toBe('interface');
+    expect(result.reason).toBe('interface-declaration');
+    expect(result.technology).toBe('JVM Interface');
+  });
+
   it('falls back to background-worker when no markers match', () => {
     const result = classifyParsedSource(
       file({

@@ -12,6 +12,7 @@ const ALL_DEPENDENCY_TYPES: DependencyType[] = [
   'read-write',
   'inter-container',
   'provisions',
+  'implements',
 ];
 
 describe('dependencySemantics', () => {
@@ -32,5 +33,6 @@ describe('dependencySemantics', () => {
     expect(isAvailabilityPropagatingDependency('provisions')).toBe(false);
     expect(isAvailabilityPropagatingDependency('direct-call')).toBe(true);
     expect(isAvailabilityPropagatingDependency('read-write')).toBe(true);
+    expect(isAvailabilityPropagatingDependency('implements')).toBe(false);
   });
 });

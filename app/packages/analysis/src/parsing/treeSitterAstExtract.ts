@@ -34,6 +34,8 @@ export function extractParsedSourceFileFromTree({
     callExpressions: [],
     namespaces: [],
     declaredTypes: [],
+    declaredInterfaces: [],
+    baseTypes: [],
     referencedTypes: [],
     declaredExtensionMethods: [],
   };

@@ -28,6 +28,7 @@ const nodeTypeSchema = z.enum([
   'rest-api',
   'gateway-api',
   'background-worker',
+  'interface',
   'group',
 ]);
 
@@ -37,6 +38,7 @@ const dependencyTypeSchema = z.enum([
   'read-write',
   'inter-container',
   'provisions',
+  'implements',
 ]);
 
 /** Shared FQN shape for schema identity and node refs (no file paths). */

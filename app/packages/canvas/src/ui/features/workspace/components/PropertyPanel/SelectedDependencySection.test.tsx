@@ -55,4 +55,22 @@ describe('SelectedDependencySection', () => {
     });
     expect(onUpdate).toHaveBeenCalledWith('sys/a', 'sys/b', { type: 'publish-subscribe' });
   });
+
+  it('offers implements as a dependency type', () => {
+    render(
+      <SelectedDependencySection
+        edge={edge}
+        schemaNodes={[
+          { entityRef: 'sys/a', type: 'component', name: 'A' },
+          { entityRef: 'sys/b', type: 'interface', name: 'B' },
+        ]}
+        isDangling={false}
+        onUpdateDependency={vi.fn()}
+        onDeleteDependency={vi.fn()}
+        onSelectNode={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('option', { name: 'Implements' })).toBeInTheDocument();
+  });
 });

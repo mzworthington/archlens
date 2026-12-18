@@ -93,6 +93,7 @@ export const SelectedDependencySection: React.FC<SelectedDependencySectionProps>
           <option value="read-write">Read/Write</option>
           <option value="inter-container">Inter-container</option>
           <option value="provisions">Provisions (IaC → infra)</option>
+          <option value="implements">Implements</option>
         </select>
         <input
           type="text"

@@ -11,6 +11,9 @@ import {
   type CsprojFile,
 } from './csharpDependencies';
 import { extractPythonDependencies } from './pythonDependencies';
+import { extractJavaDependencies } from './javaDependencies';
+import { extractRustStructuralDependencies } from './rustStructural';
+import { extractTypeScriptStructuralDependencies } from './typescriptStructural';
 import { collectSourceGraphNodes } from './collectSourceGraphNodes';
 import { collectImportDependencies } from './collectImportDependencies';
 import { appendOutboundHttpDependencies } from './httpDependencies';
@@ -41,6 +44,9 @@ export class ModelExtractor {
       fileLevelDependencies,
       filepathToFileEntityRef,
     });
+    fileLevelDependencies.push(
+      ...extractTypeScriptStructuralDependencies(sourceFiles, filepathToFileEntityRef) // iface-ts
+    );
 
     const csharpDeps = extractCSharpDependencies(
       this.parentRef,
@@ -54,6 +60,18 @@ export class ModelExtractor {
     mergeContainerDependencies(containerDependencies, csharpDeps.containerDependencies);
     fileLevelDependencies.push(...csharpDeps.fileLevelDependencies);
 
+    // iface-java
+    const javaDeps = extractJavaDependencies(
+      this.parentRef,
+      sourceFiles,
+      componentNodesMap,
+      this.resolveOptions,
+      filepathToFileEntityRef
+    );
+    componentDependencies.push(...javaDeps.componentDependencies);
+    mergeContainerDependencies(containerDependencies, javaDeps.containerDependencies);
+    fileLevelDependencies.push(...javaDeps.fileLevelDependencies);
+
     const pythonDeps = extractPythonDependencies(
       this.parentRef,
       sourceFiles,
@@ -65,6 +83,11 @@ export class ModelExtractor {
     componentDependencies.push(...pythonDeps.componentDependencies);
     mergeContainerDependencies(containerDependencies, pythonDeps.containerDependencies);
     fileLevelDependencies.push(...pythonDeps.fileLevelDependencies);
+
+    // iface-rust
+    fileLevelDependencies.push(
+      ...extractRustStructuralDependencies(sourceFiles, filepathToFileEntityRef)
+    );
 
     const csprojDeps = extractCsprojContainerDependencies(
       this.parentRef,

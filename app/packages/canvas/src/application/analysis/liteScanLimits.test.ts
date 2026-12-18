@@ -13,6 +13,8 @@ describe('liteScanLimits', () => {
     expect(isLiteScanSourcePath('src/a.py')).toBe(true);
     expect(isLiteScanSourcePath('pkg/store.go')).toBe(true);
     expect(isLiteScanSourcePath('OrderService.java')).toBe(true);
+    expect(isLiteScanSourcePath('OrderService.kt')).toBe(true);
+    expect(isLiteScanSourcePath('build.kts')).toBe(true);
     expect(isLiteScanSourcePath('OrderService.cs')).toBe(true);
     expect(isLiteScanSourcePath('crates/ticker-protocol/src/lib.rs')).toBe(true);
     expect(isLiteScanSourcePath('index.d.ts')).toBe(false);

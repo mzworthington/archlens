@@ -6,6 +6,7 @@ export const TREE_SITTER_WASMS_PACKAGE_LANGUAGES = [
   'python',
   'go',
   'java',
+  'kotlin',
   'c_sharp',
   'rust',
 ] as const;
@@ -47,6 +48,9 @@ export function extensionToTreeSitterLanguage(filePath: string): TreeSitterWasmL
       return 'go';
     case '.java':
       return 'java';
+    case '.kt':
+    case '.kts':
+      return 'kotlin';
     case '.cs':
       return 'c_sharp';
     case '.rs':

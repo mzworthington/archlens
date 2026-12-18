@@ -31,6 +31,7 @@ const NODE_ROLE_BY_TYPE: Record<NodeType, NodeRole> = {
   component: 'structural',
   'code-module': 'structural',
   'software-system': 'structural',
+  interface: 'structural',
 };
 
 export function nodeRole(type: NodeType): NodeRole {

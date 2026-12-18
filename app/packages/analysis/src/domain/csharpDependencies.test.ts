@@ -301,6 +301,252 @@ describe('csharpDependencies', () => {
       );
     });
 
+    it('emits implements edges when a class base type is a declared interface', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies, componentDependencies } = extractor.extractGraph(
+        [
+          {
+            filePath: 'src/Basket.API/Repositories/RedisBasketRepository.cs',
+            relativePath: 'src/Basket.API/Repositories/RedisBasketRepository.cs',
+            baseName: 'RedisBasketRepository',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.Basket.API.Repositories'],
+            declaredTypes: ['RedisBasketRepository'],
+            baseTypes: ['IBasketRepository'],
+            referencedTypes: ['IBasketRepository', 'CustomerBasket'],
+          },
+          {
+            filePath: 'src/Basket.API/Repositories/IBasketRepository.cs',
+            relativePath: 'src/Basket.API/Repositories/IBasketRepository.cs',
+            baseName: 'IBasketRepository',
+            isTestFile: false,
+            imports: [{ moduleSpecifier: 'eShop.Basket.API.Model' }],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.Basket.API.Repositories'],
+            declaredTypes: ['IBasketRepository'],
+            declaredInterfaces: ['IBasketRepository'],
+            referencedTypes: ['CustomerBasket'],
+          },
+          {
+            filePath: 'src/Basket.API/Model/CustomerBasket.cs',
+            relativePath: 'src/Basket.API/Model/CustomerBasket.cs',
+            baseName: 'CustomerBasket',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.Basket.API.Model'],
+            declaredTypes: ['CustomerBasket'],
+          },
+        ],
+        []
+      );
+
+      expect(fileLevelDependencies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: 'eshop/basket-api/repositories/redis-basket-repository',
+            to: 'eshop/basket-api/repositories/i-basket-repository',
+            type: 'implements',
+            description: 'Implements interface',
+          }),
+          expect.objectContaining({
+            from: 'eshop/basket-api/repositories/i-basket-repository',
+            to: 'eshop/basket-api/model/customer-basket',
+            type: 'direct-call',
+          }),
+        ])
+      );
+      expect(componentDependencies).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: 'eshop/basket-api/repositories',
+            to: 'eshop/basket-api/repositories',
+            type: 'implements',
+          }),
+        ])
+      );
+      expect(componentDependencies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: 'eshop/basket-api/repositories',
+            to: 'eshop/basket-api/model',
+            type: 'direct-call',
+          }),
+        ])
+      );
+    });
+
+    it('links Microsoft.* usings when a scanned file declares the referenced type', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies } = extractor.extractGraph(
+        [
+          {
+            filePath: 'src/EventBus/Extensions/EventBusBuilderExtensions.cs',
+            relativePath: 'src/EventBus/Extensions/EventBusBuilderExtensions.cs',
+            baseName: 'EventBusBuilderExtensions',
+            isTestFile: false,
+            imports: [{ moduleSpecifier: 'Microsoft.Extensions.Hosting' }],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['Microsoft.Extensions.DependencyInjection'],
+            declaredTypes: ['EventBusBuilderExtensions'],
+            referencedTypes: ['IEventBusBuilder'],
+          },
+          {
+            filePath: 'src/EventBus/Abstractions/IEventBusBuilder.cs',
+            relativePath: 'src/EventBus/Abstractions/IEventBusBuilder.cs',
+            baseName: 'IEventBusBuilder',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['Microsoft.Extensions.Hosting'],
+            declaredTypes: ['IEventBusBuilder'],
+            declaredInterfaces: ['IEventBusBuilder'],
+          },
+        ],
+        []
+      );
+
+      expect(fileLevelDependencies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: 'eshop/eventbus/extensions/event-bus-builder-extensions',
+            to: 'eshop/eventbus/abstractions/i-event-bus-builder',
+          }),
+        ])
+      );
+    });
+
+    it('links Microsoft.* GlobalUsings when a scanned file declares the referenced type', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies } = extractor.extractGraph(
+        [
+          {
+            filePath: 'src/EventBus/GlobalUsings.cs',
+            relativePath: 'src/EventBus/GlobalUsings.cs',
+            baseName: 'GlobalUsings',
+            isTestFile: false,
+            imports: [{ moduleSpecifier: 'Microsoft.Extensions.Hosting' }],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: [],
+          },
+          {
+            filePath: 'src/EventBus/Extensions/EventBusBuilderExtensions.cs',
+            relativePath: 'src/EventBus/Extensions/EventBusBuilderExtensions.cs',
+            baseName: 'EventBusBuilderExtensions',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['Microsoft.Extensions.DependencyInjection'],
+            declaredTypes: ['EventBusBuilderExtensions'],
+            referencedTypes: ['IEventBusBuilder'],
+          },
+          {
+            filePath: 'src/EventBus/Abstractions/IEventBusBuilder.cs',
+            relativePath: 'src/EventBus/Abstractions/IEventBusBuilder.cs',
+            baseName: 'IEventBusBuilder',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['Microsoft.Extensions.Hosting'],
+            declaredTypes: ['IEventBusBuilder'],
+            declaredInterfaces: ['IEventBusBuilder'],
+          },
+        ],
+        []
+      );
+
+      expect(fileLevelDependencies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: 'eshop/eventbus/extensions/event-bus-builder-extensions',
+            to: 'eshop/eventbus/abstractions/i-event-bus-builder',
+          }),
+        ])
+      );
+    });
+
+    it('emits direct-call when a file uses a declared interface it does not implement', () => {
+      const extractor = new ModelExtractor(parentRef);
+      const { fileLevelDependencies } = extractor.extractGraph(
+        [
+          {
+            filePath: 'src/Basket.API/Grpc/BasketService.cs',
+            relativePath: 'src/Basket.API/Grpc/BasketService.cs',
+            baseName: 'BasketService',
+            isTestFile: false,
+            imports: [{ moduleSpecifier: 'eShop.Basket.API.Repositories' }],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.Basket.API.Grpc'],
+            declaredTypes: ['BasketService'],
+            referencedTypes: ['IBasketRepository'],
+          },
+          {
+            filePath: 'src/Basket.API/Repositories/IBasketRepository.cs',
+            relativePath: 'src/Basket.API/Repositories/IBasketRepository.cs',
+            baseName: 'IBasketRepository',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.Basket.API.Repositories'],
+            declaredTypes: ['IBasketRepository'],
+            declaredInterfaces: ['IBasketRepository'],
+          },
+          {
+            filePath: 'src/Basket.API/Repositories/RedisBasketRepository.cs',
+            relativePath: 'src/Basket.API/Repositories/RedisBasketRepository.cs',
+            baseName: 'RedisBasketRepository',
+            isTestFile: false,
+            imports: [],
+            newExpressions: [],
+            callExpressions: [],
+            namespaces: ['eShop.Basket.API.Repositories'],
+            declaredTypes: ['RedisBasketRepository'],
+            baseTypes: ['IBasketRepository'],
+            referencedTypes: ['IBasketRepository'],
+          },
+        ],
+        []
+      );
+
+      expect(fileLevelDependencies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: 'eshop/basket-api/grpc/basket-service',
+            to: 'eshop/basket-api/repositories/i-basket-repository',
+            type: 'direct-call',
+            description: 'Calls module / service',
+          }),
+          expect.objectContaining({
+            from: 'eshop/basket-api/repositories/redis-basket-repository',
+            to: 'eshop/basket-api/repositories/i-basket-repository',
+            type: 'implements',
+            description: 'Implements interface',
+          }),
+        ])
+      );
+      expect(fileLevelDependencies).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            from: 'eshop/basket-api/grpc/basket-service',
+            to: 'eshop/basket-api/repositories/i-basket-repository',
+            type: 'read-write',
+          }),
+        ])
+      );
+    });
+
     it('links callers to extension method files when called via receiver.ExtensionMethod()', () => {
       const extractor = new ModelExtractor(parentRef);
       const { fileLevelDependencies, componentDependencies } = extractor.extractGraph(

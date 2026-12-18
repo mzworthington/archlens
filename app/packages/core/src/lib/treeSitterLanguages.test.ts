@@ -3,6 +3,7 @@ import {
   extensionToTreeSitterLanguage,
   wasmFileName,
   TREE_SITTER_WASM_LANGUAGES,
+  TREE_SITTER_WASMS_PACKAGE_LANGUAGES,
 } from './treeSitterLanguages';
 
 describe('treeSitterLanguages', () => {
@@ -17,6 +18,12 @@ describe('treeSitterLanguages', () => {
     expect(extensionToTreeSitterLanguage('config.hcl')).toBe('hcl');
     expect(extensionToTreeSitterLanguage('README')).toBeNull();
     expect(extensionToTreeSitterLanguage('data.yaml')).toBeNull();
+  });
+
+  it('maps Kotlin source extensions to the kotlin grammar', () => {
+    expect(extensionToTreeSitterLanguage('src/main/kotlin/OrderService.kt')).toBe('kotlin');
+    expect(extensionToTreeSitterLanguage('scripts/build.kts')).toBe('kotlin');
+    expect(TREE_SITTER_WASMS_PACKAGE_LANGUAGES).toContain('kotlin');
   });
 
   it('builds wasm filenames for all shipped languages', () => {

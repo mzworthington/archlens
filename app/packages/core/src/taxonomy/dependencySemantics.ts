@@ -5,7 +5,9 @@ export type DependencySemantics =
   | 'async-stream'
   | 'data-access'
   /** Declarative link from IaC to provisioned infrastructure - not a runtime call. */
-  | 'provisioning';
+  | 'provisioning'
+  /** Type implements an interface - not a runtime call. */
+  | 'structural';
 
 export type PropagationAxis = 'availability' | 'integrity';
 
@@ -15,6 +17,7 @@ const SEMANTICS_BY_TYPE: Record<DependencyType, DependencySemantics> = {
   'publish-subscribe': 'async-stream',
   'read-write': 'data-access',
   provisions: 'provisioning',
+  implements: 'structural',
 };
 
 export function dependencySemantics(type: DependencyType): DependencySemantics {

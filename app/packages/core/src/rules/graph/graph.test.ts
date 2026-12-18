@@ -435,6 +435,36 @@ nodes:
     expect(schema.nodes[0].type).toBe('container');
   });
 
+  it('accepts interface nodes and implements relationships', () => {
+    const yamlContent = `
+version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: Catalog Components
+nodes:
+  - entityRef: shop/catalog/catalog-service
+    type: background-worker
+    name: Catalog Service
+  - entityRef: shop/catalog/i-catalog-service
+    type: interface
+    name: ICatalogService
+dependencies:
+  - from: shop/catalog/catalog-service
+    to: shop/catalog/i-catalog-service
+    type: implements
+    description: Implements interface
+`;
+    const schema = parseSchemaFromYaml(yamlContent);
+    expect(schema.nodes.find(n => n.entityRef === 'shop/catalog/i-catalog-service')?.type).toBe(
+      'interface'
+    );
+    expect(schema.dependencies[0]).toMatchObject({
+      from: 'shop/catalog/catalog-service',
+      to: 'shop/catalog/i-catalog-service',
+      type: 'implements',
+    });
+  });
+
   describe('C4 Model Validation & Serialization Extensions', () => {
     it('should parse C4 properties from valid v3 YAML schema', () => {
       const yamlContent = `
