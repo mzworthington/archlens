@@ -123,6 +123,23 @@ describe('docs link resolution', () => {
       )
     ).toBe(true);
     expect(resolveDocsHref('./vscode-extension.md', 'how-to')).toBe('/how-to/vscode-extension');
+    expect(resolveDocsHref('../plans/editor-parity-roadmap.md', 'guide')).toBe(
+      '/plans/editor-parity-roadmap'
+    );
+  });
+
+  it('registers the editor parity roadmap on the Tech sidebar', () => {
+    const page = findDocsPage('/plans/editor-parity-roadmap');
+    expect(page?.title).toBe('Editor parity roadmap');
+    expect(page?.markdown).toMatch(/opt-in tracking/);
+    expect(page?.markdown).toMatch(/Feature parity/);
+    expect(page?.markdown).toMatch(/PostHog/);
+    expect(
+      DOCS_SIDEBAR.find(section => section.title === 'Tech')?.items.some(
+        item => item.path === '/plans/editor-parity-roadmap'
+      )
+    ).toBe(true);
+    expect(docsSidebarSectionForPath('/plans/editor-parity-roadmap').title).toBe('Tech');
   });
 
   it('registers CI workflows and Tech sidebar pages', () => {

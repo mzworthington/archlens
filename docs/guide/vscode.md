@@ -29,7 +29,7 @@ The ArchLens editor extension shows a BlueprintSpec map beside your code in Visu
 | Mermaid import            | ✅     | ✅           | ✅  | ❌     |
 | TraceLens                 | ✅     | ✅           | ✅  | ✅     |
 | Generate from source      | ❌     | ✅           | ✅  | ✅     |
-| Git hotspots              | ❌     | ✅           | ✅  | ❌     |
+| Git hotspots              | ❌     | ✅           | ✅  | ✅     |
 | `blueprints/` in the repo | ✅     | ✅           | ✅  | ❌     |
 | Watch mode                | ❌     | ❌           | ✅  | ❌     |
 | Publish a catalog         | ❌     | ❌           | ✅  | ❌     |
@@ -38,7 +38,7 @@ The ArchLens editor extension shows a BlueprintSpec map beside your code in Visu
 | Problems list             | ❌     | ❌           | ❌  | ✅     |
 | Rust                      | ❌     | ✅           | ✅  | ❌     |
 
-Git hotspots need a folder with `.git`. A ZIP has none. The editor stays off until `archlens.forensics.enabled`. A browser scan writes `blueprints/` when you commit a folder. A ZIP does not. Generate in the editor writes extension storage. A browser scan stops at 2,000 files, 1 MB each, and 32 MB in total. The editor scan reads TypeScript, JavaScript, C#, Python, Go, Java, Terraform, and Pulumi. See [TraceLens](./tracelens.md), [ChaosLens](./chaoslens.md), and [AdviceLens](./advicelens.md).
+Git hotspots need a folder with `.git`. A ZIP has none. The editor stays off until `archlens.forensics.enabled`. A browser scan writes `blueprints/` when you commit a folder. A ZIP does not. Generate in the editor writes extension storage. A browser scan stops at 2,000 files, 1 MB each, and 32 MB in total. The editor scan reads TypeScript, JavaScript, C#, Python, Go, Java, Terraform, and Pulumi. See [TraceLens](./tracelens.md), [ChaosLens](./chaoslens.md), and [AdviceLens](./advicelens.md). The path from this preview to Canvas jobs, including editor tracking, is the [Editor parity roadmap](../plans/editor-parity-roadmap.md).
 
 ## Commands
 
@@ -73,4 +73,4 @@ Schema hints in the YAML editor come from the Red Hat YAML extension (`redhat.vs
 
 The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`. Cursor's Extensions search reads Open VSX. VS Code reads the Visual Studio Marketplace. A push to `main` publishes the Marketplace pre-release. Approving `vscode-marketplace` publishes that same build as the stable release. The Open VSX listing stays a manual publish.
 
-Install the pre-release VSIX, or the stable listing after that dispatch. Compile, sideload, and the publish steps are in [Package the editor extension](../how-to/vscode-extension.md).
+Install the pre-release VSIX, or the stable listing after that approval. Compile, sideload, and the publish steps are in [Package the editor extension](../how-to/vscode-extension.md).

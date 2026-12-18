@@ -44,6 +44,7 @@ import adr0016 from '@docs/ADRs/0016-iac-declaration-vs-provisioned-infrastructu
 import adr0017 from '@docs/ADRs/0017-browser-structural-scan-vs-cli-forensics.md?raw';
 import adr0018 from '@docs/ADRs/0018-browser-git-tracelens-via-isomorphic-git.md?raw';
 import privacyMd from '@docs/privacy.md?raw';
+import editorParityRoadmapMd from '@docs/plans/editor-parity-roadmap.md?raw';
 import { ADVICELENS_ENTRY_URL } from '../forensics/adviceLensUrl';
 import { titleFromMarkdown } from './presentDocsMarkdown';
 
@@ -115,6 +116,7 @@ const TECH_PATH_PREFIXES = [
   '/guide/ci-workflows',
   '/ADRs',
   '/changelog',
+  '/plans',
 ];
 
 /** Header hubs - chapter lists live in the sidebar / mobile section tabs. */
@@ -176,6 +178,7 @@ export const DOCS_SIDEBAR: DocsSidebarSection[] = [
       { label: 'Architecture & security', path: '/architecture' },
       { label: 'ADRs', path: '/ADRs' },
       { label: 'Changelog', path: '/changelog' },
+      { label: 'Editor parity roadmap', path: '/plans/editor-parity-roadmap' },
       { label: 'ChaosLens engine', path: '/chaoslens-engine' },
       { label: 'AdviceLens engine', path: '/advicelens-engine' },
     ],
@@ -480,6 +483,13 @@ export const DOCS_PAGES: DocsPageMeta[] = [
     title: 'Changelog',
     markdown: changelogMd,
     dir: '',
+    group: 'reference',
+  },
+  {
+    path: '/plans/editor-parity-roadmap',
+    title: 'Editor parity roadmap',
+    markdown: editorParityRoadmapMd,
+    dir: 'plans',
     group: 'reference',
   },
   ...buildAdrPages(),

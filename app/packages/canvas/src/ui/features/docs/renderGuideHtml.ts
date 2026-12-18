@@ -55,6 +55,7 @@ const IN_APP_PREFIXES = [
   '/features-unit',
   '/ADRs',
   '/changelog',
+  '/plans',
 ];
 
 /**

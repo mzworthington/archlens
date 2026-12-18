@@ -80,6 +80,9 @@ describe('DocsShell', () => {
       '/changelog'
     );
     expect(
+      within(technologyNav).getByRole('link', { name: 'Editor parity roadmap' })
+    ).toHaveAttribute('href', '/plans/editor-parity-roadmap');
+    expect(
       within(technologyNav).getByRole('link', { name: 'ChaosLens engine' })
     ).toBeInTheDocument();
     expect(

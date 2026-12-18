@@ -114,6 +114,15 @@ describe('siteSeo catalog', () => {
     expect(seo.canonicalUrl).toBe(`${SITE_ORIGIN}/changelog`);
   });
 
+  it('covers the editor parity roadmap and keeps it out of the sitemap', () => {
+    expect(SEO_CATALOG_PATHS).toContain('/plans/editor-parity-roadmap');
+    const seo = resolvePageSeo('/plans/editor-parity-roadmap');
+    expect(seo.indexable).toBe(false);
+    expect(seo.title.toLowerCase()).toContain('editor parity');
+    expect(seo.canonicalUrl).toBe(`${SITE_ORIGIN}/plans/editor-parity-roadmap`);
+    expect(listIndexableSeoPaths()).not.toContain('/plans/editor-parity-roadmap');
+  });
+
   it('marks workspace routes as non-indexable with a workspace title', () => {
     const seo = resolvePageSeo('/workspace?lens=chaoslens');
     expect(seo.indexable).toBe(false);

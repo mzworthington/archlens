@@ -44,4 +44,12 @@ describe('renderGuideHtml', () => {
     const fromRoot = renderGuideHtml('[ADRs](./ADRs/README.md)\n', '');
     expect(fromRoot).toContain('href="/ADRs"');
   });
+
+  it('rewrites the editor parity roadmap markdown link to an in-app route', () => {
+    const html = renderGuideHtml(
+      '[Editor parity roadmap](../plans/editor-parity-roadmap.md)\n',
+      'guide'
+    );
+    expect(html).toContain('href="/plans/editor-parity-roadmap"');
+  });
 });

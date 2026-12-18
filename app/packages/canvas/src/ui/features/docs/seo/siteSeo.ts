@@ -208,6 +208,12 @@ const PAGE_SEO: Record<string, SeoOverride> = {
     description:
       'How ArchLens handles diagrams on your device, Cloudflare hosting and opt-in PostHog Cloud EU analytics.',
   },
+  '/plans/editor-parity-roadmap': {
+    headline: 'Editor parity roadmap',
+    description:
+      'Plan for the ArchLens VS Code and Cursor extension: Canvas feature parity, scan and lens slices, and opt-in editor tracking.',
+    indexable: false,
+  },
 };
 
 /** Paths that must have SEO records (docs pages + marketing). Exported for catalog sync tests. */

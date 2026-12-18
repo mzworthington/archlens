@@ -29,7 +29,12 @@ describe('DocsHome', () => {
     expect(screen.getByRole('heading', { name: PRODUCT_HERO.headline })).toBeInTheDocument();
     expect(screen.getByText('Open source')).toBeInTheDocument();
     expect(screen.getByText('Local first')).toBeInTheDocument();
-    expect(screen.getByText('VS Code extension coming soon')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'VS Code extension available' })).toHaveAttribute(
+      'href',
+      'https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion'
+    );
+    expect(screen.getByText('Open VSX coming soon')).toBeInTheDocument();
+    expect(screen.queryByText('VS Code extension coming soon')).not.toBeInTheDocument();
     expect(screen.getAllByText(/uploaded to ArchLens servers/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { name: 'What do I do today?' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { name: 'ChaosLens' }).length).toBeGreaterThan(0);

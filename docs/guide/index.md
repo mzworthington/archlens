@@ -41,6 +41,7 @@ Use this guide for the product, not the internals.
 - [Collaborate](./collaborate.md) - share, rooms, and comments. [Send this page](https://archlens.dev/guide/collaborate).
 - [ArchLens CLI](./cli.md) - scanners, flags, outputs, [declare then scan](./cli.md#declare-then-scan), and [meaningful IaC externals](./cli.md#meaningful-external-dependencies)
 - [Editor](./vscode.md) - VS Code and Cursor: what the extension includes, and how that compares with Canvas, a browser scan, and the CLI
+- [Editor parity roadmap](../plans/editor-parity-roadmap.md) - slices from the read-only map to Canvas jobs, plus opt-in editor tracking
 - [TraceLens](./tracelens.md) - metrics, coupling overlay, and lookback
 - [ChaosLens](./chaoslens.md) - fault injection, blast radius, and SLA telemetry
 - [AdviceLens](./advicelens.md) - ranked recommendations, an estate CLI sweep, studio export, and the narration stub in Phase 5
