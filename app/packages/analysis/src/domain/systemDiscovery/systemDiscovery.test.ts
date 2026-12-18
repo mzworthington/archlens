@@ -166,9 +166,49 @@ describe('systemDiscovery', () => {
     const systems = discoverSystems('/repo', fs, { fallbackId: 'sim' });
     expect(systems.find(s => s.id === 'archlens')).toMatchObject({
       kind: 'product',
-      displayName: 'ArchLens',
+      displayName: 'Archlens',
     });
     expect(systems.find(s => s.id === 'app')?.productId).toBe('archlens');
+  });
+
+  it('names the product from a solution file, then package.json, then the directory', () => {
+    const withSolution = memoryFs({
+      texts: {
+        '/repos/ShopApp/Shop.sln': 'Microsoft Visual Studio Solution File',
+        '/repos/ShopApp/package.json': JSON.stringify({ name: 'ignored-package' }),
+      },
+      dirs: { '/repos/ShopApp': ['Shop.sln', 'package.json', 'src'] },
+    });
+    expect(
+      discoverSystems('/repos/ShopApp', withSolution, { fallbackId: 'blueprint' })[0]
+    ).toMatchObject({
+      id: 'shop',
+      displayName: 'Shop',
+    });
+
+    const withPackage = memoryFs({
+      texts: {
+        '/repos/archlens/app/package.json': JSON.stringify({ name: 'archlens' }),
+      },
+      dirs: { '/repos/archlens': ['app'] },
+    });
+    expect(
+      discoverSystems('/repos/archlens', withPackage, { fallbackId: 'blueprint' }).find(
+        system => system.kind === 'product' || system.kind === 'fallback'
+      )
+    ).toMatchObject({
+      id: 'archlens',
+      displayName: 'Archlens',
+    });
+
+    const directoryOnly = memoryFs({
+      texts: {},
+      dirs: { '/repos/plain-dir': ['src'] },
+    });
+    expect(discoverSystems('/repos/plain-dir', directoryOnly)[0]).toMatchObject({
+      id: 'plain-dir',
+      displayName: 'Plain Dir',
+    });
   });
 
   it('falls back to a single system when no workspaces or standalone packages exist', () => {

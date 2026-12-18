@@ -157,6 +157,23 @@ export function readWorkspaceGlobs(cwd: string, fs: SystemDiscoveryFs): string[]
   return [];
 }
 
+/** Solution file name at the repo root, without the `.sln` suffix. */
+export function readSolutionName(cwd: string, fs: SystemDiscoveryFs): string | undefined {
+  const solutions = fs
+    .listDirectoryNames(cwd)
+    .filter(name => name.toLowerCase().endsWith('.sln'))
+    .sort((left, right) => left.localeCompare(right));
+  if (solutions.length === 0) return undefined;
+
+  const directory = cwd.split(/[\\/]/).filter(Boolean).pop()?.toLowerCase();
+  const matched = directory
+    ? solutions.find(name => name.slice(0, -4).toLowerCase() === directory)
+    : undefined;
+  const chosen = matched ?? solutions[0];
+  const base = chosen?.slice(0, -4).trim();
+  return base && base.length > 0 ? base : undefined;
+}
+
 export function readPackageName(cwd: string, fs: SystemDiscoveryFs): string | undefined {
   const candidates = ['package.json', 'app/package.json'];
   for (const relativePath of candidates) {

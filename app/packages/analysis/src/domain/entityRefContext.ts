@@ -14,7 +14,6 @@ const CONTEXT_DISPLAY_NAMES: Record<string, string> = {
 
 /** Curated product hub labels on context diagrams (e.g. Pulumi example family). */
 const PRODUCT_HUB_DISPLAY_NAMES: Record<string, string> = {
-  archlens: 'ArchLens',
   helloworld: 'Pulumi Examples',
 };
 

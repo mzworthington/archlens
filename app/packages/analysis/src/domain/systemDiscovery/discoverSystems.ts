@@ -1,4 +1,4 @@
-import { readPackageName } from './helpers';
+import { readPackageName, readSolutionName } from './helpers';
 import { withProductHub } from './productHub';
 import { discoverConfiguredSystems, discoverNamedSystem } from './strategies/configStrategy';
 import { discoverFallbackSystem } from './strategies/fallbackStrategy';
@@ -20,6 +20,7 @@ export function discoverSystems(
 ): DiscoveredSystem[] {
   const productName =
     options.productName ||
+    readSolutionName(cwd, fs) ||
     readPackageName(cwd, fs) ||
     options.fallbackId ||
     cwd.split(/[\\/]/).filter(Boolean).pop() ||
