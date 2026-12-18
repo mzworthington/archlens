@@ -1,0 +1,162 @@
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+type ExtensionVersion = {
+  major: number;
+  minor: number;
+  patch: number;
+};
+
+const versionPattern = /^(\d+)\.(\d+)\.(\d+)$/;
+
+function parseExtensionVersion(value: string): ExtensionVersion {
+  const match = versionPattern.exec(value.trim());
+  if (!match) {
+    throw new Error(`Extension version must be major.minor.patch: ${value}`);
+  }
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+  };
+}
+
+function formatExtensionVersion(version: ExtensionVersion): string {
+  return `${version.major}.${version.minor}.${version.patch}`;
+}
+
+function compareExtensionVersions(left: ExtensionVersion, right: ExtensionVersion): number {
+  if (left.major !== right.major) return left.major - right.major;
+  if (left.minor !== right.minor) return left.minor - right.minor;
+  return left.patch - right.patch;
+}
+
+function highest(published: readonly string[]): ExtensionVersion | undefined {
+  if (published.length === 0) return undefined;
+  return published.map(parseExtensionVersion).reduce((best, version) => {
+    return compareExtensionVersions(version, best) > 0 ? version : best;
+  });
+}
+
+function latestExtensionVersion(published: readonly string[]): string | undefined {
+  const latest = highest(published);
+  return latest ? formatExtensionVersion(latest) : undefined;
+}
+
+function isNewerLine(floor: ExtensionVersion, latest: ExtensionVersion): boolean {
+  if (floor.major !== latest.major) return floor.major > latest.major;
+  return floor.minor > latest.minor;
+}
+
+/**
+ * package.json owns major and minor. A higher major.minor than the Marketplace
+ * is published as written. On the live line, the patch is one higher than the
+ * highest published patch.
+ */
+export function nextExtensionVersion(base: string, published: readonly string[]): string {
+  const floor = parseExtensionVersion(base);
+  const latest = highest(published);
+  if (!latest || isNewerLine(floor, latest)) return formatExtensionVersion(floor);
+
+  const line =
+    floor.major === latest.major && floor.minor === latest.minor
+      ? { major: floor.major, minor: floor.minor, patch: Math.max(floor.patch, latest.patch) }
+      : latest;
+  return formatExtensionVersion({ major: line.major, minor: line.minor, patch: line.patch + 1 });
+}
+
+export type StableReleaseDecision =
+  { action: 'publish'; version: string } | { action: 'skip'; latest: string | undefined };
+
+/** Stable follows this run's pre-release only while that pre-release is still the highest version. */
+export function stableReleaseDecision(
+  base: string,
+  preReleaseVersion: string,
+  published: readonly string[]
+): StableReleaseDecision {
+  parseExtensionVersion(preReleaseVersion);
+  const latest = latestExtensionVersion(published);
+  if (latest !== preReleaseVersion) return { action: 'skip', latest };
+  return { action: 'publish', version: nextExtensionVersion(base, published) };
+}
+
+type GalleryVersion = { version?: unknown };
+type GalleryExtension = { versions?: GalleryVersion[] };
+type GalleryResult = { extensions?: GalleryExtension[] };
+type GalleryBody = { results?: GalleryResult[] };
+
+export function extensionVersionsFromGallery(body: unknown): string[] {
+  if (!body || typeof body !== 'object') {
+    throw new Error('Marketplace response is empty');
+  }
+  const results = (body as GalleryBody).results;
+  const extension = results?.[0]?.extensions?.[0];
+  const versions = extension?.versions;
+  if (!versions || versions.length === 0) {
+    throw new Error('Marketplace response did not include a published version');
+  }
+  return versions.map(entry => {
+    if (typeof entry.version !== 'string' || !versionPattern.test(entry.version)) {
+      throw new Error(`Marketplace version is not major.minor.patch: ${String(entry.version)}`);
+    }
+    return entry.version;
+  });
+}
+
+const galleryUrl =
+  'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery?api-version=7.1-preview.1';
+
+type PackageManifest = {
+  publisher: string;
+  name: string;
+  version: string;
+};
+
+async function publishedVersions(extensionId: string): Promise<string[]> {
+  const response = await fetch(galleryUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json;api-version=7.1-preview.1',
+    },
+    body: JSON.stringify({
+      filters: [{ criteria: [{ filterType: 7, value: extensionId }] }],
+      flags: 914,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Marketplace query failed: ${response.status}`);
+  }
+  return extensionVersionsFromGallery(await response.json());
+}
+
+async function runCli(packagePath: string): Promise<void> {
+  const manifest = JSON.parse(readFileSync(packagePath, 'utf8')) as PackageManifest;
+  const published = await publishedVersions(`${manifest.publisher}.${manifest.name}`);
+  const requireLatest = process.env.ARCHLENS_VSIX_REQUIRE_LATEST ?? '';
+  if (requireLatest) {
+    const decision = stableReleaseDecision(manifest.version, requireLatest, published);
+    if (decision.action === 'skip') {
+      console.error(`SUPERSEDED latest=${decision.latest ?? 'none'} expected=${requireLatest}`);
+      process.exit(10);
+    }
+    process.stdout.write(decision.version);
+    return;
+  }
+  process.stdout.write(nextExtensionVersion(manifest.version, published));
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (invokedDirectly) {
+  const packagePath = process.argv[2];
+  if (!packagePath) {
+    console.error('Usage: nextExtensionVersion.ts <package.json>');
+    process.exit(1);
+  }
+  runCli(packagePath).catch(error => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}

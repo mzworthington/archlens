@@ -5553,6 +5553,20 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ ships no generate-from-workspace setting and refuses to read an untrusted folder
 - ✅ writes blueprint files only from the review host
 
+### nextExtensionVersion
+
+#### marketplace version
+
+- ✅ advances the patch after the published 0.3.920
+- ✅ keeps advancing one patch at a time
+- ✅ publishes a higher major or minor from package.json as written
+- ✅ follows the Marketplace line when package.json is behind it
+- ✅ rejects a version that is not major.minor.patch
+- ✅ reads published versions from a Marketplace gallery response
+- ✅ refuses a gallery response with no versions
+- ✅ publishes the next patch when this pre-release is still the highest
+- ✅ skips stable when a newer pre-release is already published
+
 ### renderMap
 
 #### architecture map panel

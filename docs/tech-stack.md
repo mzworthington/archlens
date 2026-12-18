@@ -125,7 +125,7 @@ Canonical map of every workflow (purpose + triggers): [GitHub Actions workflows]
 
 CLI releases are a separate job chain (`release-cli.sh`) when conventional commits warrant a tag. Catalog publish and `samples/` publish live in sibling workflows (see the map above).
 
-The editor extension publishes after verify. `publish-vscode-marketplace` in `ci.yml` sends the pre-release VSIX to the Visual Studio Marketplace on `main`. `publish-vscode-marketplace-stable` sends the stable VSIX only from `workflow_dispatch` with `publish_vscode_stable`. Sandbox and sideload: [Package the editor extension](./how-to/vscode-extension.md). What it includes: [Editor](./guide/vscode.md).
+The editor extension publishes after verify. `publish-vscode-marketplace` in `ci.yml` sends the pre-release VSIX to the Visual Studio Marketplace on `main`. `vscode-release.yml` sends the stable VSIX from that same build after the `vscode-marketplace` approval. Sandbox and sideload: [Package the editor extension](./how-to/vscode-extension.md). What it includes: [Editor](./guide/vscode.md).
 
 ---
 

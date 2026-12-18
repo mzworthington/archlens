@@ -1,31 +1,67 @@
 # ArchLens IDE companion
 
-See the architecture of the repository you already have open. ArchLens reads the source and each git checkout, then draws the systems and the links in the editor.
+The folder you have open already has a shape. ArchLens reads the source, and the git history when you ask, then draws the systems and the links next to the code. The repository stays as it is.
 
-![Architecture map and toolbar](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-map.png)
+## The map
 
-![TraceLens for the selected system](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-tracelens.png)
+Trust the workspace, run **ArchLens: Generate diagram from workspace**, and choose **Whole workspace**.
 
-![Heuristics for the selected system](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-heuristics.png)
+![Architecture map, systems list, and TraceLens beside the editor](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-map.png)
 
-![ArchLens commands](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-commands.png)
+The panel is a read-only preview. Each card is a system found in the trusted folder. The lines are the links between those systems. Drag a card to move it. **Code** opens the file for the system you selected. Search finds a node by name. The layout switches redraw the same links, and the export controls save a PNG or SVG, or copy Mermaid. **Open ArchLens App** leaves the editor for the web canvas, where the diagram can be edited and shared.
 
-![ArchLens settings](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-settings.png)
+**Systems**, on the left, is that map as a tree. **Workspace display** changes what the map draws: tests, externals, selected dependencies, the coupling lens, and the risk heatmap.
 
-## What you see
+## TraceLens
 
-- Your code as a map. Systems and the links between them come from the source in the trusted folder.
-- TraceLens heuristics on the selected system. Complexity is read from the code. Churn, hotspots, and coupling over time come from git after `archlens.forensics.enabled` is on and you generate again.
-- Export the map as a PNG or SVG image, or copy it as Mermaid.
-- Jump from a system to its source with **Code**, and from the open file to its node with **Reveal node in ArchLens**.
+Select a system. TraceLens reads that system.
 
-## Start
+![TraceLens trend cards for hotspot score, churn, authors, and complexity](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-tracelens.png)
 
-Trust the workspace, then run **ArchLens: Generate diagram from workspace** and choose **Whole workspace**. The map opens.
+The header says what the panel is for: complexity from the source, and recent git history for hotspots, knowledge silos, and files that change together. **Hotspot score** is this week's complexity multiplied by this week's churn. It is not a history of earlier scans. **Churn** is the weekly commit count, oldest week on the left. **Authors** and **Complexity** show how the files under that system spread across people and across branching.
 
-The scan reads TypeScript, JavaScript, C#, Python, Go, Java, Terraform, and Pulumi. It skips ignored paths.
+Those git cards stay empty until `archlens.forensics.enabled` is on and you generate again. A folder with no commits has no hotspot history.
 
-Git hotspots stay off until you turn on `archlens.forensics.enabled`. A folder with no git history has no hotspots.
+## The numbers on a system
+
+![TraceLens metrics for complexity, source lines, churn, authors, and ownership](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-heuristics.png)
+
+This is the same TraceLens view, opened onto the metrics for the selected system.
+
+- **complexity** is branching in the syntax tree. A higher number is a harder review.
+- **sloc** is source lines, excluding blanks and comments.
+- **churn30** and **churn365** are commits in 30 days and in the lookback window. The default window is 365 days.
+- **churnAccel** is how much faster the file is changing now than across that window.
+- **authors** is the number of distinct git authors in the window.
+- **ownership** is the share of recent commits by the top author.
+
+## Commands
+
+![Command Palette filtered to ArchLens](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-commands.png)
+
+Open the Command Palette and type `ArchLens`.
+
+- **Open architecture map** shows the systems and the links.
+- **Generate diagram from workspace** asks for **Whole workspace**, **This folder**, or **Custom files**, then stores the map for this workspace. The repository stays as it is.
+- **Copy diagram as Mermaid** copies a flowchart of the systems on screen.
+- **Reveal node in ArchLens** focuses the system for the file you have open.
+- **Clear generated diagrams** deletes maps this extension generated for the workspace, after you confirm. Files you committed stay.
+- **Open Settings** opens the ArchLens settings.
+
+## Settings
+
+![ArchLens settings for the blueprints folder, forensics, and theme](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-settings.png)
+
+| Setting                        | Default      | What it changes                                                               |
+| ------------------------------ | ------------ | ----------------------------------------------------------------------------- |
+| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads.                                                     |
+| `archlens.forensics.enabled`   | off          | Attach git hotspot data the next time you generate.                           |
+| `archlens.forensics.sinceDays` | `365`        | How many days of git history that pass reads. The minimum is 1.               |
+| `archlens.theme`               | `light`      | `light`, `dark`, or `system`. System follows the operating system appearance. |
+
+## What the scan reads
+
+TypeScript, JavaScript, C#, Python, Go, Java, Terraform, and Pulumi. Ignored paths are skipped.
 
 In Restricted Mode, ArchLens does not read the folder.
 

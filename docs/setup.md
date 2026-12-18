@@ -6,7 +6,7 @@ For an overview of frameworks and infrastructure (React, Pulumi, Cloudflare, etc
 
 For **using** ArchLens (install CLI, scan a repo, open canvas), see the [Product guide](./guide/) - especially [Getting started](./guide/getting-started.md).
 
-To try the editor extension on your machine, follow [Package the editor extension](./how-to/vscode-extension.md). That page is the Extension Development Host and the VSIX sideload. A push to `main` publishes the Marketplace pre-release. A stable release is a `workflow_dispatch` on that same page. What the extension includes is in [Editor](./guide/vscode.md).
+To try the editor extension on your machine, follow [Package the editor extension](./how-to/vscode-extension.md). That page is the Extension Development Host and the VSIX sideload. A push to `main` publishes the Marketplace pre-release. The stable release is the approval on `vscode-marketplace` in that same page. What the extension includes is in [Editor](./guide/vscode.md).
 
 ---
 

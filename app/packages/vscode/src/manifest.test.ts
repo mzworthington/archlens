@@ -21,6 +21,7 @@ describe('marketplace pre-release', () => {
     publisher: string;
     preview: boolean;
     private: boolean;
+    version: string;
     description: string;
     scripts: Record<string, string>;
     activationEvents: string[];
@@ -59,11 +60,15 @@ describe('marketplace pre-release', () => {
     expect(manifest.description).toContain('git checkouts');
     expect(manifest.description).not.toContain('BlueprintSpec');
     expect(manifest.description).not.toContain('turned off');
+    expect(manifest.version).toBe('0.3.920');
+    expect(manifest.scripts['package:pre-release']).toContain('compile');
     expect(manifest.scripts['package:pre-release']).toContain('--pre-release');
     expect(manifest.scripts['package:pre-release']).not.toContain('publish');
     expect(manifest.scripts['package:release']).toContain('vsce package');
+    expect(manifest.scripts['package:release']).not.toContain('compile');
     expect(manifest.scripts['package:release']).not.toContain('--pre-release');
     expect(manifest.scripts['package:release']).not.toContain('publish');
+    expect(manifest.scripts['vscode:prepublish']).not.toContain('compile');
     expect(manifest.contributes.commands.map(command => command.title)).toEqual([
       'Open architecture map',
       'Generate diagram from workspace',

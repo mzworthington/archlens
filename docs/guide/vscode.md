@@ -71,6 +71,6 @@ Schema hints in the YAML editor come from the Red Hat YAML extension (`redhat.vs
 
 ## Install
 
-The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`. Cursor's Extensions search reads Open VSX. VS Code reads the Visual Studio Marketplace. A push to `main` publishes the Marketplace pre-release. A stable release runs from **Actions** on `main` with **Publish the Visual Studio Marketplace stable release after CI**. The Open VSX listing stays a manual publish.
+The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`. Cursor's Extensions search reads Open VSX. VS Code reads the Visual Studio Marketplace. A push to `main` publishes the Marketplace pre-release. Approving `vscode-marketplace` publishes that same build as the stable release. The Open VSX listing stays a manual publish.
 
 Install the pre-release VSIX, or the stable listing after that dispatch. Compile, sideload, and the publish steps are in [Package the editor extension](../how-to/vscode-extension.md).
