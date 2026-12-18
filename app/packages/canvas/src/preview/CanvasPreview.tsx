@@ -280,9 +280,10 @@ export function CanvasPreview({
         return;
       }
       if (data.type === 'openSourceResult' && typeof data.requestId === 'string') {
+        if (!pending.has(data.requestId)) return;
         const resolve = pending.get(data.requestId);
-        if (resolve) {
-          pending.delete(data.requestId);
+        pending.delete(data.requestId);
+        if (typeof resolve === 'function') {
           resolve(data.opened === true);
         }
         return;

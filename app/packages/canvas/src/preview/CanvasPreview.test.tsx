@@ -164,6 +164,23 @@ describe('canvas preview', () => {
     });
   });
 
+  it('ignores an open-source result whose request id is not a pending callback', async () => {
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    expect(() => {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { type: 'openSourceResult', requestId: 'toString', opened: true },
+            origin: window.location.origin,
+          })
+        );
+      });
+    }).not.toThrow();
+    expect(screen.getByTestId('react-flow')).toBeInTheDocument();
+  });
+
   it('hands the cursor from the host to the layout once the next diagram arrives', async () => {
     render(<CanvasPreview yaml={blueprint} />);
     expect(await screen.findByTestId('react-flow')).toBeInTheDocument();

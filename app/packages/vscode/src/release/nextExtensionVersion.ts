@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 type ExtensionVersion = {
@@ -33,9 +34,12 @@ function compareExtensionVersions(left: ExtensionVersion, right: ExtensionVersio
 
 function highest(published: readonly string[]): ExtensionVersion | undefined {
   if (published.length === 0) return undefined;
-  return published.map(parseExtensionVersion).reduce((best, version) => {
+  const versions = published.map(parseExtensionVersion);
+  const first = versions[0];
+  if (!first) return undefined;
+  return versions.reduce((best, version) => {
     return compareExtensionVersions(version, best) > 0 ? version : best;
-  });
+  }, first);
 }
 
 function isNewerLine(floor: ExtensionVersion, latest: ExtensionVersion): boolean {
@@ -143,8 +147,40 @@ function delay(ms: number): Promise<void> {
   });
 }
 
+function staysInside(root: string, target: string): boolean {
+  const fromRoot = relative(root, target);
+  return fromRoot !== '' && !fromRoot.startsWith('..') && !isAbsolute(fromRoot);
+}
+
+export function resolvePackageManifestPath(packagePath: string, cwd = process.cwd()): string {
+  const trimmed = packagePath.trim();
+  if (!trimmed) {
+    throw new Error('Package manifest path is empty');
+  }
+  const root = realpathSync(resolve(cwd));
+  const candidate = resolve(root, trimmed);
+  if (!staysInside(root, candidate)) {
+    throw new Error(`Package manifest path is outside the working directory: ${packagePath}`);
+  }
+  if (basename(candidate) !== 'package.json') {
+    throw new Error(`Package manifest must be named package.json: ${packagePath}`);
+  }
+  let resolved: string;
+  try {
+    resolved = realpathSync(candidate);
+  } catch {
+    throw new Error(`Package manifest is missing: ${packagePath}`);
+  }
+  if (!staysInside(root, resolved) || basename(resolved) !== 'package.json') {
+    throw new Error(`Package manifest path is outside the working directory: ${packagePath}`);
+  }
+  return resolved;
+}
+
 async function runCli(packagePath: string): Promise<void> {
-  const manifest = JSON.parse(readFileSync(packagePath, 'utf8')) as PackageManifest;
+  const manifest = JSON.parse(
+    readFileSync(resolvePackageManifestPath(packagePath), 'utf8')
+  ) as PackageManifest;
   const extensionId = `${manifest.publisher}.${manifest.name}`;
   const requireLatest = process.env.ARCHLENS_VSIX_REQUIRE_LATEST ?? '';
   if (!requireLatest) {

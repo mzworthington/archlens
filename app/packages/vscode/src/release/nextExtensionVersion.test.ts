@@ -1,7 +1,11 @@
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   extensionVersionsFromGallery,
   nextExtensionVersion,
+  resolvePackageManifestPath,
   stableReleaseDecision,
 } from './nextExtensionVersion';
 
@@ -60,5 +64,34 @@ describe('marketplace version', () => {
       action: 'pending',
       latest: '0.3.922',
     });
+  });
+
+  it('picks the highest published patch when the gallery list is unsorted', () => {
+    expect(nextExtensionVersion('0.3.920', ['0.3.922', '0.3.920', '0.3.921'])).toBe('0.3.923');
+  });
+});
+
+describe('package manifest path', () => {
+  it('rejects a path that walks out of the working directory', () => {
+    const root = mkdtempSync(join(tmpdir(), 'archlens-manifest-'));
+    writeFileSync(join(root, 'package.json'), '{}');
+
+    expect(() => resolvePackageManifestPath('../package.json', root)).toThrow(/outside/);
+  });
+
+  it('accepts a package.json inside the working directory', () => {
+    const root = mkdtempSync(join(tmpdir(), 'archlens-manifest-'));
+    mkdirSync(join(root, 'app'));
+    const manifest = join(root, 'app', 'package.json');
+    writeFileSync(manifest, '{}');
+
+    expect(resolvePackageManifestPath('app/package.json', root)).toBe(realpathSync(manifest));
+  });
+
+  it('rejects a file that is not named package.json', () => {
+    const root = mkdtempSync(join(tmpdir(), 'archlens-manifest-'));
+    writeFileSync(join(root, 'secrets.json'), '{}');
+
+    expect(() => resolvePackageManifestPath('secrets.json', root)).toThrow(/package\.json/);
   });
 });
