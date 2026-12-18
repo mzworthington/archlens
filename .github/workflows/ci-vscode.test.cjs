@@ -54,6 +54,7 @@ describe('Visual Studio Marketplace publish', () => {
     assert.match(script, /package --no-dependencies --allow-missing-repository/);
     assert.match(script, /publish --oidc --packagePath/);
     assert.match(script, /ARCHLENS_VSIX_REQUIRE_LATEST/);
+    assert.match(preRelease, /ARCHLENS_VSIX_RUN_NUMBER/);
 
     const approve = jobBody(yaml, 'approve-vscode-marketplace');
     assert.match(approve, /needs: \[publish-vscode-marketplace\]/);
@@ -68,5 +69,6 @@ describe('Visual Studio Marketplace publish', () => {
     assert.doesNotMatch(stable, /npx --yes @vscode\/vsce/);
     assert.doesNotMatch(stable, /environment:/);
     assert.match(stable, /group: vscode-marketplace-publish/);
+    assert.match(stable, /ARCHLENS_VSIX_RUN_NUMBER/);
   });
 });

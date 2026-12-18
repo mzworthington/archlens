@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  extensionVersionForRun,
   extensionVersionsFromGallery,
   nextExtensionVersion,
   resolvePackageManifestPath,
@@ -10,6 +11,11 @@ import {
 } from './nextExtensionVersion';
 
 describe('marketplace version', () => {
+  it('stamps an odd patch from the workflow run for pre-release and the next even patch for stable', () => {
+    expect(extensionVersionForRun('0.3.920', 1200, 'pre-release')).toBe('0.3.2399');
+    expect(extensionVersionForRun('0.3.920', 1200, 'stable')).toBe('0.3.2400');
+  });
+
   it('advances the patch after the published 0.3.920', () => {
     expect(nextExtensionVersion('0.3.920', ['0.3.920'])).toBe('0.3.921');
   });
@@ -46,23 +52,23 @@ describe('marketplace version', () => {
   });
 
   it('publishes the next patch when this pre-release is still the highest', () => {
-    expect(stableReleaseDecision('0.3.920', '0.3.921', ['0.3.920', '0.3.921'])).toEqual({
+    expect(stableReleaseDecision('0.3.921', ['0.3.920', '0.3.921'])).toEqual({
       action: 'publish',
       version: '0.3.922',
     });
   });
 
   it('skips stable when a newer pre-release is already published', () => {
-    expect(stableReleaseDecision('0.3.920', '0.3.921', ['0.3.920', '0.3.921', '0.3.923'])).toEqual({
+    expect(stableReleaseDecision('0.3.921', ['0.3.920', '0.3.921', '0.3.923'])).toEqual({
       action: 'skip',
       latest: '0.3.923',
     });
   });
 
-  it('waits when the gallery has not listed this pre-release yet', () => {
-    expect(stableReleaseDecision('0.3.920', '0.3.923', ['0.3.920', '0.3.922'])).toEqual({
-      action: 'pending',
-      latest: '0.3.922',
+  it('publishes the reserved stable patch when the gallery has not listed this pre-release yet', () => {
+    expect(stableReleaseDecision('0.3.2399', ['0.3.929'])).toEqual({
+      action: 'publish',
+      version: '0.3.2400',
     });
   });
 

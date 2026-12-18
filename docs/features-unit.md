@@ -5557,6 +5557,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### marketplace version
 
+- ✅ stamps an odd patch from the workflow run for pre-release and the next even patch for stable
 - ✅ advances the patch after the published 0.3.920
 - ✅ keeps advancing one patch at a time
 - ✅ publishes a higher major or minor from package.json as written
@@ -5566,6 +5567,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ refuses a gallery response with no versions
 - ✅ publishes the next patch when this pre-release is still the highest
 - ✅ skips stable when a newer pre-release is already published
+- ✅ publishes the reserved stable patch when the gallery has not listed this pre-release yet
 
 ### renderMap
 

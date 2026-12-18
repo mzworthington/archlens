@@ -62,7 +62,7 @@ pnpm --filter ./packages/vscode package:pre-release
 code --install-extension packages/vscode/archlens-ide-companion-*.vsix
 ```
 
-A local package uses the `version` in `app/packages/vscode/package.json`. The file name is `archlens-ide-companion-<version>.vsix`. That version is the major and minor you publish, plus the last patch already on the Marketplace. CI does not write the next patch back to git. `vsce` marks a pre-release file with `--pre-release`. A semver tag such as `0.1.0-preview.1` is not a Marketplace version. In the Extensions view, the `…` menu has **Install from VSIX…**. Reload the window and repeat the checks above in a normal window, outside the development host.
+A local package uses the `version` in `app/packages/vscode/package.json`. The file name is `archlens-ide-companion-<version>.vsix`. CI does not write the run patch back to git. `vsce` marks a pre-release file with `--pre-release`. A semver tag such as `0.1.0-preview.1` is not a Marketplace version. In the Extensions view, the `…` menu has **Install from VSIX…**. Reload the window and repeat the checks above in a normal window, outside the development host.
 
 On a pull request, CI uploads that package as the `archlens-vscode-pre-release` artifact. On `main`, `package-vscode` uploads the compiled build as `archlens-vscode-build`, and `publish-vscode-marketplace` packages the pre-release from that build. Download the VSIX from the publish job and install it the same way.
 
@@ -72,15 +72,15 @@ Uninstall **ArchLens** from the Extensions view when you want that copy gone. Pa
 
 The public Marketplace has no hidden sandbox. The first publish creates a public listing. The pre-release channel stays off the default **Install** button. VS Code shows **Install Pre-Release Version**. People who leave that switch off don't get the build.
 
-`publish-vscode-marketplace` publishes that channel on `main` after quality, unit tests, e2e, the verify build, and `package-vscode`. `package-vscode` compiles once and uploads `archlens-vscode-build`. The publish job downloads that build, sets `version` to the next patch, and runs `npx @vscode/vsce publish --oidc --pre-release`. Trusted Publishing on publisher `mzworthington` names workflow `ci.yml` and no GitHub environment. `package.json` keeps major `0` and minor `3` (`0.3.920`). CI reads the highest published version and adds one to the patch, so the publish after `0.3.921` is `0.3.922`. Change `version` in `app/packages/vscode/package.json` to a higher major or minor, such as `0.4.0` or `1.0.0`, when you want that line. CI does not commit the patch.
+`publish-vscode-marketplace` publishes that channel on `main` after quality, unit tests, e2e, the verify build, and `package-vscode`. `package-vscode` compiles once and uploads `archlens-vscode-build`. The publish job downloads that build, sets `version` from the workflow run, and runs `npx @vscode/vsce publish --oidc --pre-release`. Trusted Publishing on publisher `mzworthington` names workflow `ci.yml` and no GitHub environment. `package.json` keeps major `0` and minor `3` (`0.3.920`). CI sets the patch to `run number × 2 − 1`, so run 1200 publishes `0.3.2399`. Change `version` in `app/packages/vscode/package.json` to a higher major or minor, such as `0.4.0` or `1.0.0`, when you want that line. CI does not commit the patch.
 
 ## Marketplace stable release
 
 `approve-vscode-marketplace` in the same workflow waits on the GitHub environment `vscode-marketplace`. Approve the deployment to continue. Reject it and that pre-release stays the published build.
 
-`publish-vscode-marketplace-stable` downloads the same `archlens-vscode-build` artifact. The stable package is `package:release`: `vsce package` with no `--pre-release` flag, then `npx @vscode/vsce publish --oidc`. The Marketplace keeps one slot per `major.minor.patch`, and it rejects a second publish of that pre-release version, so the stable VSIX is the next patch of that compile. The extension JavaScript is the file from `archlens-vscode-build`.
+`publish-vscode-marketplace-stable` downloads the same `archlens-vscode-build` artifact. The stable package is `package:release`: `vsce package` with no `--pre-release` flag, then `npx @vscode/vsce publish --oidc`. The Marketplace keeps one slot per `major.minor.patch`, and it rejects a second publish of that pre-release version, so the stable VSIX is the even patch `run number × 2`. Run 1200 publishes stable `0.3.2400`. The extension JavaScript is the file from `archlens-vscode-build`.
 
-A newer pre-release on `main` supersedes an older approval. The stable job then records a skip and does not publish. Approve the newest run to release that build. If the gallery has not listed this run's pre-release yet, the stable job waits and asks again. It does not treat that delay as a newer publish.
+A newer listing supersedes an older approval. The stable job then records a skip and does not publish. Approve the newest run to release that build. The stable patch is known from the run number, so the job does not wait for the gallery to list the pre-release.
 
 The approval job uses the environment. The publish jobs do not, so the Trusted Publishing policy names `ci.yml` and leaves the environment empty. Add a required reviewer on `vscode-marketplace`. With no reviewer, the gate approves itself. The CLI release and the Canvas deploy do not wait on this gate.
 

@@ -1,10 +1,11 @@
 name: CI & Deployment Pipeline
 
 # Visual Studio Marketplace: package-vscode compiles once and uploads
-# archlens-vscode-build. publish-vscode-marketplace stamps the next patch
-# and publishes that build as a pre-release. approve-vscode-marketplace
-# waits, then publish-vscode-marketplace-stable publishes the next patch of
-# the same build. Open VSX stays a manual publish. See docs/guide/vscode.md.
+# archlens-vscode-build. publish-vscode-marketplace stamps an odd patch
+# from the workflow run and publishes that build as a pre-release.
+# approve-vscode-marketplace waits, then publish-vscode-marketplace-stable
+# publishes the next even patch of the same build. Open VSX stays a manual
+# publish. See docs/guide/vscode.md.
 
 on:
   push:
@@ -526,6 +527,8 @@ jobs:
 
       - name: Publish Visual Studio Marketplace pre-release
         id: publish
+        env:
+          ARCHLENS_VSIX_RUN_NUMBER: ${{ github.run_number }}
         run: bin/publish-vscode-marketplace.sh pre-release
 
   # The approval uses the environment. The publish jobs do not, so Trusted
@@ -571,6 +574,7 @@ jobs:
 
       - name: Publish Visual Studio Marketplace stable release
         env:
+          ARCHLENS_VSIX_RUN_NUMBER: ${{ github.run_number }}
           ARCHLENS_VSIX_REQUIRE_LATEST: ${{ needs.publish-vscode-marketplace.outputs.version }}
         run: bin/publish-vscode-marketplace.sh stable
 

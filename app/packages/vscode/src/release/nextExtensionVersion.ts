@@ -47,6 +47,26 @@ function isNewerLine(floor: ExtensionVersion, latest: ExtensionVersion): boolean
   return floor.minor > latest.minor;
 }
 
+export type ExtensionChannel = 'pre-release' | 'stable';
+
+/**
+ * package.json owns major and minor. The workflow run owns the patch:
+ * pre-release is the odd patch `runNumber * 2 - 1`, and stable is the next
+ * even patch. The next run leaves that even patch free.
+ */
+export function extensionVersionForRun(
+  base: string,
+  runNumber: number,
+  channel: ExtensionChannel
+): string {
+  if (!Number.isInteger(runNumber) || runNumber < 1) {
+    throw new Error(`Workflow run number must be a positive integer: ${runNumber}`);
+  }
+  const floor = parseExtensionVersion(base);
+  const patch = channel === 'stable' ? runNumber * 2 : runNumber * 2 - 1;
+  return formatExtensionVersion({ major: floor.major, minor: floor.minor, patch });
+}
+
 /**
  * package.json owns major and minor. A higher major.minor than the Marketplace
  * is published as written. On the live line, the patch is one higher than the
@@ -65,25 +85,26 @@ export function nextExtensionVersion(base: string, published: readonly string[])
 }
 
 export type StableReleaseDecision =
-  | { action: 'publish'; version: string }
-  | { action: 'skip'; latest: string }
-  | { action: 'pending'; latest: string | undefined };
+  { action: 'publish'; version: string } | { action: 'skip'; latest: string };
 
-/** Publish the next patch while this pre-release is highest. A newer version skips. An older gallery listing waits. */
+/** Publish the even patch after this pre-release. A newer listing skips. A gallery that has not caught up still publishes. */
 export function stableReleaseDecision(
-  base: string,
   preReleaseVersion: string,
   published: readonly string[]
 ): StableReleaseDecision {
   const expected = parseExtensionVersion(preReleaseVersion);
   const latest = highest(published);
-  if (!latest || compareExtensionVersions(latest, expected) < 0) {
-    return { action: 'pending', latest: latest ? formatExtensionVersion(latest) : undefined };
-  }
-  if (compareExtensionVersions(latest, expected) > 0) {
+  if (latest && compareExtensionVersions(latest, expected) > 0) {
     return { action: 'skip', latest: formatExtensionVersion(latest) };
   }
-  return { action: 'publish', version: nextExtensionVersion(base, published) };
+  return {
+    action: 'publish',
+    version: formatExtensionVersion({
+      major: expected.major,
+      minor: expected.minor,
+      patch: expected.patch + 1,
+    }),
+  };
 }
 
 type GalleryVersion = { version?: unknown };
@@ -141,12 +162,6 @@ function positiveInt(value: string | undefined, fallback: number): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise(resolve => {
-    setTimeout(resolve, ms);
-  });
-}
-
 function staysInside(root: string, target: string): boolean {
   const fromRoot = relative(root, target);
   return fromRoot !== '' && !fromRoot.startsWith('..') && !isAbsolute(fromRoot);
@@ -182,43 +197,28 @@ async function runCli(packagePath: string): Promise<void> {
     readFileSync(resolvePackageManifestPath(packagePath), 'utf8')
   ) as PackageManifest;
   const extensionId = `${manifest.publisher}.${manifest.name}`;
+  const runNumber = positiveInt(process.env.ARCHLENS_VSIX_RUN_NUMBER, 0);
+  if (!Number.isInteger(runNumber) || runNumber < 1) {
+    throw new Error('ARCHLENS_VSIX_RUN_NUMBER is required');
+  }
   const requireLatest = process.env.ARCHLENS_VSIX_REQUIRE_LATEST ?? '';
   if (!requireLatest) {
-    process.stdout.write(
-      nextExtensionVersion(manifest.version, await publishedVersions(extensionId))
-    );
+    process.stdout.write(extensionVersionForRun(manifest.version, runNumber, 'pre-release'));
     return;
   }
 
-  const attempts = positiveInt(process.env.ARCHLENS_GALLERY_ATTEMPTS, 12);
-  const waitMs = positiveInt(process.env.ARCHLENS_GALLERY_WAIT_MS, 15_000);
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const decision = stableReleaseDecision(
-      manifest.version,
-      requireLatest,
-      await publishedVersions(extensionId)
-    );
-    switch (decision.action) {
-      case 'publish':
-        process.stdout.write(decision.version);
-        return;
-      case 'skip':
-        console.error(`SUPERSEDED latest=${decision.latest} expected=${requireLatest}`);
-        process.exit(10);
-        break;
-      case 'pending':
-        if (attempt === attempts) {
-          console.error(
-            `Marketplace has not listed ${requireLatest} yet. Latest is ${decision.latest ?? 'none'}.`
-          );
-          process.exit(1);
-        }
-        await delay(waitMs);
-        break;
-      default: {
-        const unreachable: never = decision;
-        throw new Error(`Unknown stable decision: ${JSON.stringify(unreachable)}`);
-      }
+  const decision = stableReleaseDecision(requireLatest, await publishedVersions(extensionId));
+  switch (decision.action) {
+    case 'publish':
+      process.stdout.write(decision.version);
+      return;
+    case 'skip':
+      console.error(`SUPERSEDED latest=${decision.latest} expected=${requireLatest}`);
+      process.exit(10);
+      break;
+    default: {
+      const unreachable: never = decision;
+      throw new Error(`Unknown stable decision: ${JSON.stringify(unreachable)}`);
     }
   }
 }
