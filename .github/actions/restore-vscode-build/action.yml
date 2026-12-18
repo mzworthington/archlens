@@ -1,0 +1,21 @@
+name: Restore editor build
+description: Download archlens-vscode-build and copy dist and media into the extension package.
+
+inputs:
+  path:
+    description: Directory that receives the downloaded artifact
+    required: false
+    default: ${{ runner.temp }}/archlens-vscode-build
+
+runs:
+  using: composite
+  steps:
+    - name: Download editor build
+      uses: actions/download-artifact@v8
+      with:
+        name: archlens-vscode-build
+        path: ${{ inputs.path }}
+
+    - name: Install the compiled editor build
+      shell: bash
+      run: bin/restore-vscode-build.sh "${{ inputs.path }}"

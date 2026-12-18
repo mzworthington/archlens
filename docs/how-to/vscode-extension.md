@@ -4,7 +4,7 @@ Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketpl
 
 The package is [app/packages/vscode](../../app/packages/vscode). The listing name is `archlens-ide-companion`, and the display name is **ArchLens IDE companion**. The publisher id in `package.json` is `mzworthington`. `"preview": true` marks a pre-release listing as a preview. `"private": true` keeps the package off npm.
 
-A push to `main` publishes the packaged pre-release to the Visual Studio Marketplace from `publish-vscode-marketplace` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). The job runs `vsce publish --oidc --pre-release`. After that publish, [`.github/workflows/vscode-release.yml`](../../.github/workflows/vscode-release.yml) waits on the `vscode-marketplace` environment. Approve that deployment to publish the stable release from the same build. The Open VSX listing that Cursor searches stays unchanged. See [Workflows](../guide/ci-workflows.md).
+A push to `main` publishes the packaged pre-release to the Visual Studio Marketplace from `publish-vscode-marketplace` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). The job runs `vsce publish --oidc --pre-release`. The same workflow then waits on the `vscode-marketplace` environment. Approve that deployment to publish the stable release from the same build. The Open VSX listing that Cursor searches stays unchanged. See [Workflows](../guide/ci-workflows.md).
 
 The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`.
 
@@ -76,13 +76,13 @@ The public Marketplace has no hidden sandbox. The first publish creates a public
 
 ## Marketplace stable release
 
-`vscode-release.yml` starts when **CI & Deployment Pipeline** succeeds on `main`. The `approve-vscode-marketplace` job waits on the GitHub environment `vscode-marketplace`. Approve the deployment to continue. Reject it and that pre-release stays the published build.
+`approve-vscode-marketplace` in the same workflow waits on the GitHub environment `vscode-marketplace`. Approve the deployment to continue. Reject it and that pre-release stays the published build.
 
-`publish-vscode-marketplace-stable` downloads the same `archlens-vscode-build` artifact and the pre-release version from that run. The stable package is `package:release`: `vsce package` with no `--pre-release` flag, then `npx @vscode/vsce publish --oidc`. The Marketplace keeps one slot per `major.minor.patch`, and it will not accept that pre-release version again as a stable publish, so the stable VSIX is the next patch of that compile. The extension JavaScript is the file from `archlens-vscode-build`.
+`publish-vscode-marketplace-stable` downloads the same `archlens-vscode-build` artifact. The stable package is `package:release`: `vsce package` with no `--pre-release` flag, then `npx @vscode/vsce publish --oidc`. The Marketplace keeps one slot per `major.minor.patch`, and it rejects a second publish of that pre-release version, so the stable VSIX is the next patch of that compile. The extension JavaScript is the file from `archlens-vscode-build`.
 
 A newer pre-release on `main` supersedes an older approval. The stable job then records a skip and does not publish. Approve the newest run to release that build.
 
-Trusted Publishing for the stable publish names workflow `vscode-release.yml` and no GitHub environment. The approval job uses the environment. The publish job does not, so the policy's environment field stays empty. Add a required reviewer on `vscode-marketplace`. With no reviewer, the gate approves itself.
+The approval job uses the environment. The publish jobs do not, so the Trusted Publishing policy names `ci.yml` and leaves the environment empty. Add a required reviewer on `vscode-marketplace`. With no reviewer, the gate approves itself. The CLI release and the Canvas deploy do not wait on this gate.
 
 The default **Install** button then offers the stable build. Cursor's listing is the Open Visual Studio Extension (VSX) registry, so publish there separately with `npx ovsx publish` after `npx ovsx create-namespace mzworthington`.
 

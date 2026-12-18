@@ -1,10 +1,10 @@
 name: CI & Deployment Pipeline
 
 # Visual Studio Marketplace: package-vscode compiles once and uploads
-# archlens-vscode-build. publish-vscode-marketplace stamps the next patch,
-# packages that build as a pre-release, and publishes it. vscode-release.yml
-# waits for approval, then publishes the stable VSIX from the same build.
-# Open VSX stays a manual publish. See docs/guide/vscode.md.
+# archlens-vscode-build. publish-vscode-marketplace stamps the next patch
+# and publishes that build as a pre-release. approve-vscode-marketplace
+# waits, then publish-vscode-marketplace-stable publishes the next patch of
+# the same build. Open VSX stays a manual publish. See docs/guide/vscode.md.
 
 on:
   push:
@@ -22,7 +22,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A pending Marketplace approval must not queue the next CLI or app deploy.
+  # Pull requests still cancel the previous run of the same branch.
+  group: ${{ github.ref == 'refs/heads/main' && format('ci-main-{0}', github.run_id) || format('ci-{0}', github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -73,17 +75,14 @@ jobs:
         working-directory: app
 
       - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: resilience-engine/go.mod
-          cache-dependency-path: resilience-engine/go.mod
+        uses: ./.github/actions/setup-archlens-go
 
       - name: Check Go formatting and vet
         run: make check
         working-directory: resilience-engine
 
       - name: Check Marketplace workflow contract
-        run: node --test .github/workflows/ci-vscode.test.cjs
+        run: node --test .github/workflows/ci-vscode.test.cjs bin/publish-vscode-marketplace.test.cjs bin/restore-vscode-build.test.cjs bin/release-cli.test.cjs bin/build-canvas.test.cjs
 
   unit-tests:
     runs-on: ubuntu-latest
@@ -100,10 +99,7 @@ jobs:
         uses: ./.github/actions/setup-archlens-node
 
       - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: resilience-engine/go.mod
-          cache-dependency-path: resilience-engine/go.mod
+        uses: ./.github/actions/setup-archlens-go
 
       - name: Test resilience engine (Go)
         run: make test
@@ -142,11 +138,7 @@ jobs:
         working-directory: app
 
       - name: Stage editor build
-        run: |
-          stage="${{ runner.temp }}/archlens-vscode-build"
-          mkdir -p "$stage"
-          cp -a app/packages/vscode/dist "$stage/dist"
-          cp -a app/packages/vscode/media "$stage/media"
+        run: bin/stage-vscode-build.sh "${{ runner.temp }}/archlens-vscode-build"
 
       - name: Upload editor build
         uses: actions/upload-artifact@v7
@@ -178,10 +170,7 @@ jobs:
         uses: ./.github/actions/setup-archlens-node
 
       - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: resilience-engine/go.mod
-          cache-dependency-path: resilience-engine/go.mod
+        uses: ./.github/actions/setup-archlens-go
 
       - name: Cache Playwright Browsers
         id: playwright-cache
@@ -225,26 +214,12 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: resilience-engine/go.mod
-          cache-dependency-path: resilience-engine/go.mod
-
-      - name: Regenerate JSON Schema for production build
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: pnpm generate:schema
-        working-directory: app
+        uses: ./.github/actions/setup-archlens-go
 
       - name: Compile Production Build
         env:
-          VITE_REMOTE_CATALOG_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://blueprints.archlens.dev/estates/samples/' || '' }}
-          VITE_COLLAB_WS_URL: ${{ github.ref == 'refs/heads/main' && 'wss://collab.archlens.dev' || '' }}
-          VITE_DOCS_MEDIA_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://media.archlens.dev/guides' || '' }}
-          VITE_ADVICELENS_CHAOSLENS: 'false'
           POSTHOG_TOKEN: ${{ secrets.POSTHOG_TOKEN }}
-          POSTHOG_HOST: ${{ github.ref == 'refs/heads/main' && 'https://a.mzworthington.co.uk' || '' }}
-        run: pnpm build
-        working-directory: app
+        run: bin/build-canvas.sh verify
 
   canvas-dist:
     needs: [unit-tests, deploy-context]
@@ -261,10 +236,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: resilience-engine/go.mod
-          cache-dependency-path: resilience-engine/go.mod
+        uses: ./.github/actions/setup-archlens-go
 
       - name: Download features-unit report
         uses: actions/download-artifact@v8
@@ -272,20 +244,10 @@ jobs:
           name: features-unit
           path: docs
 
-      - name: Regenerate JSON Schema for production build
-        run: pnpm generate:schema
-        working-directory: app
-
       - name: Compile Production Build
         env:
-          VITE_REMOTE_CATALOG_BASE_URL: https://blueprints.archlens.dev/estates/samples/
-          VITE_COLLAB_WS_URL: wss://collab.archlens.dev
-          VITE_DOCS_MEDIA_BASE_URL: https://media.archlens.dev/guides
-          VITE_ADVICELENS_CHAOSLENS: 'false'
           POSTHOG_TOKEN: ${{ secrets.POSTHOG_TOKEN }}
-          POSTHOG_HOST: https://a.mzworthington.co.uk
-        run: pnpm build
-        working-directory: app
+        run: bin/build-canvas.sh production
 
       - name: Upload canvas dist
         uses: actions/upload-artifact@v7
@@ -523,51 +485,13 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.10.0
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: 'pnpm'
-          cache-dependency-path: app/pnpm-lock.yaml
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-        working-directory: app
-
-      - name: Resolve CLI release version
-        id: cli_version
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "tag=$(bin/release-cli.sh next-version)" >> "$GITHUB_OUTPUT"
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup-archlens-node
 
       - name: Compile TS CLI Binaries
         env:
-          ARCHLENS_VERSION: ${{ steps.cli_version.outputs.tag }}
-        run: |
-          bun app/packages/cli/scripts/emitBuildVersion.ts
-          mkdir -p dist/linux dist/macos-x64 dist/macos-arm64 dist/windows
-          bun build app/packages/cli/src/cli/archlens.ts --compile --target=bun-linux-x64 --outfile=dist/linux/archlens
-          bun build app/packages/cli/src/cli/archlens.ts --compile --target=bun-darwin-x64 --outfile=dist/macos-x64/archlens
-          bun build app/packages/cli/src/cli/archlens.ts --compile --target=bun-darwin-arm64 --outfile=dist/macos-arm64/archlens
-          bun build app/packages/cli/src/cli/archlens.ts --compile --target=bun-windows-x64 --outfile=dist/windows/archlens.exe
-          bun app/packages/cli/scripts/copyTreeSitterWasms.ts \
-            dist/linux dist/macos-x64 dist/macos-arm64 dist/windows
-
-      - name: Package Archives
-        run: |
-          mkdir -p dist/archives
-          tar -czf dist/archives/archlens-linux-x64.tar.gz -C dist/linux .
-          tar -czf dist/archives/archlens-macos-x64.tar.gz -C dist/macos-x64 .
-          tar -czf dist/archives/archlens-macos-arm64.tar.gz -C dist/macos-arm64 .
-          (cd dist/windows && zip -r ../archives/archlens-windows-x64.zip .)
-          (cd dist/archives && sha256sum archlens-*.tar.gz archlens-*.zip > checksums.txt)
-          cp dist/archives/checksums.txt dist/checksums.txt
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bin/release-cli.sh compile
 
       - name: Upload TS Artifacts
         uses: actions/upload-artifact@v7
@@ -576,8 +500,6 @@ jobs:
           path: dist/archives/
 
   # Trusted Publishing policy names this workflow file and no GitHub environment.
-  # vscode-release.yml publishes the stable VSIX after approval. It must not
-  # wait inside this workflow: a pending review would queue later pushes to main.
   publish-vscode-marketplace:
     needs: [package-vscode, quality, unit-tests, e2e, build]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.quality.result == 'success' && needs.unit-tests.result == 'success' && needs.e2e.result == 'success' && needs.build.result == 'success' && needs.package-vscode.result == 'success'
@@ -589,7 +511,7 @@ jobs:
       contents: read
       id-token: write
     outputs:
-      version: ${{ steps.stamp.outputs.version }}
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -599,71 +521,58 @@ jobs:
         with:
           node-version: 24
 
-      - name: Download editor build
-        uses: actions/download-artifact@v8
-        with:
-          name: archlens-vscode-build
-          path: ${{ runner.temp }}/archlens-vscode-build
-
-      - name: Install the compiled editor build
-        run: |
-          build="${{ runner.temp }}/archlens-vscode-build"
-          if [ -d "$build/dist" ]; then
-            src="$build"
-          elif [ -d "$build/archlens-vscode-build/dist" ]; then
-            src="$build/archlens-vscode-build"
-          else
-            echo "Compiled dist is missing from archlens-vscode-build."
-            find "$build" -maxdepth 3 -type d
-            exit 1
-          fi
-          rm -rf app/packages/vscode/dist app/packages/vscode/media
-          cp -a "$src/dist" app/packages/vscode/dist
-          cp -a "$src/media" app/packages/vscode/media
-
-      - name: Stamp the next Marketplace patch
-        id: stamp
-        run: |
-          version=$(node --experimental-strip-types app/packages/vscode/src/release/nextExtensionVersion.ts app/packages/vscode/package.json)
-          case "$version" in
-            *.*.*) ;;
-            *)
-              echo "Next version is not major.minor.patch: ${version}" >&2
-              exit 1
-              ;;
-          esac
-          npm pkg set version="$version" --prefix app/packages/vscode
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          printf '%s\n' "$version" > "${{ runner.temp }}/vscode-version.txt"
-          echo "Stamped archlens-ide-companion ${version} for ${GITHUB_SHA}"
-
-      - name: Package editor pre-release
-        run: npx --yes @vscode/vsce@4.1.1 package --pre-release --no-dependencies --allow-missing-repository
-        working-directory: app/packages/vscode
+      - name: Restore editor build
+        uses: ./.github/actions/restore-vscode-build
 
       - name: Publish Visual Studio Marketplace pre-release
+        id: publish
+        run: bin/publish-vscode-marketplace.sh pre-release
+
+  # The approval uses the environment. The publish jobs do not, so Trusted
+  # Publishing for ci.yml keeps an empty environment.
+  approve-vscode-marketplace:
+    needs: [publish-vscode-marketplace]
+    if: needs.publish-vscode-marketplace.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: vscode-marketplace
+      url: https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion
+    steps:
+      - name: Record the approved commit
         run: |
-          vsix=$(find app/packages/vscode -name '*.vsix' -print -quit)
-          if [ -z "$vsix" ]; then
-            echo "No pre-release VSIX after packaging archlens-vscode-build."
-            exit 1
-          fi
-          npx --yes @vscode/vsce@4.1.1 publish --oidc --pre-release --packagePath "$vsix" --skip-duplicate
           {
             echo "## Visual Studio Marketplace"
-            echo "- **channel:** pre-release"
-            echo "- **version:** \`${{ steps.stamp.outputs.version }}\`"
-            echo "- **package:** \`$(basename "$vsix")\`"
+            echo "- **gate:** approved"
+            echo "- **version:** \`${{ needs.publish-vscode-marketplace.outputs.version }}\`"
             echo "- **sha:** \`${GITHUB_SHA}\`"
-            echo "- **listing:** https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload pre-release version
-        uses: actions/upload-artifact@v7
+  publish-vscode-marketplace-stable:
+    needs: [approve-vscode-marketplace, publish-vscode-marketplace, package-vscode]
+    if: needs.approve-vscode-marketplace.result == 'success'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vscode-marketplace-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
         with:
-          name: archlens-vscode-release-version
-          path: ${{ runner.temp }}/vscode-version.txt
-          if-no-files-found: error
+          node-version: 24
+
+      - name: Restore editor build
+        uses: ./.github/actions/restore-vscode-build
+
+      - name: Publish Visual Studio Marketplace stable release
+        env:
+          ARCHLENS_VSIX_REQUIRE_LATEST: ${{ needs.publish-vscode-marketplace.outputs.version }}
+        run: bin/publish-vscode-marketplace.sh stable
 
   publish-cli-release:
     needs: [check-release, build-ts-cli-binaries]

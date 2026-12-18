@@ -7,7 +7,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const yaml = fs.readFileSync(path.join(__dirname, 'ci.yml'), 'utf8');
-const release = fs.readFileSync(path.join(__dirname, 'vscode-release.yml'), 'utf8');
 
 function jobBody(source, jobName) {
   const start = source.search(new RegExp(`^  ${jobName}:`, 'm'));
@@ -29,28 +28,44 @@ describe('Visual Studio Marketplace publish', () => {
     assert.match(build, /name: archlens-vscode-build/);
     assert.doesNotMatch(build, /npm pkg set version/);
 
+    const restore = fs.readFileSync(
+      path.join(__dirname, '../actions/restore-vscode-build/action.yml'),
+      'utf8'
+    );
+    assert.match(restore, /name: archlens-vscode-build/);
+    assert.match(restore, /restore-vscode-build\.sh/);
+
     const preRelease = jobBody(yaml, 'publish-vscode-marketplace');
-    assert.match(preRelease, /archlens-vscode-build/);
-    assert.match(preRelease, /nextExtensionVersion\.ts/);
-    assert.match(preRelease, /package --pre-release --no-dependencies/);
-    assert.match(preRelease, /publish --oidc --pre-release --packagePath/);
-    assert.match(preRelease, /name: archlens-vscode-release-version/);
+    assert.match(preRelease, /restore-vscode-build/);
+    assert.match(preRelease, /publish-vscode-marketplace\.sh pre-release/);
     assert.match(preRelease, /group: vscode-marketplace-publish/);
     assert.doesNotMatch(preRelease, /environment:/);
+    assert.doesNotMatch(preRelease, /npx --yes @vscode\/vsce/);
+    assert.doesNotMatch(yaml, /vscode-release\.yml/);
+    assert.equal(fs.existsSync(path.join(__dirname, 'vscode-release.yml')), false);
 
-    assert.match(release, /workflows: \['CI & Deployment Pipeline'\]/);
-    assert.match(release, /name: vscode-marketplace/);
-    const approve = jobBody(release, 'approve-vscode-marketplace');
-    assert.match(approve, /environment:/);
+    const script = fs.readFileSync(
+      path.join(__dirname, '../../bin/publish-vscode-marketplace.sh'),
+      'utf8'
+    );
+    assert.match(script, /nextExtensionVersion\.ts/);
+    assert.match(script, /package --pre-release --no-dependencies/);
+    assert.match(script, /publish --oidc --pre-release --packagePath/);
+    assert.match(script, /package --no-dependencies --allow-missing-repository/);
+    assert.match(script, /publish --oidc --packagePath/);
+    assert.match(script, /ARCHLENS_VSIX_REQUIRE_LATEST/);
+
+    const approve = jobBody(yaml, 'approve-vscode-marketplace');
+    assert.match(approve, /needs: \[publish-vscode-marketplace\]/);
+    assert.match(approve, /name: vscode-marketplace/);
     assert.doesNotMatch(approve, /id-token: write/);
 
-    const stable = jobBody(release, 'publish-vscode-marketplace-stable');
-    assert.match(stable, /needs: approve-vscode-marketplace/);
-    assert.match(stable, /archlens-vscode-build/);
-    assert.match(stable, /ARCHLENS_VSIX_REQUIRE_LATEST/);
-    assert.match(stable, /package --no-dependencies --allow-missing-repository/);
-    assert.match(stable, /publish --oidc --packagePath/);
-    assert.doesNotMatch(stable, /--pre-release/);
+    const stable = jobBody(yaml, 'publish-vscode-marketplace-stable');
+    assert.match(stable, /needs: \[approve-vscode-marketplace, publish-vscode-marketplace, package-vscode\]/);
+    assert.match(stable, /restore-vscode-build/);
+    assert.match(stable, /publish-vscode-marketplace\.sh stable/);
+    assert.match(stable, /needs\.publish-vscode-marketplace\.outputs\.version/);
+    assert.doesNotMatch(stable, /npx --yes @vscode\/vsce/);
     assert.doesNotMatch(stable, /environment:/);
     assert.match(stable, /group: vscode-marketplace-publish/);
   });

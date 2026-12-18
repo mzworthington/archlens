@@ -2,7 +2,7 @@
 # CLI release helper: detect whether to release, or publish the next v0.1.x GitHub release.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="${ARCHLENS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$ROOT"
 
 CLI_CHANGE_PATHS=(
@@ -151,8 +151,30 @@ cmd_next_version() {
   next_cli_version_tag
 }
 
+cmd_compile() {
+  local version="${ARCHLENS_VERSION:-$(next_cli_version_tag)}"
+  export ARCHLENS_VERSION="$version"
+  bun app/packages/cli/scripts/emitBuildVersion.ts
+  mkdir -p dist/linux dist/macos-x64 dist/macos-arm64 dist/windows
+  bun build app/packages/cli/src/cli/archlens.ts --compile --target=bun-linux-x64 --outfile=dist/linux/archlens
+  bun build app/packages/cli/src/cli/archlens.ts --compile --target=bun-darwin-x64 --outfile=dist/macos-x64/archlens
+  bun build app/packages/cli/src/cli/archlens.ts --compile --target=bun-darwin-arm64 --outfile=dist/macos-arm64/archlens
+  bun build app/packages/cli/src/cli/archlens.ts --compile --target=bun-windows-x64 --outfile=dist/windows/archlens.exe
+  bun app/packages/cli/scripts/copyTreeSitterWasms.ts \
+    dist/linux dist/macos-x64 dist/macos-arm64 dist/windows
+
+  mkdir -p dist/archives
+  tar -czf dist/archives/archlens-linux-x64.tar.gz -C dist/linux .
+  tar -czf dist/archives/archlens-macos-x64.tar.gz -C dist/macos-x64 .
+  tar -czf dist/archives/archlens-macos-arm64.tar.gz -C dist/macos-arm64 .
+  (cd dist/windows && zip -r ../archives/archlens-windows-x64.zip .)
+  (cd dist/archives && sha256sum archlens-*.tar.gz archlens-*.zip > checksums.txt)
+  cp dist/archives/checksums.txt dist/checksums.txt
+  echo "Compiled CLI ${version}"
+}
+
 usage() {
-  echo "Usage: $(basename "$0") detect|publish|next-version" >&2
+  echo "Usage: $(basename "$0") detect|publish|next-version|compile" >&2
   exit 1
 }
 
@@ -160,5 +182,6 @@ case "${1:-}" in
   detect) cmd_detect ;;
   publish) cmd_publish ;;
   next-version) cmd_next_version ;;
+  compile) cmd_compile ;;
   *) usage ;;
 esac

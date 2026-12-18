@@ -1,0 +1,11 @@
+name: Setup ArchLens Go
+description: Install the Go version pinned in resilience-engine/go.mod.
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Go
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: resilience-engine/go.mod
+        cache-dependency-path: resilience-engine/go.mod
