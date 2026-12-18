@@ -68,6 +68,17 @@ describe('searchWorkspaceNodes', () => {
     ]);
   });
 
+  it('continues through nodes on diagrams that are not loaded yet', () => {
+    const hits = searchWorkspaceNodes([systems[0]], 'current.yaml', 'beta', {
+      ...defaultOptions,
+      codebaseSystems: systems,
+    });
+
+    expect(hits.map(hit => hit.node.entityRef)).toEqual(['ws/other-b']);
+    expect(hits[0]?.diagramPath).toBe('other.yaml');
+    expect(hits[0]?.isCurrentDiagram).toBe(false);
+  });
+
   it('prefers the current diagram copy when the same entityRef exists elsewhere', () => {
     const hits = searchWorkspaceNodes(systems, 'other.yaml', 'shared', defaultOptions);
 

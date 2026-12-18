@@ -35,6 +35,7 @@ export function resetToEmptyWorkspace(
     currentFilePath: EMPTY_WORKSPACE_PATH,
     workspaceCatalog: [],
     loadedSystems: [{ path: EMPTY_WORKSPACE_PATH, name: empty.name, schema: empty }],
+    workspaceSearchCorpus: [],
     isWorkspaceOpen: false,
     isSampleWorkspace: false,
     usesRemoteCatalog: false,

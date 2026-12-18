@@ -59,6 +59,7 @@ function centerOnNode(
 export function useSearchbar(): UseSearchbarReturn {
   const {
     loadedSystems,
+    workspaceSearchCorpus,
     currentFilePath,
     showTests,
     showUpstreamExternals,
@@ -67,6 +68,7 @@ export function useSearchbar(): UseSearchbarReturn {
   } = useBlueprintStore(
     useShallow(s => ({
       loadedSystems: s.loadedSystems,
+      workspaceSearchCorpus: s.workspaceSearchCorpus,
       currentFilePath: s.currentFilePath,
       showTests: s.showTests,
       showUpstreamExternals: s.showUpstreamExternals,
@@ -111,9 +113,11 @@ export function useSearchbar(): UseSearchbarReturn {
         showTests,
         showUpstreamExternals,
         showDownstreamExternals,
+        codebaseSystems: workspaceSearchCorpus,
       }),
     [
       loadedSystems,
+      workspaceSearchCorpus,
       currentFilePath,
       searchQuery,
       showTests,

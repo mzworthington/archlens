@@ -55,6 +55,8 @@ export interface DiagramState {
   /** Lightweight workspace index (all diagrams). Full schemas live in loadedSystems. */
   workspaceCatalog: WorkspaceCatalogEntry[];
   loadedSystems: Array<{ path: string; name: string; schema: SystemSchema }>;
+  /** Every diagram parsed at workspace open, including diagrams not yet opened. */
+  workspaceSearchCorpus: Array<{ path: string; name: string; schema: SystemSchema }>;
   nodeRefMap: Record<string, Record<string, string>>;
   past: Array<{ nodes: BlueprintRFNode[]; edges: BlueprintRFEdge[]; schema: SystemSchema }>;
   future: Array<{ nodes: BlueprintRFNode[]; edges: BlueprintRFEdge[]; schema: SystemSchema }>;

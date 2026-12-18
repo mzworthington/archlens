@@ -167,6 +167,11 @@ export async function finalizeWorkspaceOpen(args: {
     isMemoryScanWorkspace: false,
     workspaceName,
     workspaceCatalog,
+    workspaceSearchCorpus: Object.entries(resolved.schemas).map(([path, schema]) => ({
+      path,
+      name: schema.name || path,
+      schema,
+    })),
     loadedSystems: [entry],
     nodeRefMap: {
       [entry.path]: resolved.nodeRefMap[entry.path] || {},

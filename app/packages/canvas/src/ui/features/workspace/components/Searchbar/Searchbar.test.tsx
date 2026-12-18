@@ -126,6 +126,34 @@ describe('Searchbar Component', () => {
     expect(screen.queryByText('Database Instance')).not.toBeInTheDocument();
   });
 
+  it('lists matches from diagrams that are not open yet', () => {
+    useBlueprintStore.setState({
+      loadedSystems: [
+        {
+          path: 'current.yaml',
+          name: useBlueprintStore.getState().schema.name,
+          schema: useBlueprintStore.getState().schema,
+        },
+      ],
+      workspaceSearchCorpus: [
+        {
+          path: 'current.yaml',
+          name: currentSchema.name,
+          schema: useBlueprintStore.getState().schema,
+        },
+        { path: 'other.yaml', name: otherSchema.name, schema: otherSchema },
+      ],
+    });
+
+    render(<Searchbar />);
+    fireEvent.change(screen.getByPlaceholderText('Search nodes...'), {
+      target: { value: 'Queue' },
+    });
+
+    expect(screen.getByText('Queue Worker')).toBeInTheDocument();
+    expect(screen.getByText('in Other Diagram')).toBeInTheDocument();
+  });
+
   it('lists current-diagram matches before other diagrams', () => {
     render(<Searchbar />);
     const input = screen.getByPlaceholderText('Search nodes...');

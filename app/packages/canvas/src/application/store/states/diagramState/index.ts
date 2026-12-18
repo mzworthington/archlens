@@ -57,6 +57,7 @@ export const createDiagramState = (
     workspaceName: '',
     workspaceCatalog: [],
     loadedSystems: initial.loadedSystems,
+    workspaceSearchCorpus: [],
     nodeRefMap: initial.nodeRefMap,
     past: [],
     future: [],

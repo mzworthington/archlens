@@ -206,6 +206,7 @@ export async function restoreEmptyWorkspaceDraft(
           )
         : [],
     loadedSystems: systems,
+    workspaceSearchCorpus: systems,
     isWorkspaceOpen: false,
     isSampleWorkspace: false,
     usesRemoteCatalog: false,

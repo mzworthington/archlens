@@ -1,4 +1,5 @@
 import type { SystemNode, SystemSchema } from '@archlens/core';
+import { isExternalNodeVisible } from '../forensics/externalNodeVisibility';
 
 export type LoadedSystemRef = {
   path: string;
@@ -13,13 +14,32 @@ export type WorkspaceSearchHit = {
   isCurrentDiagram: boolean;
 };
 
-import { isExternalNodeVisible } from '../forensics/externalNodeVisibility';
-
 export type WorkspaceSearchOptions = {
   showTests: boolean;
   showUpstreamExternals: boolean;
   showDownstreamExternals: boolean;
+  /**
+   * Every diagram in the workspace, including ones not yet opened.
+   * Loaded diagrams override the same path so the open canvas stays current.
+   */
+  codebaseSystems?: readonly LoadedSystemRef[];
 };
+
+function systemsInSearchOrder(
+  loadedSystems: readonly LoadedSystemRef[],
+  codebaseSystems: readonly LoadedSystemRef[] | undefined
+): LoadedSystemRef[] {
+  if (!codebaseSystems || codebaseSystems.length === 0) return [...loadedSystems];
+
+  const byPath = new Map<string, LoadedSystemRef>();
+  for (const system of codebaseSystems) {
+    byPath.set(system.path, system);
+  }
+  for (const system of loadedSystems) {
+    byPath.set(system.path, system);
+  }
+  return [...byPath.values()];
+}
 
 function nodeMatchesQuery(node: SystemNode, query: string): boolean {
   const matchName = node.name?.toLowerCase().includes(query);
@@ -32,8 +52,9 @@ function nodeMatchesQuery(node: SystemNode, query: string): boolean {
 }
 
 /**
- * Search nodes across every loaded diagram. Hits from the active diagram are
- * returned first; remaining matches are sorted by node name.
+ * Search every node in the current diagram first, then every other node in the
+ * workspace. Hits from the active diagram are returned first; remaining matches
+ * are sorted by node name.
  */
 export function searchWorkspaceNodes(
   loadedSystems: LoadedSystemRef[],
@@ -42,11 +63,12 @@ export function searchWorkspaceNodes(
   options: WorkspaceSearchOptions
 ): WorkspaceSearchHit[] {
   const q = query.trim().toLowerCase();
-  if (!q || loadedSystems.length === 0) return [];
+  const systems = systemsInSearchOrder(loadedSystems, options.codebaseSystems);
+  if (!q || systems.length === 0) return [];
 
   const hitsByRef = new Map<string, WorkspaceSearchHit>();
 
-  for (const system of loadedSystems) {
+  for (const system of systems) {
     const isCurrentDiagram = Boolean(currentFilePath && system.path === currentFilePath);
     for (const node of system.schema.nodes) {
       const ref = node.entityRef;
