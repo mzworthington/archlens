@@ -54,4 +54,11 @@ describe('marketplace version', () => {
       latest: '0.3.923',
     });
   });
+
+  it('waits when the gallery has not listed this pre-release yet', () => {
+    expect(stableReleaseDecision('0.3.920', '0.3.923', ['0.3.920', '0.3.922'])).toEqual({
+      action: 'pending',
+      latest: '0.3.922',
+    });
+  });
 });

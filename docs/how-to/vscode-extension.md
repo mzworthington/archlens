@@ -2,7 +2,7 @@
 
 Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketplace pre-release or stable release from CI. What the extension includes, and what stays in Canvas, is in [Editor](../guide/vscode.md).
 
-The package is [app/packages/vscode](../../app/packages/vscode). The listing name is `archlens-ide-companion`, and the display name is **ArchLens IDE companion**. The publisher id in `package.json` is `mzworthington`. `"preview": true` marks a pre-release listing as a preview. `"private": true` keeps the package off npm.
+The package is [app/packages/vscode](../../app/packages/vscode). The listing name is `archlens-ide-companion`, and the display name is **ArchLens IDE companion**. The publisher id in `package.json` is `mzworthington`. The manifest does not set `preview`, so the listing has no Preview badge. `"private": true` keeps the package off npm.
 
 A push to `main` publishes the packaged pre-release to the Visual Studio Marketplace from `publish-vscode-marketplace` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). The job runs `vsce publish --oidc --pre-release`. The same workflow then waits on the `vscode-marketplace` environment. Approve that deployment to publish the stable release from the same build. The Open VSX listing that Cursor searches stays unchanged. See [Workflows](../guide/ci-workflows.md).
 
@@ -80,7 +80,7 @@ The public Marketplace has no hidden sandbox. The first publish creates a public
 
 `publish-vscode-marketplace-stable` downloads the same `archlens-vscode-build` artifact. The stable package is `package:release`: `vsce package` with no `--pre-release` flag, then `npx @vscode/vsce publish --oidc`. The Marketplace keeps one slot per `major.minor.patch`, and it rejects a second publish of that pre-release version, so the stable VSIX is the next patch of that compile. The extension JavaScript is the file from `archlens-vscode-build`.
 
-A newer pre-release on `main` supersedes an older approval. The stable job then records a skip and does not publish. Approve the newest run to release that build.
+A newer pre-release on `main` supersedes an older approval. The stable job then records a skip and does not publish. Approve the newest run to release that build. If the gallery has not listed this run's pre-release yet, the stable job waits and asks again. It does not treat that delay as a newer publish.
 
 The approval job uses the environment. The publish jobs do not, so the Trusted Publishing policy names `ci.yml` and leaves the environment empty. Add a required reviewer on `vscode-marketplace`. With no reviewer, the gate approves itself. The CLI release and the Canvas deploy do not wait on this gate.
 

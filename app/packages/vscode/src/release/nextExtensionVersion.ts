@@ -38,11 +38,6 @@ function highest(published: readonly string[]): ExtensionVersion | undefined {
   });
 }
 
-function latestExtensionVersion(published: readonly string[]): string | undefined {
-  const latest = highest(published);
-  return latest ? formatExtensionVersion(latest) : undefined;
-}
-
 function isNewerLine(floor: ExtensionVersion, latest: ExtensionVersion): boolean {
   if (floor.major !== latest.major) return floor.major > latest.major;
   return floor.minor > latest.minor;
@@ -66,17 +61,24 @@ export function nextExtensionVersion(base: string, published: readonly string[])
 }
 
 export type StableReleaseDecision =
-  { action: 'publish'; version: string } | { action: 'skip'; latest: string | undefined };
+  | { action: 'publish'; version: string }
+  | { action: 'skip'; latest: string }
+  | { action: 'pending'; latest: string | undefined };
 
-/** Stable follows this run's pre-release only while that pre-release is still the highest version. */
+/** Publish the next patch while this pre-release is highest. A newer version skips. An older gallery listing waits. */
 export function stableReleaseDecision(
   base: string,
   preReleaseVersion: string,
   published: readonly string[]
 ): StableReleaseDecision {
-  parseExtensionVersion(preReleaseVersion);
-  const latest = latestExtensionVersion(published);
-  if (latest !== preReleaseVersion) return { action: 'skip', latest };
+  const expected = parseExtensionVersion(preReleaseVersion);
+  const latest = highest(published);
+  if (!latest || compareExtensionVersions(latest, expected) < 0) {
+    return { action: 'pending', latest: latest ? formatExtensionVersion(latest) : undefined };
+  }
+  if (compareExtensionVersions(latest, expected) > 0) {
+    return { action: 'skip', latest: formatExtensionVersion(latest) };
+  }
   return { action: 'publish', version: nextExtensionVersion(base, published) };
 }
 
@@ -121,7 +123,7 @@ async function publishedVersions(extensionId: string): Promise<string[]> {
     },
     body: JSON.stringify({
       filters: [{ criteria: [{ filterType: 7, value: extensionId }] }],
-      flags: 914,
+      flags: 1,
     }),
   });
   if (!response.ok) {
@@ -130,20 +132,59 @@ async function publishedVersions(extensionId: string): Promise<string[]> {
   return extensionVersionsFromGallery(await response.json());
 }
 
+function positiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+}
+
 async function runCli(packagePath: string): Promise<void> {
   const manifest = JSON.parse(readFileSync(packagePath, 'utf8')) as PackageManifest;
-  const published = await publishedVersions(`${manifest.publisher}.${manifest.name}`);
+  const extensionId = `${manifest.publisher}.${manifest.name}`;
   const requireLatest = process.env.ARCHLENS_VSIX_REQUIRE_LATEST ?? '';
-  if (requireLatest) {
-    const decision = stableReleaseDecision(manifest.version, requireLatest, published);
-    if (decision.action === 'skip') {
-      console.error(`SUPERSEDED latest=${decision.latest ?? 'none'} expected=${requireLatest}`);
-      process.exit(10);
-    }
-    process.stdout.write(decision.version);
+  if (!requireLatest) {
+    process.stdout.write(
+      nextExtensionVersion(manifest.version, await publishedVersions(extensionId))
+    );
     return;
   }
-  process.stdout.write(nextExtensionVersion(manifest.version, published));
+
+  const attempts = positiveInt(process.env.ARCHLENS_GALLERY_ATTEMPTS, 12);
+  const waitMs = positiveInt(process.env.ARCHLENS_GALLERY_WAIT_MS, 15_000);
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const decision = stableReleaseDecision(
+      manifest.version,
+      requireLatest,
+      await publishedVersions(extensionId)
+    );
+    switch (decision.action) {
+      case 'publish':
+        process.stdout.write(decision.version);
+        return;
+      case 'skip':
+        console.error(`SUPERSEDED latest=${decision.latest} expected=${requireLatest}`);
+        process.exit(10);
+        break;
+      case 'pending':
+        if (attempt === attempts) {
+          console.error(
+            `Marketplace has not listed ${requireLatest} yet. Latest is ${decision.latest ?? 'none'}.`
+          );
+          process.exit(1);
+        }
+        await delay(waitMs);
+        break;
+      default: {
+        const unreachable: never = decision;
+        throw new Error(`Unknown stable decision: ${JSON.stringify(unreachable)}`);
+      }
+    }
+  }
 }
 
 const invokedDirectly =

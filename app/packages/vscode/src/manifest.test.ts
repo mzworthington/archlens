@@ -19,7 +19,7 @@ describe('marketplace pre-release', () => {
     name: string;
     displayName: string;
     publisher: string;
-    preview: boolean;
+    preview?: boolean;
     private: boolean;
     version: string;
     description: string;
@@ -54,7 +54,7 @@ describe('marketplace pre-release', () => {
     expect(manifest.name).toBe('archlens-ide-companion');
     expect(manifest.displayName).toBe('ArchLens IDE companion');
     expect(manifest.publisher).toBe('mzworthington');
-    expect(manifest.preview).toBe(true);
+    expect(manifest.preview).toBeUndefined();
     expect(manifest.private).toBe(true);
     expect(manifest.description).toContain('architecture map');
     expect(manifest.description).toContain('git checkouts');
