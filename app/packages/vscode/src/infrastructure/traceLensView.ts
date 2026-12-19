@@ -159,6 +159,12 @@ function bindSidebarView(input: BoundSidebarView): void {
   if (latest) postToBoundView(input, showMessage(latest));
 }
 
+let onTraceLensOpen: (() => void) | undefined;
+
+export function setTraceLensOpenListener(listener: (() => void) | undefined): void {
+  onTraceLensOpen = listener;
+}
+
 export function bindTraceLensView(input: {
   webview: TraceLensWebview;
   extensionFsPath: string;
@@ -166,6 +172,7 @@ export function bindTraceLensView(input: {
   nonce: string;
 }): void {
   bindSidebarView({ ...input, surface: 'tracelens' });
+  onTraceLensOpen?.();
 }
 
 export function bindWorkspaceDisplayView(input: {

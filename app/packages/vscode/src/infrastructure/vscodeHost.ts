@@ -44,13 +44,17 @@ export interface VsCodeLike<
 export async function createEditorHost<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   resource?: Uri,
-  options?: { onBlueprintsChanged?: () => void }
+  options?: {
+    onBlueprintsChanged?: () => void;
+    recordTelemetry?: (name: string, properties?: Record<string, unknown>) => void;
+  }
 ): Promise<EditorHost> {
   const selection = api.workspace.isTrusted ? await describeResource(api, resource) : {};
 
   return {
     isTrusted: () => api.workspace.isTrusted,
     generateEnabled: () => true,
+    recordTelemetry: options?.recordTelemetry,
     forensicsSettings: () => configuredForensicsSettings(api),
     selectedPath: () => selection.filePath,
     selectedFolder: () => selection.folderPath,

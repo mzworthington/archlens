@@ -25,6 +25,7 @@ describe('Visual Studio Marketplace publish', () => {
 
     const build = jobBody(yaml, 'package-vscode');
     assert.match(build, /pnpm --filter \.\/packages\/vscode compile/);
+    assert.match(build, /POSTHOG_TOKEN: \$\{\{ secrets\.POSTHOG_TOKEN \}\}/);
     assert.match(build, /name: archlens-vscode-build/);
     assert.doesNotMatch(build, /npm pkg set version/);
 

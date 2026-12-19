@@ -100,4 +100,5 @@ export interface EditorHost {
   showReview(rows: readonly ReviewRow[]): Promise<ReviewChoice>;
   withProgress?<T>(title: string, task: () => Promise<T>): Promise<T>;
   applyBlueprintWrite(documents: readonly BlueprintDocument[]): Promise<'written' | 'failed'>;
+  recordTelemetry?(name: string, properties?: Record<string, unknown>): void;
 }

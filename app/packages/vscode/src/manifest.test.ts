@@ -85,6 +85,7 @@ describe('marketplace pre-release', () => {
       'onCommand:archlens.openSettings',
       'onCommand:archlens.clearGeneratedDiagrams',
       'onLanguage:yaml',
+      'onStartupFinished',
     ]);
     expect(manifest.contributes.menus?.['editor/title/context']).toEqual([
       {
@@ -157,6 +158,16 @@ describe('marketplace pre-release', () => {
     expect(manifest.capabilities.untrustedWorkspaces.description).toBe(
       'ArchLens does not read this folder until the workspace is trusted.'
     );
+  });
+
+  it('ships editor tracking off and tags the setting as telemetry', () => {
+    expect(manifest.contributes.configuration.properties['archlens.telemetry.enabled']).toEqual({
+      type: 'boolean',
+      default: false,
+      tags: ['telemetry', 'usesOnlineServices'],
+      description:
+        'Send anonymous editor usage to PostHog Cloud EU. Off by default. Host telemetry must also be on.',
+    });
   });
 
   it('offers opt-in git forensics with a lookback window defaulting to off', () => {

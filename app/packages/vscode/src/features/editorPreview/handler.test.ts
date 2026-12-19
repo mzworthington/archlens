@@ -61,6 +61,7 @@ interface RecordedHost extends EditorHost {
   readonly clipboard: string[];
   readonly reviews: ReviewRow[][];
   readonly written: BlueprintDocument[];
+  readonly events: { name: string; properties: Record<string, unknown> }[];
 }
 
 function host(input: {
@@ -97,6 +98,7 @@ function host(input: {
   const clipboard: string[] = [];
   const reviews: ReviewRow[][] = [];
   const written: BlueprintDocument[] = [];
+  const events: { name: string; properties: Record<string, unknown> }[] = [];
   const files = input.files ?? [];
   return {
     calls,
@@ -106,6 +108,10 @@ function host(input: {
     clipboard,
     reviews,
     written,
+    events,
+    recordTelemetry: (name, properties) => {
+      events.push({ name, properties: properties ?? {} });
+    },
     isTrusted: () => input.trusted,
     generateEnabled: () => {
       calls.push('read-setting');
@@ -227,6 +233,21 @@ describe('open architecture map command', () => {
 
     expect(editor.diagrams).toEqual(['Checkout API, Billing']);
     expect(editor.calls).toContain('list:/repo');
+  });
+
+  it('records a workspace map open without the blueprint path', async () => {
+    const editor = host({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+
+    await openArchitectureMap(editor);
+
+    expect(editor.events).toContainEqual({
+      name: 'editor_map_open',
+      properties: { map_source: 'workspace' },
+    });
+    expect(JSON.stringify(editor.events)).not.toContain('context.yaml');
   });
 
   it('says there is no map when the trusted folder has no blueprint', async () => {
@@ -573,6 +594,31 @@ describe('generate diagram command', () => {
 
     expect(editor.calls.filter(call => call.startsWith('scan:'))).toEqual([]);
     expect(editor.reviews).toEqual([]);
+  });
+
+  it('records generate with language counts and buckets and no file paths', async () => {
+    const editor = host({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      sourceFiles: ['/repo/src/catalog.ts', '/repo/cmd/main.go'],
+      sourceText: {
+        '/repo/src/catalog.ts': 'export const catalog = true;\n',
+        '/repo/cmd/main.go': 'package main\n',
+      },
+    });
+
+    await generateFromWorkspace(editor);
+
+    const generate = editor.events.find(event => event.name === 'editor_generate');
+    expect(generate?.properties).toMatchObject({
+      scope: 'workspace',
+      outcome: 'ok',
+      language_counts: { TypeScript: 1, Go: 1 },
+      file_count_bucket: '1-10',
+    });
+    expect(JSON.stringify(generate)).not.toContain('/repo');
+    expect(JSON.stringify(generate)).not.toContain('catalog.ts');
   });
 });
 

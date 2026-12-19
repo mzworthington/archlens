@@ -15,9 +15,20 @@ import { currentMapScope, subscribeMapScope } from './infrastructure/mapScope';
 import { openArchLensSettings } from './infrastructure/openArchLensSettings';
 import { createEditorHost, type VsCodeLike } from './infrastructure/vscodeHost';
 import {
+  createHostTelemetry,
+  editorHostName,
+  listingChannelFromPath,
+  type HostTelemetry,
+} from './infrastructure/hostTelemetry';
+import {
+  createPostHogEditorClient,
+  resolveEditorPostHogToken,
+} from './infrastructure/posthogEditorClient';
+import {
   bindTraceLensView,
   bindWorkspaceDisplayView,
   publishEditorTheme,
+  setTraceLensOpenListener,
   TRACE_LENS_VIEW_ID,
   WORKSPACE_DISPLAY_VIEW_ID,
 } from './infrastructure/traceLensView';
@@ -126,8 +137,51 @@ function editorAppearance(): MapColorTheme {
     : 'light';
 }
 
+let activeTelemetry: HostTelemetry | undefined;
+
+function telemetrySettingEnabled(): boolean {
+  return vscode.workspace.getConfiguration('archlens').get<boolean>('telemetry.enabled', false);
+}
+
+function anonymousTelemetryId(context: vscode.ExtensionContext): string {
+  const existing = context.globalState.get<string>('archlens.telemetry.anonymousId');
+  if (existing) return existing;
+  const created = randomBytes(16).toString('hex');
+  void context.globalState.update('archlens.telemetry.anonymousId', created);
+  return created;
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   const storageUri = context.storageUri ?? context.globalStorageUri;
+  const telemetry = createHostTelemetry({
+    settingEnabled: telemetrySettingEnabled,
+    hostTelemetryEnabled: () => vscode.env.isTelemetryEnabled,
+    token: () => process.env.POSTHOG_TOKEN,
+    workspaceTrusted: () => vscode.workspace.isTrusted,
+    loadClient: async () => {
+      const token = resolveEditorPostHogToken(process.env.POSTHOG_TOKEN);
+      if (!token) return undefined;
+      return createPostHogEditorClient({
+        token,
+        host: process.env.POSTHOG_HOST?.trim() || undefined,
+      });
+    },
+    host: editorHostName(vscode.env.appName),
+    extensionVersion: String(context.extension.packageJSON.version ?? ''),
+    listingChannel: listingChannelFromPath({
+      extensionPath: context.extensionUri.fsPath,
+      extensionMode: context.extensionMode,
+    }),
+    distinctId: () => anonymousTelemetryId(context),
+  });
+  activeTelemetry = telemetry;
+  const record = (name: string, properties?: Record<string, unknown>) => {
+    void telemetry.record(name, properties);
+  };
+  setTraceLensOpenListener(() => {
+    record('editor_tracelens_open');
+  });
+  record('editor_activate');
   const problems = vscode.languages.createDiagnosticCollection('archlens');
   const systemsTree = new SystemsTreeProvider(storageUri);
   const systemsView = vscode.window.createTreeView('archlens.systems', {
@@ -169,6 +223,16 @@ export function activate(context: vscode.ExtensionContext): void {
     if (event.affectsConfiguration('archlens.blueprintsFolder')) {
       refreshTrees();
     }
+    if (event.affectsConfiguration('archlens.telemetry.enabled')) {
+      if (telemetrySettingEnabled()) {
+        record('editor_consent', { consent: 'granted' });
+      } else {
+        void telemetry.stop();
+      }
+    }
+  });
+  const hostTelemetryWatcher = vscode.env.onDidChangeTelemetryEnabled(enabled => {
+    if (!enabled) void telemetry.stop();
   });
   const themeWatcher = vscode.window.onDidChangeActiveColorTheme(() => {
     if (configuredEditorTheme() === 'system') pushTheme();
@@ -179,7 +243,14 @@ export function activate(context: vscode.ExtensionContext): void {
     yamlWatcher,
     refreshDisposable,
     configWatcher,
+    hostTelemetryWatcher,
     themeWatcher,
+    {
+      dispose: () => {
+        setTraceLensOpenListener(undefined);
+        void telemetry.stop();
+      },
+    },
     systemsView,
     systemsView.onDidChangeVisibility(event => {
       if (event.visible) snapSystemsTree();
@@ -221,39 +292,55 @@ export function activate(context: vscode.ExtensionContext): void {
       },
     }),
     vscode.commands.registerCommand('archlens.openArchitectureMap', (resource?: unknown) => {
+      record('editor_command', { command: 'openArchitectureMap' });
       void run(
         context.extensionUri,
         storageUri,
         () => openArchitectureMap,
         toResourceUri(resource),
-        refreshTrees
+        refreshTrees,
+        record
       );
     }),
     vscode.commands.registerCommand('archlens.generateFromWorkspace', (resource?: unknown) => {
+      record('editor_command', { command: 'generateFromWorkspace' });
       void run(
         context.extensionUri,
         storageUri,
         () => generateFromWorkspace,
         toResourceUri(resource),
-        refreshTrees
+        refreshTrees,
+        record
       );
     }),
     vscode.commands.registerCommand('archlens.copyDiagram', () => {
-      void run(context.extensionUri, storageUri, () => copyDiagram, undefined, refreshTrees);
+      record('editor_command', { command: 'copyDiagram' });
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => copyDiagram,
+        undefined,
+        refreshTrees,
+        record
+      );
     }),
     vscode.commands.registerCommand('archlens.revealNodeInMap', (resource?: unknown) => {
+      record('editor_command', { command: 'revealNodeInMap' });
       void run(
         context.extensionUri,
         storageUri,
         () => revealNodeInMap,
         toResourceUri(resource),
-        refreshTrees
+        refreshTrees,
+        record
       );
     }),
     vscode.commands.registerCommand('archlens.openSettings', () => {
+      record('editor_command', { command: 'openSettings' });
       void openArchLensSettings((command, query) => vscode.commands.executeCommand(command, query));
     }),
     vscode.commands.registerCommand('archlens.clearGeneratedDiagrams', () => {
+      record('editor_command', { command: 'clearGeneratedDiagrams' });
       const storage = context.storageUri ?? context.globalStorageUri;
       const folder = vscode.workspace
         .getConfiguration('archlens')
@@ -280,7 +367,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.onDidChangeActiveTextEditor(editor => {
       const uri = editor?.document.uri;
       if (!uri || uri.scheme !== 'file') return;
-      void run(context.extensionUri, storageUri, () => followActiveFile, uri, refreshTrees);
+      void run(context.extensionUri, storageUri, () => followActiveFile, uri, refreshTrees, record);
     }),
     registerSidebarView(context, TRACE_LENS_VIEW_ID, bindTraceLensView),
     registerSidebarView(context, WORKSPACE_DISPLAY_VIEW_ID, bindWorkspaceDisplayView)
@@ -372,17 +459,23 @@ async function run(
   storageUri: vscode.Uri | undefined,
   command: () => (host: Awaited<ReturnType<typeof createEditorHost>>) => Promise<void>,
   resource: vscode.Uri | undefined,
-  onBlueprintsChanged: () => void
+  onBlueprintsChanged: () => void,
+  recordTelemetry?: (name: string, properties?: Record<string, unknown>) => void
 ): Promise<void> {
   try {
     const host = await createEditorHost(vscodeApi(extensionUri, storageUri), resource, {
       onBlueprintsChanged,
+      recordTelemetry,
     });
     await command()(host);
   } catch (error) {
+    recordTelemetry?.('editor_error', { failure_class: 'command' });
     const message = error instanceof Error ? error.message : String(error);
     void vscode.window.showErrorMessage(message);
   }
 }
 
-export function deactivate(): void {}
+export function deactivate(): void {
+  void activeTelemetry?.stop();
+  activeTelemetry = undefined;
+}

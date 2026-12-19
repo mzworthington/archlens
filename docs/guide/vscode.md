@@ -62,12 +62,13 @@ Schema hints in the YAML editor come from the Red Hat YAML extension (`redhat.vs
 
 ## Settings
 
-| Setting                        | Default      | Meaning                                                                           |
-| ------------------------------ | ------------ | --------------------------------------------------------------------------------- |
-| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads. A name with a slash or `..` falls back to `blueprints`. |
-| `archlens.theme`               | `light`      | `light`, `dark`, or `system`. System follows the operating system appearance.     |
-| `archlens.forensics.enabled`   | `false`      | When generating, attach git hotspot forensics. Off so generate stays fast.        |
-| `archlens.forensics.sinceDays` | `365`        | Git lookback in days when forensics is on. The minimum is 1.                      |
+| Setting                        | Default      | Meaning                                                                                                                                                          |
+| ------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads. A name with a slash or `..` falls back to `blueprints`.                                                                                |
+| `archlens.theme`               | `light`      | `light`, `dark`, or `system`. System follows the operating system appearance.                                                                                    |
+| `archlens.forensics.enabled`   | `false`      | When generating, attach git hotspot forensics. Off so generate stays fast.                                                                                       |
+| `archlens.forensics.sinceDays` | `365`        | Git lookback in days when forensics is on. The minimum is 1.                                                                                                     |
+| `archlens.telemetry.enabled`   | `false`      | Send anonymous editor usage to PostHog Cloud EU. Host telemetry must also be on. Restricted Mode never starts tracking. See the [privacy policy](../privacy.md). |
 
 ## Install
 

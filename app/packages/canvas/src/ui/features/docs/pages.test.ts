@@ -95,6 +95,7 @@ describe('docs link resolution', () => {
     expect(page?.markdown).toMatch(/PostHog/);
     expect(page?.markdown).toMatch(/Cloud EU/);
     expect(page?.markdown).toMatch(/opt in/i);
+    expect(page?.markdown).toMatch(/archlens\.telemetry\.enabled/);
     expect(DOCS_SIDEBAR.flatMap(s => s.items).some(i => i.path === '/privacy')).toBe(false);
   });
 

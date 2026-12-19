@@ -32,6 +32,7 @@ import {
 } from './workspaceScan';
 import { parseWorkspaceSources } from './parseWorkspaceSources';
 import type { BlueprintFile, EditorHost } from './ports';
+import { durationBucket, fileCountBucket, languageCounts } from '../editorTelemetry/domain';
 
 export async function openArchitectureMap(host: EditorHost): Promise<void> {
   if (!host.isTrusted()) {
@@ -52,9 +53,11 @@ export async function openArchitectureMap(host: EditorHost): Promise<void> {
   switch (decision.kind) {
     case 'diagram':
       await host.showDiagram(decision.diagram);
+      host.recordTelemetry?.('editor_map_open', { map_source: mapSource(host, files) });
       return;
     case 'empty':
       host.showEmptyMap();
+      host.recordTelemetry?.('editor_map_open', { map_source: 'empty' });
       return;
     case 'not-blueprint':
       return;
@@ -198,6 +201,8 @@ async function reviewWorkspaceScan(host: EditorHost, empty: 'review' | 'message'
     case 'cancelled':
     case 'failed':
       host.showMessage(SCAN_FAILED_COPY);
+      host.recordTelemetry?.('editor_error', { failure_class: 'scan' });
+      host.recordTelemetry?.('editor_generate', { scope, outcome: outcome });
       return;
     case 'ready':
       break;
@@ -209,6 +214,11 @@ async function reviewWorkspaceScan(host: EditorHost, empty: 'review' | 'message'
 
   if (files.length === 0) {
     host.showMessage(NO_SOURCE_FILES_COPY);
+    host.recordTelemetry?.('editor_generate', {
+      scope,
+      outcome: 'empty',
+      file_count_bucket: fileCountBucket(0),
+    });
     return;
   }
 
@@ -241,6 +251,7 @@ async function reviewWorkspaceScan(host: EditorHost, empty: 'review' | 'message'
   const runWithProgress = <T>(title: string, task: () => Promise<T>): Promise<T> =>
     host.withProgress ? host.withProgress(title, task) : task();
 
+  const startedAt = Date.now();
   const writeOutcome = await runWithProgress('Generating architecture blueprints…', async () => {
     const outputDir = `${trimTrailingSeparators(blueprintsRoot)}/${host.blueprintsFolder()}`;
     const analyzed: { path: string; content: string }[] = [];
@@ -286,7 +297,27 @@ async function reviewWorkspaceScan(host: EditorHost, empty: 'review' | 'message'
 
   if (!writeOutcome.ok) {
     host.showMessage(WRITE_FAILED_COPY);
+    host.recordTelemetry?.('editor_error', { failure_class: 'write' });
+    host.recordTelemetry?.('editor_generate', {
+      scope,
+      outcome: 'failed',
+      duration_bucket: durationBucket(Date.now() - startedAt),
+    });
+    return;
   }
+  const forensics = host.forensicsSettings();
+  host.recordTelemetry?.('editor_generate', {
+    scope,
+    outcome: 'ok',
+    language_counts: languageCounts(files),
+    file_count_bucket: fileCountBucket(files.length),
+    duration_bucket: durationBucket(Date.now() - startedAt),
+  });
+  host.recordTelemetry?.('editor_forensics', {
+    forensics_enabled: forensics.enabled,
+    outcome: forensics.enabled ? 'ok' : 'off',
+  });
+  host.recordTelemetry?.('editor_map_open', { map_source: 'generated' });
 }
 
 export async function copyDiagram(host: EditorHost): Promise<void> {
@@ -299,6 +330,7 @@ export async function copyDiagram(host: EditorHost): Promise<void> {
   switch (decision.kind) {
     case 'copy':
       await host.writeClipboard(decision.text);
+      host.recordTelemetry?.('editor_export', { export_format: 'mermaid' });
       return;
     case 'empty':
       host.showMessage(decision.message);
@@ -414,4 +446,21 @@ async function filesForChosenFolder(
       return unexpected;
     }
   }
+}
+
+function mapSource(
+  host: EditorHost,
+  files: readonly BlueprintFile[]
+): 'empty' | 'workspace' | 'generated' {
+  if (files.length === 0) return 'empty';
+  const storageRoot = host.blueprintsRoot?.('') ?? '';
+  if (
+    storageRoot !== '' &&
+    files.some(file =>
+      file.path.replaceAll('\\', '/').startsWith(storageRoot.replaceAll('\\', '/'))
+    )
+  ) {
+    return 'generated';
+  }
+  return 'workspace';
 }

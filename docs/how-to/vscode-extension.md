@@ -8,6 +8,8 @@ A push to `main` publishes the packaged pre-release to the Visual Studio Marketp
 
 The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`.
 
+CI bakes `POSTHOG_TOKEN` into the compiled extension. A local compile without that token leaves tracking off even if `archlens.telemetry.enabled` is on.
+
 ## Local sandbox
 
 Use two loops. The extension development host is for daily changes. A Visual Studio Extension (VSIX) install is a dress rehearsal of the file a marketplace would install. Neither loop creates a listing.

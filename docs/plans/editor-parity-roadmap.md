@@ -2,7 +2,7 @@
 
 The ArchLens editor in VS Code and Cursor is a read-only BlueprintSpec map beside the source. This plan iterates that extension until a developer can complete the Canvas jobs that belong next to the code, and it adds opt-in tracking so each slice is judged from use.
 
-**Status:** Draft · **Last updated:** 2026-12-18 · **Package:** `app/packages/vscode` (`archlens-ide-companion`)
+**Status:** Draft · **Last updated:** 2026-12-19 · **Package:** `app/packages/vscode` (`archlens-ide-companion`)
 
 What the extension includes today: [Editor](../guide/vscode.md). How to compile and publish it: [Package the editor extension](../how-to/vscode-extension.md). Canvas analytics and the privacy notice: [Privacy policy](../privacy.md).
 
@@ -10,9 +10,9 @@ One package serves both hosts. VS Code installs from the Visual Studio Marketpla
 
 ## Next
 
-`app/packages/vscode` has no PostHog client. Canvas already asks before it tracks. The extension does not. Tracking is the first unshipped slice. The other slices follow it.
+Tracking shipped. `archlens.telemetry.enabled` stays off by default. The host telemetry switch must also be on. The payload excludes user data. The next unshipped slice is workspace blueprints.
 
-1. **Tracking.** No collection until `archlens.telemetry.enabled` is on. That setting ships off. The host telemetry switch must also be on. The payload excludes user data. Open VSX listing follows in the same slice.
+1. **Tracking.** Shipped. No collection until `archlens.telemetry.enabled` is on. That setting ships off. The host telemetry switch must also be on. The payload excludes user data.
 2. **Workspace blueprints.** Open the YAML already in the repo. Generate only when that folder is empty, or when someone asks to replace the map.
 3. **Scan when asked.** Rust, git forensics on by default, and a reviewed write into `blueprints/`.
 4. **Author in the editor.** Edit, import Mermaid, and commit.
@@ -49,7 +49,7 @@ Jobs that need a pipeline stay on the CLI: catalog publish, estate compose, `val
 | Problems list        | No     | Yes                                                                                                      |
 | Rust                 | Scan   | Source glob lists `.rs`; the scan skips Rust                                                             |
 | Watch / regenerate   | No     | No                                                                                                       |
-| Product analytics    | Opt-in | None                                                                                                     |
+| Product analytics    | Opt-in | Opt-in (`archlens.telemetry.enabled`, default off)                                                       |
 | Open VSX listing     | —      | CI publishes the approved stable VSIX                                                                    |
 
 The Marketplace bet currently counts pre-release installs and GitHub Discussion opens. A click in the development host stays local. On 2027-02-06, stop generate-from-code if fewer than 30 people have installed the pre-release, or if 30 or more have installed it and under 10% have opened the discussion.
@@ -78,7 +78,7 @@ Read-only map, generate into extension storage, TraceLens, opt-in git forensics,
 
 ### Slice 1 — tracking and listing
 
-The extension collects nothing today. Keep that until this slice ships, and keep the default off after it ships.
+Shipped. The default stays off.
 
 Add `archlens.telemetry.enabled`, boolean, default `false`, tagged `telemetry` and `usesOnlineServices`. Off means the extension does not load PostHog and does not transmit usage or personal data. On is still not enough: `env.isTelemetryEnabled` must be true, and a later `onDidChangeTelemetryEnabled` false stops sending. Do not read `telemetry.telemetryLevel` alone. The [VS Code telemetry guide](https://code.visualstudio.com/api/extension-guides/telemetry) requires that host gate even when an extension has its own setting.
 
@@ -137,7 +137,7 @@ Exit: two editor windows share one working copy of the open blueprint. A Canvas 
 
 ## Tracking
 
-Canvas already uses PostHog Cloud EU after an explicit opt-in. The extension has no analytics client and transmits no usage or personal data. Slice 1 keeps that as the default and adds one setting that can turn tracking on.
+Canvas already uses PostHog Cloud EU after an explicit opt-in. The extension ships the same default: `archlens.telemetry.enabled` stays off, and nothing is sent until that setting and host telemetry are both on.
 
 ### Terms
 

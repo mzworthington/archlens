@@ -135,6 +135,8 @@ jobs:
         uses: ./.github/actions/setup-archlens-node
 
       - name: Compile editor extension
+        env:
+          POSTHOG_TOKEN: ${{ secrets.POSTHOG_TOKEN }}
         run: pnpm --filter ./packages/vscode compile
         working-directory: app
 

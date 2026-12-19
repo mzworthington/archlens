@@ -42,7 +42,8 @@
     "onCommand:archlens.revealNodeInMap",
     "onCommand:archlens.openSettings",
     "onCommand:archlens.clearGeneratedDiagrams",
-    "onLanguage:yaml"
+    "onLanguage:yaml",
+    "onStartupFinished"
   ],
   "contributes": {
     "commands": [
@@ -170,7 +171,11 @@
         },
         "archlens.theme": {
           "type": "string",
-          "enum": ["light", "dark", "system"],
+          "enum": [
+            "light",
+            "dark",
+            "system"
+          ],
           "default": "light",
           "description": "Map appearance. Light is the default. Dark uses the blueprint appearance. System follows the operating system appearance."
         },
@@ -178,6 +183,12 @@
           "type": "boolean",
           "default": false,
           "description": "When generating a diagram, attach git-backed hotspot forensics. Off by default so generate stays fast."
+        },
+        "archlens.telemetry.enabled": {
+          "type": "boolean",
+          "default": false,
+          "tags": ["telemetry", "usesOnlineServices"],
+          "description": "Send anonymous editor usage to PostHog Cloud EU. Off by default. Host telemetry must also be on."
         },
         "archlens.forensics.sinceDays": {
           "type": "number",
@@ -198,7 +209,7 @@
     }
   },
   "scripts": {
-    "compile": "pnpm --filter @archlens/canvas build:preview && pnpm exec tsx ../cli/scripts/copyTreeSitterWasms.ts media/tree-sitter && pnpm exec esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
+    "compile": "pnpm --filter @archlens/canvas build:preview && pnpm exec tsx ../cli/scripts/copyTreeSitterWasms.ts media/tree-sitter && node scripts/compile.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "package:pre-release": "pnpm run compile && pnpm exec vsce package --pre-release --no-dependencies --allow-missing-repository",
@@ -208,6 +219,7 @@
   "dependencies": {
     "@archlens/analysis": "workspace:*",
     "@archlens/core": "workspace:*",
+    "posthog-node": "^6.12.0",
     "tree-sitter-wasms": "0.1.13",
     "web-tree-sitter": "0.20.8"
   },

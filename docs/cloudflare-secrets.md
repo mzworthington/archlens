@@ -34,11 +34,11 @@ Point the domain registrar's nameservers at Cloudflare. The zone is created in e
 
 ## Secrets
 
-| Key                    | Used by                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN` | GitHub Actions (wrangler) + Pulumi                                             |
-| `PULUMI_ACCESS_TOKEN`  | GitHub Actions (pulumi workflow; copied from Bitwarden)                        |
-| `POSTHOG_TOKEN`        | GitHub Actions canvas build (`main`) — PostHog project API key (public `phc_`) |
+| Key                    | Used by                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN` | GitHub Actions (wrangler) + Pulumi                                                       |
+| `PULUMI_ACCESS_TOKEN`  | GitHub Actions (pulumi workflow; copied from Bitwarden)                                  |
+| `POSTHOG_TOKEN`        | GitHub Actions canvas build and editor compile — PostHog project API key (public `phc_`) |
 
 ## Cloudflare API token
 

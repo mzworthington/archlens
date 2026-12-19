@@ -57,12 +57,19 @@ Open the Command Palette and type `ArchLens`.
 
 ![ArchLens settings for the blueprints folder, forensics, and theme](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-settings.png)
 
-| Setting                        | Default      | What it changes                                                               |
-| ------------------------------ | ------------ | ----------------------------------------------------------------------------- |
-| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads.                                                     |
-| `archlens.forensics.enabled`   | off          | Attach git hotspot data the next time you generate.                           |
-| `archlens.forensics.sinceDays` | `365`        | How many days of git history that pass reads. The minimum is 1.               |
-| `archlens.theme`               | `light`      | `light`, `dark`, or `system`. System follows the operating system appearance. |
+| Setting                        | Default      | What it changes                                                                  |
+| ------------------------------ | ------------ | -------------------------------------------------------------------------------- |
+| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads.                                                        |
+| `archlens.forensics.enabled`   | off          | Attach git hotspot data the next time you generate.                              |
+| `archlens.forensics.sinceDays` | `365`        | How many days of git history that pass reads. The minimum is 1.                  |
+| `archlens.theme`               | `light`      | `light`, `dark`, or `system`. System follows the operating system appearance.    |
+| `archlens.telemetry.enabled`   | off          | Send anonymous editor usage to PostHog Cloud EU. Host telemetry must also be on. |
+
+## Tracking
+
+The extension collects nothing until `archlens.telemetry.enabled` is on. The Visual Studio Code or Cursor telemetry switch must also be on. Restricted Mode never starts tracking.
+
+When both are on, ArchLens sends anonymous usage to PostHog Cloud EU: command names, generate scope, language counts, file-count and duration buckets, map-open kind, and a failure class. It does not send source, YAML, file paths, repository names, git authors, or commit messages. Session replay stays off. Turn the setting off to stop sending. The privacy notice is [https://archlens.dev/privacy](https://archlens.dev/privacy).
 
 ## What the scan reads
 
