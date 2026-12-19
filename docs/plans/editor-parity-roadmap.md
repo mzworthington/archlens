@@ -50,7 +50,7 @@ Jobs that need a pipeline stay on the CLI: catalog publish, estate compose, `val
 | Rust                 | Scan   | Source glob lists `.rs`; the scan skips Rust                                                             |
 | Watch / regenerate   | No     | No                                                                                                       |
 | Product analytics    | Opt-in | None                                                                                                     |
-| Open VSX listing     | —      | Manual publish                                                                                           |
+| Open VSX listing     | —      | CI publishes the approved stable VSIX                                                                    |
 
 The Marketplace bet currently counts pre-release installs and GitHub Discussion opens. A click in the development host stays local. On 2027-02-06, stop generate-from-code if fewer than 30 people have installed the pre-release, or if 30 or more have installed it and under 10% have opened the discussion.
 
@@ -84,7 +84,7 @@ Add `archlens.telemetry.enabled`, boolean, default `false`, tagged `telemetry` a
 
 Events use the Canvas PostHog Cloud EU project, tagged `surface=editor`. Do not call `identify()`. Do not enable session replay. Do not send a name, an email, a repository name, a folder name, a file path, source text, YAML, a git author, a commit message, or a room secret. Language counts, file-count buckets, and duration buckets are the usage payload. An anonymous PostHog id and connection metadata can still be personal data under the publisher agreement, so the privacy policy and both listings describe that before the first build that can send an event.
 
-Automate the Open VSX publish so Cursor receives the same build as the Marketplace. The Marketplace bet can then use consented editor events beside install counts.
+CI publishes the approved stable VSIX to Open VSX so Cursor receives the same default install as the Marketplace. The Marketplace bet can then use consented editor events beside install counts.
 
 Exit: with the setting off, or with host telemetry off, a generate sends nothing. With both on, generate, map open, and failure class are recorded, and the event has no user content. The [privacy policy](../privacy.md) and the Marketplace and Open VSX listings name what is sent, why, that PostHog in the EU receives it, and how to turn it off.
 

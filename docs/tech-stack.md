@@ -125,7 +125,7 @@ Canonical map of every workflow (purpose + triggers): [GitHub Actions workflows]
 
 CLI releases are a separate job chain (`release-cli.sh`) when conventional commits warrant a tag. Catalog publish and `samples/` publish live in sibling workflows (see the map above).
 
-The editor extension publishes after verify. `publish-vscode-marketplace` in `ci.yml` sends the pre-release VSIX to the Visual Studio Marketplace on `main`. The same workflow sends the stable VSIX from that build after the `vscode-marketplace` approval. Sandbox and sideload: [Package the editor extension](./how-to/vscode-extension.md). What it includes: [Editor](./guide/vscode.md).
+The editor extension publishes after verify. `publish-vscode-marketplace` in `ci.yml` sends the pre-release VSIX to the Visual Studio Marketplace on `main`. After the `vscode-marketplace` approval, the same workflow publishes that build as stable to the Marketplace and to Open VSX in parallel. Sandbox and sideload: [Package the editor extension](./how-to/vscode-extension.md). What it includes: [Editor](./guide/vscode.md).
 
 ---
 
@@ -135,6 +135,7 @@ The editor extension publishes after verify. `publish-vscode-marketplace` in `ci
 | ---------------------- | -------------------------------------------- |
 | `CLOUDFLARE_API_TOKEN` | Wrangler deploy + Pulumi Cloudflare provider |
 | `PULUMI_ACCESS_TOKEN`  | Pulumi Cloud backend in CI                   |
+| `OPEN_VSX_API_KEY`     | Open VSX publish of the approved stable VSIX |
 
 Local maintainers use **Bitwarden Secrets Manager** (`bws run`) and `gh` to sync these - see [cloudflare-secrets.md](./cloudflare-secrets.md).
 

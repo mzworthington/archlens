@@ -70,5 +70,34 @@ describe('Visual Studio Marketplace publish', () => {
     assert.doesNotMatch(stable, /environment:/);
     assert.match(stable, /group: vscode-marketplace-publish/);
     assert.match(stable, /ARCHLENS_VSIX_RUN_NUMBER/);
+    assert.doesNotMatch(stable, /archlens-vscode-stable/);
+  });
+
+  it('publishes Open VSX in parallel with the approved Marketplace stable release', () => {
+    const openVsx = jobBody(yaml, 'publish-open-vsx');
+    assert.match(openVsx, /needs: \[approve-vscode-marketplace, publish-vscode-marketplace, package-vscode\]/);
+    assert.match(openVsx, /needs\.approve-vscode-marketplace\.result == 'success'/);
+    assert.match(openVsx, /restore-vscode-build/);
+    assert.match(openVsx, /group: open-vsx-publish/);
+    assert.match(openVsx, /cancel-in-progress: false/);
+    assert.match(openVsx, /publish-open-vsx\.sh/);
+    assert.match(openVsx, /secrets\.OPEN_VSX_API_KEY/);
+    assert.match(openVsx, /ARCHLENS_VSIX_RUN_NUMBER/);
+    assert.match(openVsx, /needs\.publish-vscode-marketplace\.outputs\.version/);
+    assert.doesNotMatch(openVsx, /needs: \[publish-vscode-marketplace-stable\]/);
+    assert.doesNotMatch(openVsx, /download-artifact/);
+    assert.doesNotMatch(openVsx, /id-token: write/);
+    assert.doesNotMatch(openVsx, /environment:/);
+    assert.doesNotMatch(openVsx, /--pre-release/);
+    assert.doesNotMatch(yaml, /publish-open-vsx-pre-release:/);
+
+    const script = fs.readFileSync(path.join(__dirname, '../../bin/publish-open-vsx.sh'), 'utf8');
+    assert.match(script, /nextExtensionVersion\.ts/);
+    assert.match(script, /package --no-dependencies --allow-missing-repository/);
+    assert.match(script, /ovsx@1\.5\.0/);
+    assert.match(script, /publish .*--skip-duplicate/);
+    assert.match(script, /OPEN_VSX_API_KEY/);
+    assert.match(script, /OVSX_PAT/);
+    assert.match(script, /ARCHLENS_VSIX_REQUIRE_LATEST/);
   });
 });

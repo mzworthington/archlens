@@ -4,8 +4,8 @@ name: CI & Deployment Pipeline
 # archlens-vscode-build. publish-vscode-marketplace stamps an odd patch
 # from the workflow run and publishes that build as a pre-release.
 # approve-vscode-marketplace waits, then publish-vscode-marketplace-stable
-# publishes the next even patch of the same build. Open VSX stays a manual
-# publish. See docs/guide/vscode.md.
+# and publish-open-vsx publish the next even patch of the same build in
+# parallel. See docs/guide/vscode.md.
 
 on:
   push:
@@ -83,7 +83,7 @@ jobs:
         working-directory: resilience-engine
 
       - name: Check Marketplace workflow contract
-        run: node --test .github/workflows/ci-vscode.test.cjs bin/publish-vscode-marketplace.test.cjs bin/restore-vscode-build.test.cjs bin/release-cli.test.cjs bin/build-canvas.test.cjs
+        run: node --test .github/workflows/ci-vscode.test.cjs bin/publish-vscode-marketplace.test.cjs bin/publish-open-vsx.test.cjs bin/restore-vscode-build.test.cjs bin/release-cli.test.cjs bin/build-canvas.test.cjs
 
   unit-tests:
     runs-on: ubuntu-latest
@@ -577,6 +577,37 @@ jobs:
           ARCHLENS_VSIX_RUN_NUMBER: ${{ github.run_number }}
           ARCHLENS_VSIX_REQUIRE_LATEST: ${{ needs.publish-vscode-marketplace.outputs.version }}
         run: bin/publish-vscode-marketplace.sh stable
+
+  # Open VSX latest is the highest version, including a pre-release, so this
+  # job publishes only the approved stable build that Cursor should install.
+  # It starts with the Marketplace stable job after the same approval.
+  publish-open-vsx:
+    needs: [approve-vscode-marketplace, publish-vscode-marketplace, package-vscode]
+    if: needs.approve-vscode-marketplace.result == 'success'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: open-vsx-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Restore editor build
+        uses: ./.github/actions/restore-vscode-build
+
+      - name: Publish Open VSX stable release
+        env:
+          OPEN_VSX_API_KEY: ${{ secrets.OPEN_VSX_API_KEY }}
+          ARCHLENS_VSIX_RUN_NUMBER: ${{ github.run_number }}
+          ARCHLENS_VSIX_REQUIRE_LATEST: ${{ needs.publish-vscode-marketplace.outputs.version }}
+        run: bin/publish-open-vsx.sh
 
   publish-cli-release:
     needs: [check-release, build-ts-cli-binaries]

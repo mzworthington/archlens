@@ -1,10 +1,10 @@
 # Package the editor extension
 
-Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketplace pre-release or stable release from CI. What the extension includes, and what stays in Canvas, is in [Editor](../guide/vscode.md).
+Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketplace pre-release, the Marketplace stable release, and the Open VSX listing from CI. What the extension includes, and what stays in Canvas, is in [Editor](../guide/vscode.md).
 
 The package is [app/packages/vscode](../../app/packages/vscode). The listing name is `archlens-ide-companion`, and the display name is **ArchLens IDE companion**. The publisher id in `package.json` is `mzworthington`. The manifest does not set `preview`, so the listing has no Preview badge. `"private": true` keeps the package off npm.
 
-A push to `main` publishes the packaged pre-release to the Visual Studio Marketplace from `publish-vscode-marketplace` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). The job runs `vsce publish --oidc --pre-release`. The same workflow then waits on the `vscode-marketplace` environment. Approve that deployment to publish the stable release from the same build. The Open VSX listing that Cursor searches stays unchanged. See [Workflows](../guide/ci-workflows.md).
+A push to `main` publishes the packaged pre-release to the Visual Studio Marketplace from `publish-vscode-marketplace` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). The job runs `vsce publish --oidc --pre-release`. The same workflow then waits on the `vscode-marketplace` environment. Approve that deployment to publish the stable release from the same build to the Marketplace and to Open VSX, which Cursor searches, in parallel. See [Workflows](../guide/ci-workflows.md).
 
 The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`.
 
@@ -84,7 +84,11 @@ A newer listing supersedes an older approval. The stable job then records a skip
 
 The approval job uses the environment. The publish jobs do not, so the Trusted Publishing policy names `ci.yml` and leaves the environment empty. Add a required reviewer on `vscode-marketplace`. With no reviewer, the gate approves itself. The CLI release and the Canvas deploy do not wait on this gate.
 
-The default **Install** button then offers the stable build. Cursor's listing is the Open Visual Studio Extension (VSX) registry, so publish there separately with `npx ovsx publish` after `npx ovsx create-namespace mzworthington`.
+The default **Install** button then offers the stable build. `publish-open-vsx` restores the same compiled build, packages the even stable patch, and runs `ovsx publish` with `OPEN_VSX_API_KEY`. Open VSX `latest` is the highest version, including a pre-release, so CI does not publish the odd Marketplace pre-release patch there. The namespace `mzworthington` must already exist. Set the repository secret from a shell that has the token:
+
+```bash
+printf '%s' "$OPEN_VSX_API_KEY" | gh secret set OPEN_VSX_API_KEY --repo mzworthington/archlens
+```
 
 Turn on GitHub Discussions for `mzworthington/archlens` before that first pre-release publish. The discussion page is [ArchLens Discussions](https://github.com/mzworthington/archlens/discussions). The bet counts installs from the Marketplace pre-release report and opens of that discussion. A click in the development host stays local.
 
