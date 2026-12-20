@@ -2,6 +2,137 @@
 
 What shipped in ArchLens, day by day. Hard-to-reverse choices live in [Architecture Decision Records](./ADRs/README.md).
 
+## 2026-12-20
+
+### 🚀 Features
+
+- Extension theme match and open-vxi documentation
+
+### 🧰 Maintenance & Dependencies
+
+- _(deps)_ Bump the npm-minor-patch group
+- _(deps)_ Bump the npm-minor-patch group in /app with 18 updates
+- Auto-merge Dependabot development dependency PRs
+- _(deps)_ Bump mermaid from 12.4.1 to 13.0.0 in /app
+- _(deps-dev)_ Bump @cloudflare/workers-types
+- _(deps)_ Bump the npm-prod-minor-patch group across 1 directory with 2 updates
+- Serialize production smoke and gate stable extensions (#325)
+
+## 2026-12-19
+
+### 🚀 Features
+
+- _(vscode)_ Add opt-in editor usage tracking
+
+### 🧰 Maintenance & Dependencies
+
+- Publish Open VSX in parallel with Marketplace stable
+
+## 2026-12-18
+
+### 🚀 Features
+
+- _(vscode)_ New images
+- _(canvas)_ Link the Marketplace listing and editor parity roadmap
+- _(analysis)_ Map interface declarations and implements edges across languages
+- _(canvas)_ Search every node, current diagram first
+
+### 🐛 Bug Fixes
+
+- _(vscode)_ Publish sequential Marketplace patches from one build
+- _(vscode)_ Publish the stable extension without a Preview badge
+- _(security)_ Close CodeQL and Sonar findings in preview and release CLI
+- _(analysis)_ Name the product hub from the solution, package, or directory
+- _(vscode)_ Stamp Marketplace versions from the workflow run
+
+### 🧰 Maintenance & Dependencies
+
+- Merge Marketplace release into CI and extract shared steps
+
+### 📚 Documentation
+
+- _(vscode)_ Show the TraceLens panels side by side
+
+## 2026-12-17
+
+### 🚀 Features
+
+- _(canvas)_ Keep TraceLens visible on nodes without git metrics
+- _(vscode)_ Scope each map to its repo and keep a spread layout and snap to file
+- _(vscode)_ Add the marketplace listing and build the pre-release VSIX in CI
+- _(vscode)_ List the extension as ArchLens IDE companion
+- _(vscode)_ Let the editor map drag nodes without other edits
+- _(vscode)_ Add a gated stable Marketplace publish
+
+### 🐛 Bug Fixes
+
+- _(canvas)_ Keep the editor preview on dagre instead of a grid
+- _(vscode)_ Describe the Marketplace listing as an architecture map
+- _(vscode)_ Ship the parsers so the map records import links
+- _(canvas)_ Hide Resilience on the extension map
+- _(vscode)_ Use the light logo on the extension listing
+- _(vscode)_ Close the architecture map without reading a disposed webview
+- _(analysis)_ Collapse nested drill-down links onto the visible rollup
+
+### ⚙️ Refactoring & Performance
+
+- _(canvas)_ Reuse Vitest jsdom workers and run e2e with two workers
+
+### 🧰 Maintenance & Dependencies
+
+- _(vscode)_ Publish the Marketplace pre-release from main
+- _(vscode)_ Publish the pre-release as 0.1.3
+- _(vscode)_ Retag the Marketplace listing keywords
+- _(vscode)_ Stamp the pre-release patch from the commit count
+
+### 📚 Documentation
+
+- _(vscode)_ Show the map without code in the Marketplace listing
+
+## 2026-12-16
+
+### 🐛 Bug Fixes
+
+- _(analysis)_ Trim system-root path without regex backtracking (#319)
+
+## 2026-12-15
+
+### 🚀 Features
+
+- _(vscode)_ Follow the open file and fit each diagram on load
+- _(vscode)_ Keep the map beside the editor and cache blueprint reads
+- _(vscode)_ Add themed workspace display and TraceLens panels
+
+### 🐛 Bug Fixes
+
+- _(vscode)_ Lay out and fit every map load, show a wait cursor, stop reloads on switch
+- _(vscode)_ Frame every node when the map follows a file
+- _(agents)_ Keep the handshake to project notes
+- _(security)_ Clear CodeQL logger call and Sonar path-trim regex
+
+### ⚙️ Refactoring & Performance
+
+- _(vscode)_ Skip git numstat during generate forensics (MZW-231) (#316)
+- _(vscode)_ Assemble the map document from named pieces
+- _(forensics)_ Share git log parsing to clear Sonar duplication (MZW-231)
+
+## 2026-12-14
+
+### 🚀 Features
+
+- _(vscode)_ Open a read-only systems map from extension storage
+
+### 🐛 Bug Fixes
+
+- _(analysis)_ Map Python deps under setuptools where roots (#315)
+
+## 2026-12-13
+
+### 🧰 Maintenance & Dependencies
+
+- _(deps)_ Bump the npm-minor-patch group
+- _(deps)_ Bump the npm-minor-patch group in /app with 15 updates
+
 ## 2026-12-08
 
 ### 🚀 Features

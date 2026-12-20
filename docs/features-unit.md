@@ -15,6 +15,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ uses --system-name for multi-repo product membership
 - ✅ should not throw if analyzing an empty file set
 - ✅ attaches forensics onto component and container nodes when metrics are provided
+- ✅ attaches forensics onto file-level nodes that drill-down diagrams render
 - ✅ stops when the abort signal is already aborted
 
 #### ForensicAnalyzer
@@ -136,6 +137,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ uses curated display names for peer contexts like E-Shop
 - ✅ sticks a declared landscape system anchor onto eshop/system without duplicates
 - ✅ keeps multi-system product hubs on the context entityRef
+- ✅ collapses a self-nested product hub into the context hub
 - ✅ should merge a second software-system into an existing context diagram
 - ✅ emits a group frame when systems nest under a shared folder parent
 - ✅ folds IaC folder groups into an existing product hub
@@ -176,6 +178,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ ignores framework usings
 - ✅ emits fileLevelDependencies only to referenced types in multi-file namespaces
 - ✅ resolves same-namespace and GlobalUsings.cs file dependencies without explicit usings
+- ✅ emits implements edges when a class base type is a declared interface
+- ✅ links Microsoft.* usings when a scanned file declares the referenced type
+- ✅ links Microsoft.* GlobalUsings when a scanned file declares the referenced type
+- ✅ emits direct-call when a file uses a declared interface it does not implement
 - ✅ links callers to extension method files when called via receiver.ExtensionMethod()
 
 ##### extractCsprojContainerDependencies
@@ -331,6 +337,14 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ classifies controller packages as rest-api
 - ✅ falls back to path when no namespace is present
 
+### javaDependencies
+
+#### javaDependencies
+
+- ✅ emits implements file-level edges from a Java import of a declared interface
+- ✅ resolves same-package Java type references without an import
+- ✅ uses ordinary dependency types for Java class-to-class imports
+
 ### javaGrouping
 
 #### javaGrouping
@@ -379,9 +393,19 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ classifies API controllers from imports or filename markers (language-agnostic)
 - ✅ prefers rest-api over database when *Api.cs also has EF usings
 - ✅ classifies IntegrationEventHandler paths as event-broker
+- ✅ classifies files that declare an interface as interface
+- ✅ classifies a Go file whose primary declaration is an interface
+- ✅ classifies a Kotlin interface file as interface
 - ✅ falls back to background-worker when no markers match
 - ✅ hydrates an existing node in place
 - ✅ maps dependency edge types from the target node
+
+### parseGitLog
+
+#### parseGitLogOutput
+
+- ✅ parses --name-only path lists without lineStats
+- ✅ parses --numstat rows when present
 
 ### pulumiDiscovery
 
@@ -419,6 +443,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ links Python modules via absolute and relative imports
 - ✅ links containers when src-layout imports keep a package prefix the scan root omitted
 - ✅ emits fileLevelDependencies for Python drill-down joins and importedNames submodules
+- ✅ emits file-level implements when an imported base type is a declared interface
+- ✅ does not emit implements for an imported Protocol that is not a class base
 
 ##### modulePathFromPythonFile
 
@@ -437,6 +463,24 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ strips a distribution package prefix when the scan root is inside that package
 - ✅ does not treat a third-party import as a local module that shares the last segment
 
+### pythonSetuptoolsWhereRoots
+
+#### gpio setuptools where-layout Python deps
+
+- ✅ parses setuptools where roots from pyproject.toml
+- ✅ parses package roots when TOML section headers have trailing comments
+- ✅ infers package roots from importable top-level packages under where-style paths
+- ✅ maps gpio module paths after stripping where roots
+- ✅ resolves gpio absolute imports to containers across where roots
+- ✅ emits inter-container edges for gpio Python imports
+- ✅ keeps the importable package after a repeated path segment (monitor/api/monitor)
+- ✅ unions applicable explicit roots with inference instead of suppressing it
+- ✅ aligns node containers with edges for nested where + src layouts
+- ✅ does not overstrip repeated package names or third-party module collisions
+- ✅ aligns node containers and edges for nested src layouts with explicit or inferred roots
+- ✅ falls back to inference for files not covered by explicit pyproject roots
+- ✅ resolves nested pyproject.toml roots relative to their directory in CodebaseAnalyzer
+
 ### rollupDrillDown
 
 #### rollupDrillDown
@@ -447,7 +491,15 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ builds child component schemas for multi-file rollups
 - ✅ builds nested drill-down schemas for multi-level folder rollups
 - ✅ keeps outgoing dependencies to other rollups for external resolution
+- ✅ collapses nested file-leaf targets onto the rollup that is on this diagram
 - ✅ rewrites cross-container deps to single-file rollup leaves onto the emitted rollup
+
+### rustStructural
+
+#### rustStructural
+
+- ✅ emits file-level implements edges from impl Trait for Type to the trait file
+- ✅ resolves crate:: trait uses to the declaring file via rust module paths
 
 ### structuralPathFilter
 
@@ -467,6 +519,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ respects explicit systems config override and still adds a product hub
 - ✅ pins a single-repo scan to a named system under a shared product hub
 - ✅ reads app/package.json when the repo root has no package manifest
+- ✅ names the product from a solution file, then package.json, then the directory
 - ✅ falls back to a single system when no workspaces or standalone packages exist
 - ✅ partitions repo-wide files onto a named multi-repo system instead of the product hub
 - ✅ partitions files by longest matching system root
@@ -510,15 +563,33 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### extractParsedSourceFileFromTree
 
 - ✅ extracts TypeScript imports, re-exports, constructors and calls
+- ✅ records TypeScript interface declarations separately from classes
+- ✅ records TypeScript class implements_clause type names as simple base types
 - ✅ flags test files from their path
 - ✅ extracts Python imports and capitalised constructor-like calls
+- ✅ records Python class names on declaredTypes and simple superclass names on baseTypes
+- ✅ records Python ABC, ABCMeta, and Protocol subclasses as declared interfaces
+- ✅ records a Python class with metaclass ABCMeta as a declared interface
 - ✅ extracts Go package clause, imports and exported constructors
+- ✅ records Go interface type_spec names on declaredTypes and declaredInterfaces
+- ✅ records other Go type_spec names on declaredTypes only
 - ✅ extracts Java package, imports and object creation
+- ✅ records Java interface declarations separately from classes
+- ✅ does not record Java class declarations as interfaces
+- ✅ records Java class implements and extends types as simple base types
+- ✅ records Java interface extends types as simple base types
+- ✅ extracts Kotlin package, imports, interface declarations and supertypes
 - ✅ extracts C# namespace, usings and base types
 - ✅ extracts C# declared types and parameter/generic/static type references
 - ✅ extracts C# 12 primary constructor parameter types even when tree-sitter emits ERROR
+- ✅ records C# interface declarations separately from classes
+- ✅ does not record C# class declarations as interfaces
+- ✅ records C# class base types separately from other referenced types
 - ✅ extracts C# extension method names from this-parameter methods
+- ✅ records C# type-parameter constraints as referenced types, not base types
 - ✅ extracts Rust use declarations, pub use re-exports, mod items, structs, and calls
+- ✅ records Rust trait declarations as declared types and interfaces
+- ✅ records the trait simple name on baseTypes for impl Trait for Type
 
 ### typescriptAnalyzer
 
@@ -558,6 +629,16 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ skips config, declaration and setup boilerplate
 - ✅ skips e2e and unit test trees under packages
 - ✅ keeps architectural sources
+
+### typescriptStructural
+
+#### typescriptStructural
+
+- ✅ emits implements file-level edges when a class base type is an imported interface
+- ✅ keeps existing TypeScript import edges alongside implements edges
+- ✅ does not emit implements edges when the interface file is not imported
+- ✅ does not emit a file-level self-loop when a class implements an interface in the same file
+- ✅ emits implements file-level edges for JavaScript sources using the same contract
 
 ### workspacePackages
 
@@ -608,7 +689,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ names Save map to folder when the workspace is a memory scan
 - ✅ resets the workspace and leaves the blank canvas when clearing is confirmed
 - ✅ does not clear the canvas when confirm is declined
-- ✅ opens feature flags from the overflow menu when flags are catalogued
+- ✅ hides feature flags from the overflow menu when no flags are catalogued
 - ✅ disables buttons when isLoading is true
 - ✅ disables undo button when past history is empty, enables and triggers action when filled
 - ✅ disables undo with an explanation while a live room is active
@@ -776,6 +857,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ uses the live room thread for the marker while a room is open
 - ✅ leaves first measurement to React Flow and re-measures only when lite canvas changes
 - ✅ renders correctly with basic node details
+- ✅ hides connection ports when diagram editing is off
 - ✅ uses a quiet port instead of a filled connection handle
 - ✅ simplifies chrome when liteCanvas is on but keeps all edge handles mounted
 - ✅ keeps full chrome when zoomed out unless liteCanvas is on
@@ -802,6 +884,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ shows Externals button when child diagram has external nodes
 - ✅ toggles child externals overlay on the canvas when Externals button is clicked
 - ✅ shows a Code button when the node has a filepath and opens the source modal
+- ✅ opens the workspace file instead of the modal when the Code button is clicked in the extension preview
 - ✅ hides the Code button when the node can zoom into a child diagram
 - ✅ toggles dependency focus and externals on and off from an unselected node
 - ✅ clears dependency focus and externals when All deps button is clicked on the focused node
@@ -830,6 +913,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ darkens translucent amber copy on the light paper background
 - ✅ maps every light-text color utility used in canvas components for light mode
 - ✅ keeps muted slate copy and primary buttons readable in both themes
+- ✅ paints IDE sidebar chrome from the host colour theme
 - ✅ defines the light paper token set on the light theme
 - ✅ labels token swatches as canvas, surface, ink, and accent
 - ✅ names status and category colors in the same token set
@@ -1083,6 +1167,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ opens the properties panel and Properties tab on node double-click
 - ✅ shows a Zoom out button that navigates to the parent system
 - ✅ renders Clear Selection button below Zoom out when node is selected
+- ✅ lets the extension preview drag nodes without connecting or dropping
 
 ### canvasDisplayGraph
 
@@ -1100,13 +1185,31 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### canvas preview
 
 - ✅ draws a blueprint with the workspace canvas
-- ✅ hides the explorer, header, and resilience controls
-- ✅ leaves share, mermaid import, chaos specs, and browser scan off the map
+- ✅ uses a progress cursor while the extension map is loading
+- ✅ uses a progress cursor while the extension host reports work in progress
+- ✅ ignores an open-source result whose request id is not a pending callback
+- ✅ hands the cursor from the host to the layout once the next diagram arrives
+- ✅ shows explorer while hiding the site header and ChaosLens controls
+- ✅ hides edit actions, file/folder pickers, compare, share, chaos specs, and browser scan in extension preview
 - ✅ keeps a child blueprint in the catalog so a package can open
-- ✅ sends a property edit to the open blueprint and does not ask to save
+- ✅ leaves child externals unloaded so the container matches the app
+- ✅ hides the properties panel and shows the web app notification banner
 - ✅ applies the next diagram the panel posts and leaves the page in place
+- ✅ selects and requests focus on a node when focusNode or show with focusEntityRef arrives
+- ✅ fits the open diagram when focusNode arrives
 - ✅ ignores a diagram posted from another origin
+- ✅ does not send blueprint edits back to the extension host
+- ✅ tells the extension which canvas node is selected
+- ✅ clears the in-scope node when the canvas selection is cleared
+- ✅ keeps the sidebar on the IDE colour theme when the map theme changes
+- ✅ switches the open preview when the theme changes
+- ✅ applies workspace display toggles on the map
+- ✅ sends workspace display toggles from the display panel
+- ✅ shows workspace display controls in their own panel
+- ✅ turns coupling lens and schema dependencies on by default in the extension
+- ✅ shows TraceLens metrics and the churn graph for the selected node
 - ✅ reads the blueprint and hotspot flag the panel embedded
+- ✅ reads the TraceLens surface the section embedded
 
 ### CanvasZoomReadout
 
@@ -1292,6 +1395,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ normalizes missing sizes and delegates to the registry engine
 - ✅ uses measured dimensions when present
 - ✅ applies grid policy without calling the engine when sparse
+- ✅ keeps a spread layout when the engine throws
+- ✅ lays the graph out as a grid when the engine throws
 - ✅ falls back to grid when the registry has no engine
 
 #### shouldUseGrid
@@ -1348,7 +1453,14 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ places a chain top-to-bottom
 - ✅ spreads siblings so fan-in labels have horizontal room
+- ✅ ranks a cycle as the forward chain and leaves the back edge out of the columns
 - ✅ centers a hub node above its children
+
+### dagreWorkerClient
+
+#### computeDagrePositionsOffThread
+
+- ✅ lays out on the main thread when the webview refuses to start a worker
 
 ### dagreWorkerGlobals
 
@@ -1478,6 +1590,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### viewportForLoadedDiagram
 
 - ✅ zooms an empty canvas out instead of fitting a vacant view
+- ✅ fits nodes React Flow has not measured, because only on-screen cards get a size
 - ✅ fits populated diagrams without zooming a single node to maxZoom
 - ✅ expresses fit padding as a viewport percent because React Flow 13 treats numbers as pixels
 
@@ -1669,14 +1782,20 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### FeatureFlagsDialog
 
-- ✅ renders switches for catalogued feature flags
+- ✅ renders empty state when no preview flags are catalogued
 - ✅ does not render when closed
 
 ### featureGate
 
 #### feature catalog
 
-- ✅ lists active preview flags and defaults them to disabled
+- ✅ has no user-toggleable preview flags by default
+
+#### isAdviceLensChaosLensEnabled
+
+- ✅ is disabled when unset, empty, or falsy
+- ✅ is enabled for truthy environment values
+- ✅ reads VITE_ADVICELENS_CHAOSLENS from import.meta.env
 
 #### isFeatureEnabled
 
@@ -2000,7 +2119,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### getClosestHandles
 
-- ✅ defaults to TB handles when the target is below the source
+- ✅ uses the facing sides when the target sits beside the source
 - ✅ uses top-to-bottom handles when the target is above the source
 - ✅ supports LR routing when requested
 
@@ -2012,6 +2131,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### layoutGroupedDomainNodes
 
 - ✅ keeps downstream externals below a multi-child system boundary on initial layout
+- ✅ places a person above the system they use
 
 #### layoutUtils forensics plumbing
 
@@ -2025,6 +2145,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### mapDomainNodesToRFNodes
 
+- ✅ gives a card a size before React Flow measures it
 - ✅ maps group parents and nested children with parentId
 - ✅ does not set React Flow parentId for diagram-membership parentEntityRef
 - ✅ round-trips parentEntityRef through rebuildSchemaFromCanvas
@@ -2042,6 +2163,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ skips auto layout only when every node has saved coordinates
 - ✅ runs auto layout when only some nodes have coordinates
 - ✅ runs auto layout for grouped context when coordinates are absent
+- ✅ runs auto layout when saved coordinates sit in one stack
+- ✅ runs auto layout when multiple top-level nodes are stacked at (0, 0)
 - ✅ runs auto layout when nodes are missing coordinates
 
 ### layoutUtils.direction
@@ -2069,6 +2192,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### LeftWorkspacePanel
 
 - ✅ switches between TraceLens and Schema tabs without closing the panel
+- ✅ shows only TraceLens in the extension explorer, without ChaosLens, Schema, or worst offenders
 
 ### LensToolbarControls
 
@@ -2211,6 +2335,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ shows read-only hint and hides the form in sandbox/sample mode
 - ✅ adds, resolves, and deletes the local author comment
 
+### nodeTypes
+
+#### NODE_TYPES
+
+- ✅ lists interface in the component catalog
+
 ### OfflineBanner
 
 #### OfflineBanner
@@ -2258,7 +2388,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ resolves in-app AdviceLens entry link
 - ✅ resolves absolute docs paths
 - ✅ registers the privacy policy page without putting it in the Tech sidebar
-- ✅ registers the editor extension guide on the Tech sidebar
+- ✅ registers the editor on the Surfaces sidebar and the packaging how-to under Learn
+- ✅ registers the editor parity roadmap on the Tech sidebar
 - ✅ registers CI workflows and Tech sidebar pages
 - ✅ groups docs nav into Start/Surfaces/Tech hubs and sidebar
 - ✅ marks Start vs Surfaces vs Tech hubs active without colliding on CI workflows
@@ -2430,6 +2561,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ leaves source-file links as written
 - ✅ opens absolute http links in a new tab
 - ✅ rewrites ADR and changelog markdown links to in-app routes
+- ✅ rewrites the editor parity roadmap markdown link to an in-app route
 
 ### requestServiceWorkerUpdate
 
@@ -2617,6 +2749,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ keeps a node URL on the create-zoom child instead of inventing an empty grandchild
 - ✅ rehydrates an empty nested create-zoom when that diagram was saved
 
+### rewriteDagreBrowserShims
+
+#### rewriteDagreBrowserShim
+
+- ✅ exports the real graphlib module from dagre’s browser shim
+- ✅ loads dagre lodash helpers with require instead of window._
+
 ### rewritePrecacheHtmlUrls
 
 #### dropPrecacheWasm
@@ -2750,6 +2889,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ renders search input with placeholder
 - ✅ renders matching results in a body portal above the toolbar
 - ✅ filters and displays nodes matching search query
+- ✅ lists matches from diagrams that are not open yet
 - ✅ lists current-diagram matches before other diagrams
 - ✅ respects showTests filtering state
 - ✅ handles clearing search input
@@ -2764,6 +2904,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ returns empty results for blank queries
 - ✅ lists current-diagram matches before other diagrams
+- ✅ continues through nodes on diagrams that are not loaded yet
 - ✅ prefers the current diagram copy when the same entityRef exists elsewhere
 - ✅ respects showTests and directional external filters
 
@@ -2789,6 +2930,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ shows from/to refs, description and dangling warning when endpoints missing
 - ✅ lets the user edit dependency type
+- ✅ offers implements as a dependency type
 
 ### selfLoopEdge
 
@@ -2828,6 +2970,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ covers every docs page path with an SEO record
 - ✅ covers the ADR index in the SEO catalog
 - ✅ covers the changelog in the SEO catalog
+- ✅ covers the editor parity roadmap and keeps it out of the sitemap
 - ✅ marks workspace routes as non-indexable with a workspace title
 - ✅ builds a sitemap that lists indexable URLs and omits workspace
 - ✅ builds JSON-LD graph with Organization, WebSite and SoftwareApplication nodes
@@ -2855,6 +2998,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ renders null when no filepath is provided
 - ✅ renders source code section with direct link when filepath and source are provided
+- ✅ opens in editor when extension handles the file, and falls back to dialog when not found
 
 ### StartupWorkspaceDialog
 
@@ -2949,6 +3093,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ shows empty selection hint when no node is selected
 - ✅ does not claim git metrics exist for a browser lite scan
 - ✅ navigates to full trace lens mode from worst offenders CTA
+- ✅ keeps TraceLens on a selected leaf that has no git metrics
 - ✅ shows readonly git forensics when the selected node is enriched
 - ✅ shows coupling lens hint for a selected node with on-canvas peers
 
@@ -3051,6 +3196,15 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not open the startup chooser when a collab room is on bare /workspace
 - ✅ does not open the startup chooser or demo when new=1 is in the query
 
+### useCanvasLoadLayout
+
+#### useCanvasLoadLayout
+
+- ✅ lays out an unpositioned diagram on load and fits the whole graph
+- ✅ fits a diagram that already has positions when the file loads
+- ✅ re-runs the dagre layout on every load when saved positions are stacked
+- ✅ fits every node after layout while a file focus is still pending
+
 ### useChaosSpecDialog
 
 #### useChaosSpecDialog
@@ -3146,6 +3300,14 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ loads source content when the dialog opens
 - ✅ does not update state after unmount while a source fetch is in flight
+
+### useSpotlightNode
+
+#### useSpotlightNode
+
+- ✅ frames every node once the focused node is on the diagram
+- ✅ clears a focus request when the node is not on the graph
+- ✅ stops spotlight retries when the canvas unmounts
 
 ### useTraceLensUrlSync
 
@@ -3280,6 +3442,20 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not open the validation dialog from the valid status chip
 - ✅ displays cycle warning validation status badge when cycle is present and opens modal on click
 - ✅ displays schema version warning badge when loaded version mismatches app expectation
+
+### workspaceSurfacePolicy
+
+#### workspaceSurfacePolicy
+
+- ✅ resolves the workspace host from the extension preview flag
+- ✅ enables full editing, collaboration, ChaosLens, and header in the web app
+- ✅ enforces read-only preview and hides editing, properties, collab, ChaosLens, Resilience, and file pickers in the extension
+
+### WorkspaceToolbar
+
+#### WorkspaceToolbar
+
+- ✅ keeps TraceLens off the extension toolbar
 
 ### writeWorkspaceYamlFiles
 
@@ -3734,6 +3910,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should parse imports, instantiations and calls from Python files
 - ✅ should parse imports, instantiations and calls from C# files
 - ✅ should parse imports, package and calls from Java files
+- ✅ should parse Kotlin files with the kotlin grammar, not Java node types
 - ✅ should parse imports, package clause and calls from Go files
 - ✅ records C# object creation and base types, not parameter or field type annotations
 
@@ -3755,6 +3932,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should identify test files correctly
 - ✅ should include files under test directories and mark them as tests
 - ✅ should parse export-from re-exports on barrel files
+- ✅ records TypeScript interface declarations on declaredInterfaces
+- ✅ records ts-morph class implements type names as simple base types
 
 ### updateCheck
 
@@ -4262,6 +4441,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### hydrateContextSchema
 
+- ✅ drops systems that belong to another landscape instead of keeping them as author anchors
 - ✅ creates a context with scan systems and a fallback context actor when base is missing
 - ✅ sticks a landscape-level author anchor onto the scan system leaf
 - ✅ hydrates a sparse system anchor and preserves personas and third-parties
@@ -4563,6 +4743,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should serialize SystemSchema model to valid Mermaid code and handle keyword conflicts
 - ✅ serializes group children into subgraph blocks
 - ✅ should accept container node type from CLI-generated schemas
+- ✅ accepts interface nodes and implements relationships
 
 ##### C4 Model Validation & Serialization Extensions
 
@@ -4733,6 +4914,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ is false when any node lacks coordinates
 - ✅ is true only when every node is positioned
+- ✅ keeps a saved layout when two nodes share a non-zero coordinate
 
 #### hasFinitePosition
 
@@ -4741,6 +4923,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### nodesNeedingLayout
 
 - ✅ returns nodes missing a finite position
+
+#### positionsAreStacked
+
+- ✅ treats a near-duplicate box as unplaced
 
 #### seedPreservedPositions
 
@@ -5193,6 +5379,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ applies overlays in acceptedAt order
 - ✅ rejects overlay dependency endpoints that are not entityRefs
 
+### summarizeBlueprintForensics
+
+#### summarizeBlueprintForensics
+
+- ✅ counts file nodes classified as hotspots and treats missing forensics as none
+- ✅ sums rolled-up hotspot counts instead of counting the parent once
+
 ### temporalCoupling
 
 #### computeTemporalCoupling
@@ -5252,6 +5445,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### treeSitterLanguages
 
 - ✅ maps common source extensions to language keys
+- ✅ maps Kotlin source extensions to the kotlin grammar
 - ✅ builds wasm filenames for all shipped languages
 
 ### treeSitterWasmCopy
@@ -5429,6 +5623,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ restores the captured identity when smoke fails and a previous identity exists
 - ✅ does not restore when smoke passed
 - ✅ fails loud when smoke failed and there is no previous identity
+- ✅ does not restore when live production already serves a different commit
+- ✅ still restores when the live SHA is the commit this run promoted
+- ✅ still restores when the live SHA could not be read
 
 ## Editor
 
@@ -5438,6 +5635,27 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ publishes a cycle on open and clears it after the file is fixed
 - ✅ adds nothing for YAML that is not a blueprint and nothing while untrusted
+
+### blueprintsTree
+
+#### SystemsTreeProvider
+
+- ✅ labels a blueprint by name without a C4 level suffix
+- ✅ describes diagrams by hotspot count
+- ✅ opens a diagram in the map
+- ✅ reveals the in-scope diagram without taking focus from the canvas
+
+### clearGeneratedDiagrams
+
+#### clearGeneratedDiagrams
+
+- ✅ deletes stored diagrams and leaves repository files when confirmed
+
+### compile
+
+#### editor compile
+
+- ✅ bakes POSTHOG_TOKEN into dist/extension.js
 
 ### domain
 
@@ -5449,6 +5667,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ clears the cycle once the file no longer has one
 - ✅ formats a three-system cycle without a serial comma
 
+#### blueprint relative key
+
+- ✅ keys stored and workspace blueprints by the path under the blueprints folder
+
 #### copy diagram as mermaid
 
 - ✅ copies a flowchart of the systems on screen
@@ -5458,8 +5680,24 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ drills into the child diagram for the focused system
 - ✅ opens the context diagram when zoom out names that system
+- ✅ opens the child diagram the canvas catalog resolves when the file has no entityRef
 - ✅ stays put when the focused system has no child diagram
 - ✅ returns the parent diagram from the breadcrumb
+
+#### editor tracking gates
+
+- ✅ sends nothing while archlens.telemetry.enabled is off
+- ✅ sends nothing while host telemetry is off even when the ArchLens setting is on
+- ✅ sends nothing when the packaged build has no PostHog token
+- ✅ sends nothing in Restricted Mode
+- ✅ allows tracking only when the setting, host telemetry, token, and trust are all on
+
+#### editor tracking payload
+
+- ✅ drops paths, YAML, source, names, and secrets from an event
+- ✅ reports file counts as buckets rather than an exact total
+- ✅ reports duration as a bucket rather than an exact millisecond count
+- ✅ counts languages without keeping file paths
 
 #### generate diagram from workspace
 
@@ -5470,7 +5708,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not offer the discussion while the workspace is untrusted
 - ✅ names the languages in the folder and ignores dependency output
 - ✅ rolls files in one package up to a single system
-- ✅ writes container, component and drill-down blueprints for a package
+- ✅ does not invent container or component blueprints from source paths
+- ✅ does not synthesize a duplicate root context.yaml when analyzed output already includes a context blueprint
+- ✅ does not pour a Backstage scan into the Archlens context diagram
+- ✅ does not add a second repository onto an existing Archlens context
 - ✅ records an import as a call when the analyzers run
 - ✅ leaves child diagrams out of the review
 - ✅ reviews added, changed and removed systems without treating equal names as changes
@@ -5491,12 +5732,23 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ ignores a blueprint folder name that could escape the workspace
 - ✅ keeps the filepath a scan stored on the system
 
+#### reveal node in ArchLens
+
+- ✅ matches a workspace file to its non-external component node before external stubs
+- ✅ returns not-found when no blueprint node owns the file
+
 #### show hotspots
 
 - ✅ marks a recorded hotspot with its most recent change count
 - ✅ uses the rolled-up hotspot count when the scan stored one
 - ✅ leaves the diagram unmarked when hotspots are off
 - ✅ refuses a folder with no git history and an untrusted folder
+
+### editorWasmDirs
+
+#### resolveEditorTreeSitterDirs
+
+- ✅ reads parsers from the directory packaged next to the extension
 
 ### handler
 
@@ -5513,30 +5765,43 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ leaves the clipboard alone when the diagram has no systems
 - ✅ does not copy while the workspace is untrusted
 
+#### follow the active editor
+
+- ✅ focuses the matching node on the open map and stays quiet otherwise
+
 #### generate diagram command
 
 - ✅ does not read the folder while the workspace is untrusted
 - ✅ lists the workspace root that contains the focused file
 - ✅ opens the discussion from Tell us you want this and lists no files
 - ✅ writes nothing when the prompt is dismissed
+- ✅ opens the scope menu before it lists source files
 - ✅ closes the scope picker on Escape and does not scan
+- ✅ keeps a nested git checkout out of the parent repository system
 - ✅ writes a call edge when one source file imports another
 - ✅ leaves gitignored and structural paths out of the review
-- ✅ shows added, changed and removed rows and writes nothing
-- ✅ keeps the current files when the review is dismissed
+- ✅ writes the generated blueprint without a confirm or review dialog
 - ✅ writes the review and shows those systems
 - ✅ leaves the previous files when the write fails
 - ✅ reports an empty folder and writes nothing
 - ✅ keeps existing files when the scan is cancelled
 - ✅ reviews a nested folder against the workspace map
 - ✅ does not scan a custom glob that was dismissed
+- ✅ records generate with language counts and buckets and no file paths
 
 #### open architecture map command
 
 - ✅ does not read a blueprint while the workspace is untrusted
 - ✅ shows the systems from the blueprint in a trusted folder
+- ✅ records a workspace map open without the blueprint path
 - ✅ says there is no map when the trusted folder has no blueprint
 - ✅ does not merge several workspace folders into one map
+
+#### reveal node in ArchLens
+
+- ✅ opens the diagram containing the matching node and passes focusEntityRef
+- ✅ reports when there is no active file or it is outside the workspace
+- ✅ reports when no node in workspace blueprints matches the file
 
 #### show hotspots command
 
@@ -5545,12 +5810,24 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ turns hotspot marks on when the folder has git history
 - ✅ turns hotspot marks off without reading git again
 
+### hostTelemetry
+
+#### host telemetry binding
+
+- ✅ does not load PostHog when the ArchLens setting is off
+
 ### manifest
 
 #### marketplace pre-release
 
 - ✅ lists ArchLens as a Marketplace pre-release with the preview commands
+- ✅ offers generate on an empty systems view and omits Open architecture map
+- ✅ links the systems view title to ArchLens settings
+- ✅ registers an Activity Bar container with an SVG icon
 - ✅ ships no generate-from-workspace setting and refuses to read an untrusted folder
+- ✅ ships editor tracking off and tags the setting as telemetry
+- ✅ offers opt-in git forensics with a lookback window defaulting to off
+- ✅ labels the Marketplace listing as Free
 - ✅ writes blueprint files only from the review host
 
 ### nextExtensionVersion
@@ -5568,19 +5845,83 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ publishes the next patch when this pre-release is still the highest
 - ✅ skips stable when a newer pre-release is already published
 - ✅ publishes the reserved stable patch when the gallery has not listed this pre-release yet
+- ✅ picks the highest published patch when the gallery list is unsorted
+
+#### package manifest path
+
+- ✅ rejects a path that walks out of the working directory
+- ✅ accepts a package.json inside the working directory
+- ✅ rejects a file that is not named package.json
+
+### openArchLensSettings
+
+#### openArchLensSettings
+
+- ✅ opens Settings filtered to the ArchLens extension
+
+### posthogEditorClient
+
+#### editor PostHog adapter
+
+- ✅ does not create a client when the packaged token is missing
+- ✅ captures without identify and without session replay
 
 ### renderMap
 
 #### architecture map panel
 
-- ✅ names each system so keyboard focus lands on that name
-- ✅ draws the website canvas so a node can be dragged and the link follows it
 - ✅ hosts the workspace canvas and gives it the blueprint
+- ✅ hosts the TraceLens section instead of the architecture map
+- ✅ hosts the workspace display panel instead of the architecture map
+- ✅ shows a wait cursor while the canvas script boots
+- ✅ shows a loading status inside the canvas root until the canvas renders
 - ✅ opens in light mode and can follow the system appearance
+- ✅ paints sidebar panels with the IDE colour theme
+- ✅ opens in the blueprint theme when dark is selected
 - ✅ lets a canvas node move instead of starting a browser drag
-- ✅ shows a hotspot mark and a change count on a marked system
-- ✅ escapes a system name before putting it in the panel
 - ✅ shows the empty sentence and no systems
+
+### session
+
+#### editor telemetry session
+
+- ✅ does not load PostHog while archlens.telemetry.enabled is off
+- ✅ records generate with editor tags and no user content when both gates are on
+- ✅ stops sending after host telemetry turns off
+
+### systemsTree
+
+#### buildSystemsTree
+
+- ✅ returns an empty tree when there are no files or only invalid YAML
+- ✅ nests context, container, and component blueprints using breadcrumb catalog logic
+- ✅ nests a component diagram under its owning context diagram when no container diagram exists
+- ✅ skips invalid YAML files and keeps valid systems sorted at each level
+- ✅ keeps measured files out of the systems tree
+
+#### findScopedSystemNode
+
+- ✅ reveals the open canvas when the selected node is drawn on that canvas
+- ✅ reveals the child diagram when the selected node is that diagram
+- ✅ reveals the deepest owning diagram when only a node is in scope
+- ✅ matches the canvas path with or without a trailing slash
+
+### traceLensSection
+
+#### trace lens section
+
+- ✅ shows the in-scope component from the diagram that owns that node
+- ✅ follows the node selected on the open diagram
+
+### traceLensView
+
+#### trace lens view
+
+- ✅ posts the in-scope node to the TraceLens section
+- ✅ sends the in-scope node again once the section is ready
+- ✅ hosts workspace display as its own panel
+- ✅ forwards workspace display toggles to the map and TraceLens
+- ✅ pushes a theme change to the map and both sidebar panels
 
 ### vscodeHost
 
@@ -5588,24 +5929,36 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ does not read the folder when Open architecture map runs untrusted
 - ✅ opens an empty map panel when the trusted folder has no blueprint
+- ✅ focuses a node on the open diagram without reading the blueprints again
+- ✅ reads blueprints again after a yaml file changes on disk
 - ✅ opens the diagram beside the blueprint in a trusted folder
+- ✅ opens a new map after the architecture panel is disposed
+- ✅ closes the architecture map without reading a disposed webview
+- ✅ opens the map after the sidebar webviews are disposed
 - ✅ reads blueprints in the folder that was right-clicked
 - ✅ opens the YAML file that is already focused
 - ✅ ignores a blueprint path outside the chosen folder
+- ✅ tells the open map to use a progress cursor while host work is in progress
+- ✅ keeps the booting map page and sends the latest diagram once it is ready
+- ✅ does not resend unchanged blueprints when the open map shows another diagram
+- ✅ marks the open map busy before it reads the next diagram
 - ✅ refreshes the diagram when the save path uses backslashes
 - ✅ keeps the diagram when a save is no longer a blueprint
 - ✅ writes a diagram edit into the open blueprint without reloading the map
 - ✅ refreshes the diagram when the blueprint is saved
 - ✅ keeps the canvas page and posts the next diagram once the map is ready
 - ✅ drills into a child diagram and returns with Alt+Left
+- ✅ publishes the open canvas and the selected node for the systems tree
 - ✅ stays on the diagram when Enter has no child
+- ✅ opens a workspace source file on openSource and reports opened=false when missing or outside workspace
 - ✅ copies the open diagram as Mermaid without writing the YAML
 - ✅ marks a recorded hotspot when the folder has git history
 - ✅ marks hotspots again after a broken blueprint save is fixed
 - ✅ leaves the diagram unchanged when the folder has no git history
-- ✅ reviews the workspace when a generate setting would say off
-- ✅ reviews source files when generation is on and writes nothing
+- ✅ generates without a review dialog when the old generate setting would say off
+- ✅ writes source files when generation is on without a review dialog
 - ✅ writes the blueprint when the review is accepted and shows the new systems
+- ✅ sends the regenerated blueprints to a map that was already open
 - ✅ restores the previous blueprint when the write fails
 - ✅ compares with a fresh scan when a generate setting would say off
 - ✅ does not scan a compare while the open blueprint is unsaved
@@ -5616,6 +5969,21 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not open the interest discussion when generating
 - ✅ does not open the interest discussion when the scope picker is dismissed
 - ✅ does not read the folder when Generate runs untrusted
+- ✅ writes generated blueprints into extension storage instead of the workspace when storageUri is set
+- ✅ reveals a matching node in an open or newly opened architecture map panel
+
+### workspaceForensics
+
+#### collectWorkspaceFileMetrics
+
+- ✅ counts lines from the source file instead of scaling call and type counts
+- ✅ prefers in-memory source texts over a second disk read
+
+#### resolveForensicsSettings
+
+- ✅ defaults forensics off with a 365-day lookback
+- ✅ turns forensics on and clamps lookback to whole days
+- ✅ rejects non-positive lookbacks
 
 ## Reporters
 
