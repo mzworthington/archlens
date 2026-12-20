@@ -494,6 +494,23 @@ dependencies: []
     expect(messages).toContainEqual({ type: 'selection' });
   });
 
+  it('keeps the sidebar on the IDE colour theme when the map theme changes', async () => {
+    document.documentElement.dataset.theme = 'ide';
+    render(<CanvasPreview yaml={blueprint} surface="display" />);
+    expect(await screen.findByTestId('workspace-display-controls')).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'theme', theme: 'dark' },
+          origin: window.location.origin,
+        })
+      );
+    });
+
+    expect(document.documentElement.dataset.theme).toBe('ide');
+  });
+
   it('switches the open preview when the theme changes', async () => {
     document.documentElement.dataset.theme = 'light';
     render(<CanvasPreview yaml={blueprint} />);
@@ -559,6 +576,24 @@ dependencies: []
     expect(screen.getByRole('heading', { name: /workspace display/i })).toBeInTheDocument();
     expect(screen.queryByTestId('forensics-section')).not.toBeInTheDocument();
     expect(screen.queryByTestId('react-flow')).not.toBeInTheDocument();
+  });
+
+  it('turns coupling lens and schema dependencies on by default in the extension', async () => {
+    act(() => {
+      useBlueprintStore.setState({ showCoupling: false, showCouplingSchemaDeps: false });
+    });
+    render(<CanvasPreview yaml={blueprint} surface="display" />);
+
+    expect(await screen.findByTestId('toggle-show-coupling-lens')).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    expect(screen.getByTestId('toggle-show-coupling-schema-deps')).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    expect(useBlueprintStore.getState().showCoupling).toBe(true);
+    expect(useBlueprintStore.getState().showCouplingSchemaDeps).toBe(true);
   });
 
   it('shows TraceLens metrics and the churn graph for the selected node', async () => {

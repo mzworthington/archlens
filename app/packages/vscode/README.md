@@ -2,6 +2,10 @@
 
 The folder you have open already has a shape. ArchLens reads the source, and the git history when you ask, then draws the systems and the links next to the code. The repository stays as it is.
 
+## Install
+
+Search for **ArchLens IDE companion** in the Extensions view. Visual Studio Code installs from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion). Open VSX lists the same package for Antigravity, Cursor, Kiro, Positron, VS Code Insiders, VSCodium and Windsurf. Install from [Open VSX](https://open-vsx.org/extension/mzworthington/archlens-ide-companion).
+
 ## The map
 
 Trust the workspace, run **ArchLens: Generate diagram from workspace**, and choose **Whole workspace**.
@@ -10,7 +14,7 @@ Trust the workspace, run **ArchLens: Generate diagram from workspace**, and choo
 
 The panel is a read-only preview. Each card is a system found in the trusted folder. The lines are the links between those systems. Drag a card to move it. **Code** opens the file for the system you selected. Search finds a node by name. The layout switches redraw the same links, and the export controls save a PNG or SVG, or copy Mermaid. **Open ArchLens App** leaves the editor for the web canvas, where the diagram can be edited and shared.
 
-**Systems**, on the left, is that map as a tree. **Workspace display** changes what the map draws: tests, externals, selected dependencies, the coupling lens, and the risk heatmap.
+**Systems**, on the left, is that map as a tree. **Workspace display** changes what the map draws: tests, externals, selected dependencies, the coupling lens, and the risk heatmap. Coupling lens and schema dependencies start on.
 
 ## TraceLens
 
@@ -57,17 +61,17 @@ Open the Command Palette and type `ArchLens`.
 
 ![ArchLens settings for the blueprints folder, forensics, and theme](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-settings.png)
 
-| Setting                        | Default      | What it changes                                                                  |
-| ------------------------------ | ------------ | -------------------------------------------------------------------------------- |
-| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads.                                                        |
-| `archlens.forensics.enabled`   | off          | Attach git hotspot data the next time you generate.                              |
-| `archlens.forensics.sinceDays` | `365`        | How many days of git history that pass reads. The minimum is 1.                  |
-| `archlens.theme`               | `light`      | `light`, `dark`, or `system`. System follows the operating system appearance.    |
-| `archlens.telemetry.enabled`   | off          | Send anonymous editor usage to PostHog Cloud EU. Host telemetry must also be on. |
+| Setting                        | Default      | What it changes                                                                                                                                               |
+| ------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads.                                                                                                                                     |
+| `archlens.forensics.enabled`   | off          | Attach git hotspot data the next time you generate.                                                                                                           |
+| `archlens.forensics.sinceDays` | `365`        | How many days of git history that pass reads. The minimum is 1.                                                                                               |
+| `archlens.theme`               | `light`      | Map appearance: `light`, `dark`, or `system`. System follows the operating system appearance. Workspace display and TraceLens follow the editor colour theme. |
+| `archlens.telemetry.enabled`   | off          | Send anonymous editor usage to PostHog Cloud EU. Host telemetry must also be on.                                                                              |
 
 ## Tracking
 
-The extension collects nothing until `archlens.telemetry.enabled` is on. The Visual Studio Code or Cursor telemetry switch must also be on. Restricted Mode never starts tracking.
+The extension collects nothing until `archlens.telemetry.enabled` is on. The host telemetry switch must also be on. Restricted Mode never starts tracking.
 
 When both are on, ArchLens sends anonymous usage to PostHog Cloud EU: command names, generate scope, language counts, file-count and duration buckets, map-open kind, and a failure class. It does not send source, YAML, file paths, repository names, git authors, or commit messages. Session replay stays off. Turn the setting off to stop sending. The privacy notice is [https://archlens.dev/privacy](https://archlens.dev/privacy).
 

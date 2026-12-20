@@ -52,7 +52,7 @@ Docs and the live product share one build - Markdown under `docs/` is imported a
 | `@archlens/canvas` | Canvas PWA, docs site, workspace adapters                                                       |
 | `@archlens/cli`    | Static analysis CLI, blueprint writers, AdviceLens estate runner                                |
 | `@archlens/collab` | Cloudflare Worker + Durable Object for Yjs share-link rooms (Wrangler; not in the Pages bundle) |
-| editor             | VS Code extension in `app/packages/vscode`. Marketplace publish stays manual.                   |
+| editor             | VS Code extension in `app/packages/vscode`. CI publishes the Marketplace and Open VSX listings. |
 
 **pnpm** workspaces (`app/pnpm-workspace.yaml`). **Vitest** for unit tests; **oxlint** + **Prettier** for lint/format. **Knip** for unused-code checks in CI.
 
@@ -135,7 +135,6 @@ The editor extension publishes after verify. `publish-vscode-marketplace` in `ci
 | ---------------------- | -------------------------------------------- |
 | `CLOUDFLARE_API_TOKEN` | Wrangler deploy + Pulumi Cloudflare provider |
 | `PULUMI_ACCESS_TOKEN`  | Pulumi Cloud backend in CI                   |
-| `OPEN_VSX_API_KEY`     | Open VSX publish of the approved stable VSIX |
 
 Local maintainers use **Bitwarden Secrets Manager** (`bws run`) and `gh` to sync these - see [cloudflare-secrets.md](./cloudflare-secrets.md).
 

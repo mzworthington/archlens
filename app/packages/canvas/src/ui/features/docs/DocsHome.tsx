@@ -19,6 +19,7 @@ import { CREATE_BLANK_WORKSPACE_URL } from '../../../application/navigation/work
 
 const VSCODE_MARKETPLACE_URL =
   'https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion';
+const OPEN_VSX_URL = 'https://open-vsx.org/extension/mzworthington/archlens-ide-companion';
 
 type Product = {
   title: string;
@@ -303,9 +304,14 @@ export const DocsHome: React.FC = () => {
                 >
                   VS Code extension available
                 </a>
-                <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-amber-200">
-                  Open VSX coming soon
-                </span>
+                <a
+                  href={OPEN_VSX_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-accent hover:border-accent/50 hover:bg-accent/15 transition-colors"
+                >
+                  Open VSX listing available
+                </a>
               </div>
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink leading-[1.1]">
                 {PRODUCT_HERO.headline}

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated December 19, 2026.
+Last updated December 20, 2026.
 
 This page says what ArchLens does with information when you use [ArchLens](https://archlens.dev). It's a plain-language notice, not legal advice.
 
@@ -28,7 +28,7 @@ PostHog's own terms and privacy policy apply to data PostHog processes for ArchL
 
 ## Editor analytics
 
-The VS Code and Cursor extension sends nothing until `archlens.telemetry.enabled` is on. That setting ships off. Host telemetry must also be on. Restricted Mode never starts tracking. Turning the ArchLens setting on while host telemetry is off still sends nothing.
+The editor extension sends nothing until `archlens.telemetry.enabled` is on. That setting ships off. Host telemetry must also be on. Restricted Mode never starts tracking. Turning the ArchLens setting on while host telemetry is off still sends nothing.
 
 When both gates are on and the packaged build has a PostHog token, the extension sends anonymous usage to the same PostHog Cloud EU project as Canvas. Events are tagged `surface=editor`. The extension does not call `identify()`, and it does not run session replay.
 

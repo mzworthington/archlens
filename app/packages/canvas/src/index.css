@@ -1010,6 +1010,177 @@ html[data-theme='light'] .blueprint-port::before {
   animation: slideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* IDE sidebar: Workspace display and TraceLens follow the host colour theme. */
+html[data-theme='ide'] {
+  --color-canvas: var(--vscode-sideBar-background, #1e1e1e);
+  --color-surface: var(--vscode-editorWidget-background, var(--vscode-sideBar-background, #252526));
+  --color-navy: var(--vscode-sideBar-background, #1e1e1e);
+  --color-ink: var(--vscode-sideBar-foreground, var(--vscode-foreground, #cccccc));
+  --color-accent: var(--vscode-textLink-foreground, #3794ff);
+  --color-brand-300: var(
+    --vscode-textLink-activeForeground,
+    var(--vscode-textLink-foreground, #3794ff)
+  );
+  --color-brand-400: var(--vscode-textLink-foreground, #3794ff);
+  --color-brand-500: var(--vscode-textLink-foreground, #3794ff);
+  --color-brand-600: var(--vscode-button-background, #0e639c);
+  --ide-muted: var(--vscode-descriptionForeground, #9d9d9d);
+  --ide-border: var(--vscode-sideBar-border, var(--vscode-panel-border, #3c3c3c));
+  --ide-hover: var(--vscode-list-hoverBackground, rgb(255 255 255 / 0.06));
+  --ide-input: var(--vscode-input-background, #3c3c3c);
+  --ide-button: var(--vscode-button-background, #0e639c);
+  --ide-button-fg: var(--vscode-button-foreground, #ffffff);
+  --ide-error: var(--vscode-errorForeground, #f14c4c);
+  --ide-warning: var(--vscode-editorWarning-foreground, #cca700);
+  font-family: var(--vscode-font-family, var(--font-sans));
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  color-scheme: light dark;
+}
+
+html[data-theme='ide'] body,
+html[data-theme='ide'] #root {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--vscode-font-family, var(--font-sans));
+}
+
+html[data-theme='ide'] body.vscode-light,
+html[data-theme='ide'] body.vscode-high-contrast-light {
+  color-scheme: light;
+}
+
+html[data-theme='ide'] body.vscode-dark,
+html[data-theme='ide'] body.vscode-high-contrast {
+  color-scheme: dark;
+}
+
+html[data-theme='ide'] .bg-slate-950,
+html[data-theme='ide'] .bg-slate-950\/20,
+html[data-theme='ide'] .bg-slate-950\/30,
+html[data-theme='ide'] .bg-slate-950\/40,
+html[data-theme='ide'] .bg-slate-950\/50,
+html[data-theme='ide'] .bg-slate-950\/60,
+html[data-theme='ide'] .bg-slate-900,
+html[data-theme='ide'] .bg-slate-900\/40 {
+  background-color: var(--color-surface);
+}
+
+html[data-theme='ide'] .bg-slate-800,
+html[data-theme='ide'] .bg-slate-800\/80 {
+  background-color: var(--ide-input);
+}
+
+html[data-theme='ide'] .hover\:bg-slate-800:hover,
+html[data-theme='ide'] .hover\:bg-slate-900:hover,
+html[data-theme='ide'] .hover\:bg-slate-900\/50:hover {
+  background-color: var(--ide-hover);
+}
+
+html[data-theme='ide'] .text-slate-100,
+html[data-theme='ide'] .text-slate-200,
+html[data-theme='ide'] .text-slate-300,
+html[data-theme='ide'] .text-white,
+html[data-theme='ide'] .hover\:text-slate-100:hover,
+html[data-theme='ide'] .hover\:text-slate-200:hover,
+html[data-theme='ide'] .hover\:text-white:hover,
+html[data-theme='ide'] .fill-slate-200 {
+  color: var(--color-ink);
+  fill: var(--color-ink);
+}
+
+html[data-theme='ide'] .text-slate-400,
+html[data-theme='ide'] .text-slate-500,
+html[data-theme='ide'] .text-slate-600,
+html[data-theme='ide'] .hover\:text-slate-400:hover,
+html[data-theme='ide'] .fill-slate-400 {
+  color: var(--ide-muted);
+  fill: var(--ide-muted);
+}
+
+html[data-theme='ide'] .text-brand-300,
+html[data-theme='ide'] .text-brand-400,
+html[data-theme='ide'] .text-brand-400\/80,
+html[data-theme='ide'] .text-accent,
+html[data-theme='ide'] .text-cyan-100,
+html[data-theme='ide'] .text-cyan-200,
+html[data-theme='ide'] .text-cyan-300,
+html[data-theme='ide'] .hover\:text-brand-300:hover,
+html[data-theme='ide'] .hover\:text-cyan-200:hover,
+html[data-theme='ide'] .hover\:text-cyan-300:hover {
+  color: var(--color-accent);
+}
+
+html[data-theme='ide'] .border-slate-900,
+html[data-theme='ide'] .border-slate-850,
+html[data-theme='ide'] .border-slate-800,
+html[data-theme='ide'] .border-slate-700 {
+  border-color: var(--ide-border);
+}
+
+html[data-theme='ide'] .border-cyan-500\/40,
+html[data-theme='ide'] .border-cyan-900\/40,
+html[data-theme='ide'] .border-cyan-900\/50,
+html[data-theme='ide'] .hover\:border-cyan-400\/60:hover,
+html[data-theme='ide'] .hover\:border-cyan-700\/60:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+
+html[data-theme='ide'] .bg-brand-500\/20,
+html[data-theme='ide'] .bg-cyan-950\/20,
+html[data-theme='ide'] .bg-cyan-950\/30,
+html[data-theme='ide'] .bg-cyan-950\/40,
+html[data-theme='ide'] .hover\:bg-cyan-950\/40:hover,
+html[data-theme='ide'] .hover\:bg-cyan-950\/50:hover {
+  background-color: color-mix(in srgb, var(--color-accent) 16%, var(--color-canvas));
+  color: var(--color-ink);
+}
+
+html[data-theme='ide'] .bg-brand-600,
+html[data-theme='ide'] .bg-cyan-600 {
+  background-color: var(--ide-button);
+}
+
+html[data-theme='ide'] .bg-amber-600 {
+  background-color: var(--ide-warning);
+}
+
+html[data-theme='ide'] .bg-red-700 {
+  background-color: var(--ide-error);
+}
+
+html[data-theme='ide'] .text-red-300,
+html[data-theme='ide'] .text-red-400 {
+  color: var(--ide-error);
+}
+
+html[data-theme='ide'] .text-amber-300,
+html[data-theme='ide'] .text-amber-400,
+html[data-theme='ide'] .text-amber-500\/80 {
+  color: var(--ide-warning);
+}
+
+html[data-theme='ide'] .bg-red-950\/40 {
+  background-color: color-mix(in srgb, var(--ide-error) 16%, var(--color-canvas));
+}
+
+html[data-theme='ide'] .bg-amber-950\/40 {
+  background-color: color-mix(in srgb, var(--ide-warning) 16%, var(--color-canvas));
+}
+
+html[data-theme='ide'] .border-red-900\/50 {
+  border-color: color-mix(in srgb, var(--ide-error) 40%, transparent);
+}
+
+html[data-theme='ide'] .border-amber-900\/50 {
+  border-color: color-mix(in srgb, var(--ide-warning) 40%, transparent);
+}
+
+html[data-theme='ide'] .focus-visible\:ring-brand-400:focus-visible,
+html[data-theme='ide'] .focus-visible\:ring-accent\/70:focus-visible {
+  --tw-ring-color: var(--vscode-focusBorder, var(--color-accent));
+}
+
 /* In-app documentation (Markdown) */
 .docs-prose {
   color: color-mix(in srgb, var(--color-ink) 82%, transparent);

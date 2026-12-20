@@ -138,6 +138,10 @@ export function CanvasPreview({
 }) {
   const [hostBusy, setHostBusy] = useState(false);
   useMapBusyCursor(hostBusy);
+  useEffect(() => {
+    if (surface === 'map') return;
+    document.documentElement.dataset.theme = 'ide';
+  }, [surface]);
   const [yaml, setYaml] = useState(initialYaml);
   const [hotspots, setHotspots] = useState(initialHotspots);
   const [blueprints, setBlueprints] = useState<readonly PreviewBlueprint[]>(initialBlueprints);
@@ -146,6 +150,15 @@ export function CanvasPreview({
   const seenRef = useRef<string | null>(null);
   const lastBlueprintsRef = useRef<readonly PreviewBlueprint[] | null>(null);
   const lastCatalogYaml = useRef<string | null>(null);
+  const appliedExtensionDisplayDefaults = useRef(false);
+
+  if (!appliedExtensionDisplayDefaults.current) {
+    appliedExtensionDisplayDefaults.current = true;
+    useBlueprintStore.setState({
+      showCoupling: true,
+      showCouplingSchemaDeps: true,
+    });
+  }
 
   if (seenRef.current !== yaml) {
     seenRef.current = yaml;
@@ -238,6 +251,7 @@ export function CanvasPreview({
         return;
       }
       if (data.type === 'theme' && typeof data.theme === 'string') {
+        if (surface !== 'map') return;
         applyPreviewTheme(data.theme);
         return;
       }
@@ -323,7 +337,7 @@ export function CanvasPreview({
       for (const resolve of pending.values()) resolve(false);
       pending.clear();
     };
-  }, []);
+  }, [surface]);
   if (lastBlueprintsRef.current !== blueprints || lastCatalogYaml.current !== yaml) {
     lastBlueprintsRef.current = blueprints;
     lastCatalogYaml.current = yaml;

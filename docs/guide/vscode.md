@@ -1,6 +1,6 @@
 # Editor
 
-The ArchLens editor extension shows a BlueprintSpec map beside your code in Visual Studio Code and in Cursor. Both hosts run the same package. Generate a map from the open workspace, then move between a system and its source file. Drag a system to reposition it. Links, notes, and live share stay in [ArchLens Canvas](./canvas.md). The map banner says **Read-only preview**.
+The ArchLens editor extension shows a BlueprintSpec map beside your code in Visual Studio Code and in other VS Code-compatible editors. The same package installs from the Visual Studio Marketplace and from Open VSX. Generate a map from the open workspace, then move between a system and its source file. Drag a system to reposition it. Links, notes, and live share stay in [ArchLens Canvas](./canvas.md). The map banner says **Read-only preview**.
 
 ![Architecture map beside the blueprint](../screenshots/editor-map.png)
 
@@ -18,7 +18,7 @@ The ArchLens editor extension shows a BlueprintSpec map beside your code in Visu
 
 ## What you get
 
-**Canvas** is the web app at `/workspace`. **Browser scan** is that Canvas after **Investigate**, then **Browser lite scan**. **CLI** is that Canvas after `archlens scan`, plus the CLI jobs that stay on the command line. **Editor** is this extension in VS Code and in Cursor.
+**Canvas** is the web app at `/workspace`. **Browser scan** is that Canvas after **Investigate**, then **Browser lite scan**. **CLI** is that Canvas after `archlens scan`, plus the CLI jobs that stay on the command line. **Editor** is this extension in VS Code and in the editors that install from Open VSX.
 
 |                           | Canvas | Browser scan | CLI | Editor |
 | ------------------------- | ------ | ------------ | --- | ------ |
@@ -65,13 +65,29 @@ Schema hints in the YAML editor come from the Red Hat YAML extension (`redhat.vs
 | Setting                        | Default      | Meaning                                                                                                                                                          |
 | ------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads. A name with a slash or `..` falls back to `blueprints`.                                                                                |
-| `archlens.theme`               | `light`      | `light`, `dark`, or `system`. System follows the operating system appearance.                                                                                    |
+| `archlens.theme`               | `light`      | Map appearance: `light`, `dark`, or `system`. System follows the operating system appearance. Workspace display and TraceLens follow the editor colour theme.    |
 | `archlens.forensics.enabled`   | `false`      | When generating, attach git hotspot forensics. Off so generate stays fast.                                                                                       |
 | `archlens.forensics.sinceDays` | `365`        | Git lookback in days when forensics is on. The minimum is 1.                                                                                                     |
 | `archlens.telemetry.enabled`   | `false`      | Send anonymous editor usage to PostHog Cloud EU. Host telemetry must also be on. Restricted Mode never starts tracking. See the [privacy policy](../privacy.md). |
 
 ## Install
 
-The extension needs VS Code or Cursor on `engines.vscode` `^1.95.0`. Cursor's Extensions search reads Open VSX. VS Code reads the Visual Studio Marketplace. A push to `main` publishes the Marketplace pre-release. Approving `vscode-marketplace` publishes that same build as the stable release to the Marketplace and to Open VSX in parallel.
+The extension needs a VS Code-compatible editor on `engines.vscode` `^1.95.0`. Visual Studio Code installs from the [Marketplace listing](https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion). Search for **ArchLens IDE companion** in the Extensions view.
 
-Install the pre-release VSIX, or the stable listing after that approval. Compile, sideload, and the publish steps are in [Package the editor extension](../how-to/vscode-extension.md).
+Open VSX lists the same package for these editors:
+
+- Antigravity
+- Cursor
+- Kiro
+- Positron
+- VS Code Insiders
+- VSCodium
+- Windsurf
+
+Install from the [Open VSX listing](https://open-vsx.org/extension/mzworthington/archlens-ide-companion).
+
+![Listing page for ArchLens IDE companion on Open VSX](../screenshots/open-vsx-listing.png)
+
+![Install menu on the Open VSX listing, naming Antigravity, Cursor, Kiro, Positron, VS Code Insiders, VSCodium and Windsurf](../screenshots/open-vsx-install.png)
+
+A push to `main` publishes the Marketplace pre-release. Approving `vscode-marketplace` publishes that same build as the stable release to the Marketplace and to Open VSX in parallel. Install the pre-release VSIX, or the stable listing after that approval. Compile, sideload, and the publish steps are in [Package the editor extension](../how-to/vscode-extension.md).

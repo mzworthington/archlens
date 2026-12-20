@@ -231,6 +231,22 @@ describe('blueprint design tokens', () => {
     expect(stylesheet).toContain("html[data-theme='light'] .hover\\:text-white:hover");
   });
 
+  it('paints IDE sidebar chrome from the host colour theme', () => {
+    const stylesheet = fs.readFileSync(path.join(canvasRoot, 'src/index.css'), 'utf8');
+
+    expect(stylesheet).toContain("html[data-theme='ide']");
+    expect(stylesheet).toContain('--vscode-sideBar-background');
+    expect(stylesheet).toContain('--vscode-sideBar-foreground');
+    expect(stylesheet).toContain('--vscode-descriptionForeground');
+    expect(stylesheet).toContain('--vscode-textLink-foreground');
+    expect(stylesheet).toContain('--vscode-button-background');
+    expect(stylesheet).toContain('--vscode-font-family');
+    expect(stylesheet).toContain("html[data-theme='ide'] .bg-slate-950");
+    expect(stylesheet).toContain("html[data-theme='ide'] .text-slate-400");
+    expect(stylesheet).toContain("html[data-theme='ide'] .bg-brand-600");
+    expect(stylesheet).toContain("html[data-theme='ide'] .border-slate-900");
+  });
+
   it('defines the light paper token set on the light theme', () => {
     const tokens = fs.readFileSync(tokensPath, 'utf8');
 

@@ -111,6 +111,45 @@ describe('architecture map panel', () => {
     expect(system).toContain("scheme.matches ? 'blueprint' : 'light'");
   });
 
+  it('paints sidebar panels with the IDE colour theme', () => {
+    const display = renderCanvasShell({
+      yaml: 'name: Analyzer\n',
+      hotspots: false,
+      nonce: 'nonce-1',
+      scriptSrc: 'canvas-preview.js',
+      styleSrc: 'canvas-preview.css',
+      cspSource: '',
+      theme: 'light',
+      surface: 'display',
+    });
+    const trace = renderCanvasShell({
+      yaml: 'name: Analyzer\n',
+      hotspots: false,
+      nonce: 'nonce-1',
+      scriptSrc: 'canvas-preview.js',
+      styleSrc: 'canvas-preview.css',
+      cspSource: '',
+      theme: 'dark',
+      surface: 'tracelens',
+    });
+    const map = renderCanvasShell({
+      yaml: 'name: Analyzer\n',
+      hotspots: false,
+      nonce: 'nonce-1',
+      scriptSrc: 'canvas-preview.js',
+      styleSrc: 'canvas-preview.css',
+      cspSource: '',
+      theme: 'light',
+    });
+
+    expect(display).toContain('data-theme="ide"');
+    expect(display).not.toContain('prefers-color-scheme');
+    expect(trace).toContain('data-theme="ide"');
+    expect(trace).not.toContain('data-theme="blueprint"');
+    expect(map).toContain('data-theme="light"');
+    expect(map).not.toContain('data-theme="ide"');
+  });
+
   it('opens in the blueprint theme when dark is selected', () => {
     const html = renderCanvasShell({
       yaml: 'name: Checkout API\n',

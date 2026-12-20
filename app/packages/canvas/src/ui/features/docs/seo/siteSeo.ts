@@ -82,7 +82,7 @@ const PAGE_SEO: Record<string, SeoOverride> = {
   '/how-to/vscode-extension': {
     headline: 'Package the editor extension',
     description:
-      'Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketplace pre-release and stable release from CI.',
+      'Compile the ArchLens editor extension, sideload a VSIX, and publish the Marketplace and Open VSX listings from CI.',
   },
   '/explanation/architecture-concepts': {
     headline: 'Architecture concepts',
@@ -157,9 +157,9 @@ const PAGE_SEO: Record<string, SeoOverride> = {
   },
   '/guide/vscode': {
     headline: 'Editor',
-    title: 'Editor - VS Code and Cursor | ArchLens',
+    title: 'Editor - VS Code and Open VSX | ArchLens',
     description:
-      'The ArchLens editor is a BlueprintSpec map in VS Code and Cursor. Drag systems to move them. Compare it with Canvas, a browser scan, and the CLI.',
+      'The ArchLens editor is a BlueprintSpec map in VS Code and in editors that install from Open VSX. Drag systems to move them. Compare it with Canvas, a browser scan, and the CLI.',
     softwareName: 'ArchLens',
   },
   '/setup': {
@@ -211,7 +211,7 @@ const PAGE_SEO: Record<string, SeoOverride> = {
   '/plans/editor-parity-roadmap': {
     headline: 'Editor parity roadmap',
     description:
-      'Plan for the ArchLens VS Code and Cursor extension: Canvas feature parity, scan and lens slices, and opt-in editor tracking.',
+      'Plan for the ArchLens editor extension: Canvas feature parity, scan and lens slices, and opt-in editor tracking.',
     indexable: false,
   },
 };

@@ -592,6 +592,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -606,7 +607,6 @@ jobs:
 
       - name: Publish Open VSX stable release
         env:
-          OPEN_VSX_API_KEY: ${{ secrets.OPEN_VSX_API_KEY }}
           ARCHLENS_VSIX_RUN_NUMBER: ${{ github.run_number }}
           ARCHLENS_VSIX_REQUIRE_LATEST: ${{ needs.publish-vscode-marketplace.outputs.version }}
         run: bin/publish-open-vsx.sh

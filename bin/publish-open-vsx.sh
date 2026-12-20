@@ -5,11 +5,8 @@ set -euo pipefail
 ROOT="${ARCHLENS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$ROOT"
 
-token="${OPEN_VSX_API_KEY:-${OVSX_PAT:-}}"
-if [[ -z "$token" ]]; then
-  echo "OPEN_VSX_API_KEY is required to publish to Open VSX." >&2
-  exit 1
-fi
+# A PAT takes precedence over trusted publishing, so drop leftover tokens.
+unset OPEN_VSX_API_KEY OVSX_PAT
 
 package_json="app/packages/vscode/package.json"
 vsce=(npx --yes @vscode/vsce@4.1.1)
@@ -71,7 +68,7 @@ if [[ -z "$vsix" ]]; then
   exit 1
 fi
 
-OVSX_PAT="$token" npx --yes ovsx@1.5.0 publish "$vsix" --skip-duplicate
+npx --yes ovsx@1.5.0 publish "$vsix" --skip-duplicate --trusted-publishing
 
 write_summary "## Open VSX"
 write_summary "- **channel:** stable"

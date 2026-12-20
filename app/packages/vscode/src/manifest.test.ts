@@ -20,6 +20,7 @@ describe('marketplace pre-release', () => {
     displayName: string;
     publisher: string;
     preview?: boolean;
+    pricing?: string;
     private: boolean;
     version: string;
     description: string;
@@ -184,6 +185,10 @@ describe('marketplace pre-release', () => {
       description:
         'Git lookback window in days used when forensics is enabled. Shorter windows finish faster.',
     });
+  });
+
+  it('labels the Marketplace listing as Free', () => {
+    expect(manifest.pricing).toBe('Free');
   });
 
   it('writes blueprint files only from the review host', () => {

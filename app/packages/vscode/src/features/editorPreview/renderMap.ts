@@ -44,11 +44,12 @@ export function renderCanvasShell(input: {
   const surface = mapSurface(input.surface);
   const copy = surfaceCopy(surface);
   const theme = input.theme === 'system' || input.theme === 'dark' ? input.theme : 'light';
+  const documentTheme = surface === 'map' ? (theme === 'dark' ? 'blueprint' : 'light') : 'ide';
   const nonce = escapeHtml(input.nonce);
   const csp = input.cspSource ? ` ${input.cspSource}` : '';
 
   return `<!DOCTYPE html>
-<html lang="en" data-theme="${theme === 'dark' ? 'blueprint' : 'light'}" class="archlens-busy">
+<html lang="en" data-theme="${documentTheme}" class="archlens-busy">
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src${csp} data: blob:; style-src${csp} 'unsafe-inline' https://fonts.googleapis.com; font-src${csp} https://fonts.gstatic.com; script-src 'nonce-${nonce}'${csp};" />
@@ -62,7 +63,7 @@ export function renderCanvasShell(input: {
 <div id="root"><div class="archlens-boot" role="status" aria-live="polite"><div class="archlens-boot-spinner" aria-hidden="true"></div><span>${copy.loading}</span></div></div>
 ${jsonScript('blueprint', nonce, input.yaml)}
 ${jsonScript('blueprints', nonce, input.blueprints ?? [])}
-${theme === 'system' ? systemThemeScript(nonce) : ''}
+${surface === 'map' && theme === 'system' ? systemThemeScript(nonce) : ''}
 <script nonce="${nonce}">
 ${POINTER_BRIDGE_SCRIPT}
 </script>

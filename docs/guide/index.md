@@ -6,16 +6,16 @@ Use this guide for the product, not the internals.
 
 ## What you get
 
-| Product             | Role                                                                                                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **ArchLens Canvas** | Interactive Canvas and a progressive web app for local folder authoring, live share rooms, Mermaid import, diagrams that stay in sync, and read-only published catalogs |
-| **ArchLens CLI**    | Static analysis that writes BlueprintSpec and can publish corpora to object storage for a shared estate view                                                            |
-| **Editor**          | Read-only BlueprintSpec map in VS Code and Cursor. Generate from the workspace into extension storage. Draw, share, and simulate stay in Canvas.                        |
-| **TraceLens**       | Git and complexity signals on nodes as `forensics`. On by default. You can turn it off.                                                                                 |
-| **ChaosLens**       | Fault injection, a blast-radius heatmap, and Service Level Agreement (SLA) telemetry on the live diagram                                                                |
-| **AdviceLens**      | Ranked recommendations from TraceLens and ChaosLens, in the studio, the CLI, and CI                                                                                     |
-| **BlueprintSpec**   | Architecture as code: opinionated YAML, a public schema, and `entityRef` identity. Diagrams are a view of the file.                                                     |
-| **ChaosSpec**       | Failure scenarios: public schema URLs, a `diagramRef` binding, and faults that don't duplicate topology                                                                 |
+| Product             | Role                                                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ArchLens Canvas** | Interactive Canvas and a progressive web app for local folder authoring, live share rooms, Mermaid import, diagrams that stay in sync, and read-only published catalogs         |
+| **ArchLens CLI**    | Static analysis that writes BlueprintSpec and can publish corpora to object storage for a shared estate view                                                                    |
+| **Editor**          | Read-only BlueprintSpec map in VS Code and in editors that install from Open VSX. Generate from the workspace into extension storage. Draw, share, and simulate stay in Canvas. |
+| **TraceLens**       | Git and complexity signals on nodes as `forensics`. On by default. You can turn it off.                                                                                         |
+| **ChaosLens**       | Fault injection, a blast-radius heatmap, and Service Level Agreement (SLA) telemetry on the live diagram                                                                        |
+| **AdviceLens**      | Ranked recommendations from TraceLens and ChaosLens, in the studio, the CLI, and CI                                                                                             |
+| **BlueprintSpec**   | Architecture as code: opinionated YAML, a public schema, and `entityRef` identity. Diagrams are a view of the file.                                                             |
+| **ChaosSpec**       | Failure scenarios: public schema URLs, a `diagramRef` binding, and faults that don't duplicate topology                                                                         |
 
 ## Typical flow
 
@@ -40,7 +40,7 @@ Use this guide for the product, not the internals.
 - [ArchLens Canvas](./canvas.md) - startup chooser, panels, Mermaid import, externals, and display toggles
 - [Collaborate](./collaborate.md) - share, rooms, and comments. [Send this page](https://archlens.dev/guide/collaborate).
 - [ArchLens CLI](./cli.md) - scanners, flags, outputs, [declare then scan](./cli.md#declare-then-scan), and [meaningful IaC externals](./cli.md#meaningful-external-dependencies)
-- [Editor](./vscode.md) - VS Code and Cursor: what the extension includes, and how that compares with Canvas, a browser scan, and the CLI
+- [Editor](./vscode.md) - VS Code and Open VSX editors: what the extension includes, and how that compares with Canvas, a browser scan, and the CLI
 - [Editor parity roadmap](../plans/editor-parity-roadmap.md) - slices from the read-only map to Canvas jobs, plus opt-in editor tracking
 - [TraceLens](./tracelens.md) - metrics, coupling overlay, and lookback
 - [ChaosLens](./chaoslens.md) - fault injection, blast radius, and SLA telemetry
@@ -58,7 +58,7 @@ For building ArchLens or extending the engine. These pages stay Markdown in this
 - [Design system](../design-system.md) - visual assets and the identity sandbox
 - [Setup and local development](../setup.md)
 - [GitHub Actions workflows](./ci-workflows.md) - every workflow, its purpose, and its trigger
-- [Package the editor extension](../how-to/vscode-extension.md) - local sandbox, VSIX sideload, and the Marketplace pre-release for VS Code
+- [Package the editor extension](../how-to/vscode-extension.md) - local sandbox, VSIX sideload, Marketplace pre-release, and the Open VSX listing
 - [Technology stack](../tech-stack.md) - React, Pulumi, Cloudflare, CI, and the toolchain
 - [Architecture and security](../architecture.md)
 - [ChaosLens engine](../chaoslens-engine.md) - Go and WebAssembly (WASM) core, local build, and the contributor API

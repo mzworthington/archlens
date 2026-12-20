@@ -33,7 +33,11 @@ describe('DocsHome', () => {
       'href',
       'https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion'
     );
-    expect(screen.getByText('Open VSX coming soon')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open VSX listing available' })).toHaveAttribute(
+      'href',
+      'https://open-vsx.org/extension/mzworthington/archlens-ide-companion'
+    );
+    expect(screen.queryByText('Open VSX coming soon')).not.toBeInTheDocument();
     expect(screen.queryByText('VS Code extension coming soon')).not.toBeInTheDocument();
     expect(screen.getAllByText(/uploaded to ArchLens servers/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { name: 'What do I do today?' })).toBeInTheDocument();

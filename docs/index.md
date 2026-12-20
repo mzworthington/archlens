@@ -14,7 +14,7 @@ Product docs are Markdown in this folder. ArchLens Canvas app renders them at:
 | `/guide/schema`                           | BlueprintSpec                                             |
 | `/guide/chaos-spec`                       | ChaosSpec                                                 |
 | `/guide/ci-workflows`                     | GitHub Actions workflows                                  |
-| `/guide/vscode`                           | Editor in VS Code and Cursor                              |
+| `/guide/vscode`                           | Editor in VS Code and Open VSX editors                    |
 | `/how-to/vscode-extension`                | Package the editor extension                              |
 | `/plans/editor-parity-roadmap`            | [Editor parity roadmap](./plans/editor-parity-roadmap.md) |
 | `/workspace?lens=tracelens`               | TraceLens rankings (live app)                             |
