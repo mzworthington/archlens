@@ -1,0 +1,56 @@
+version: 1
+repo: mzworthington/archlens
+defaults:
+  provider: grok-build
+  model: composer-2.5
+  max_items_per_run: 1
+loops:
+  - id: failed-check
+    name: File from a failed required check
+    provider: grok-build
+    trigger:
+      kind: git_ci_completed
+      condition: failure
+      branch: main
+    tools:
+      - GitHub
+      - Linear
+    opens_pr: false
+    prompt: failed-check
+    skip_unless: the triggering required check is red
+  - id: lighthouse-drop
+    name: File from a Lighthouse drop
+    provider: grok-build
+    trigger:
+      kind: schedule
+      cron: 0 8 * * 1
+    tools:
+      - GitHub
+      - Linear
+    opens_pr: false
+    prompt: lighthouse-drop
+  - id: vendor-pr
+    name: Keep Dependabot and CodeQL as vendor PRs
+    provider: grok-build
+    trigger:
+      kind: git_pull_request
+      pr_action: opened
+    tools:
+      - GitHub
+    opens_pr: true
+    prompt: vendor-pr
+    model: grok-4.7
+    skip_unless: the event is a Dependabot security alert, a CodeQL alert, or a
+      Dependabot security-update pull request
+  - id: work-picker
+    name: Work picker
+    provider: grok-build
+    trigger:
+      kind: schedule
+      cron: 0 8 * * 1
+    tools:
+      - Linear
+      - GitHub
+    opens_pr: true
+    prompt: work-picker
+    model: grok-4.7
