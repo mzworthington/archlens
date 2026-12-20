@@ -27,12 +27,27 @@ updates:
       - dependency-name: "@types/vscode"
         versions: [">=1.96.0"]
     groups:
-      npm-security:
+      npm-security-dev:
         applies-to: "security-updates"
+        dependency-type: "development"
         patterns:
           - "*"
-      npm-minor-patch:
+      npm-security-prod:
+        applies-to: "security-updates"
+        dependency-type: "production"
+        patterns:
+          - "*"
+      npm-dev-minor-patch:
         applies-to: "version-updates"
+        dependency-type: "development"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      npm-prod-minor-patch:
+        applies-to: "version-updates"
+        dependency-type: "production"
         patterns:
           - "*"
         update-types:
@@ -55,12 +70,27 @@ updates:
       prefix-development: "chore"
       include: "scope"
     groups:
-      npm-security:
+      npm-security-dev:
         applies-to: "security-updates"
+        dependency-type: "development"
         patterns:
           - "*"
-      npm-minor-patch:
+      npm-security-prod:
+        applies-to: "security-updates"
+        dependency-type: "production"
+        patterns:
+          - "*"
+      npm-dev-minor-patch:
         applies-to: "version-updates"
+        dependency-type: "development"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      npm-prod-minor-patch:
+        applies-to: "version-updates"
+        dependency-type: "production"
         patterns:
           - "*"
         update-types:
