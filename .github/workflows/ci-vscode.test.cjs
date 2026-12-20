@@ -56,14 +56,20 @@ describe('Visual Studio Marketplace publish', () => {
     assert.match(script, /publish --oidc --packagePath/);
     assert.match(script, /ARCHLENS_VSIX_REQUIRE_LATEST/);
     assert.match(preRelease, /ARCHLENS_VSIX_RUN_NUMBER/);
+    assert.doesNotMatch(preRelease, /needs: \[[^\]]*smoke/);
 
     const approve = jobBody(yaml, 'approve-vscode-marketplace');
-    assert.match(approve, /needs: \[publish-vscode-marketplace\]/);
+    assert.match(approve, /needs: \[publish-vscode-marketplace, smoke\]/);
+    assert.match(approve, /needs\.smoke\.result == 'success'/);
     assert.match(approve, /name: vscode-marketplace/);
     assert.doesNotMatch(approve, /id-token: write/);
 
     const stable = jobBody(yaml, 'publish-vscode-marketplace-stable');
-    assert.match(stable, /needs: \[approve-vscode-marketplace, publish-vscode-marketplace, package-vscode\]/);
+    assert.match(
+      stable,
+      /needs: \[approve-vscode-marketplace, publish-vscode-marketplace, package-vscode, smoke\]/
+    );
+    assert.match(stable, /needs\.smoke\.result == 'success'/);
     assert.match(stable, /restore-vscode-build/);
     assert.match(stable, /publish-vscode-marketplace\.sh stable/);
     assert.match(stable, /needs\.publish-vscode-marketplace\.outputs\.version/);
@@ -76,8 +82,12 @@ describe('Visual Studio Marketplace publish', () => {
 
   it('publishes Open VSX in parallel with the approved Marketplace stable release', () => {
     const openVsx = jobBody(yaml, 'publish-open-vsx');
-    assert.match(openVsx, /needs: \[approve-vscode-marketplace, publish-vscode-marketplace, package-vscode\]/);
+    assert.match(
+      openVsx,
+      /needs: \[approve-vscode-marketplace, publish-vscode-marketplace, package-vscode, smoke\]/
+    );
     assert.match(openVsx, /needs\.approve-vscode-marketplace\.result == 'success'/);
+    assert.match(openVsx, /needs\.smoke\.result == 'success'/);
     assert.match(openVsx, /restore-vscode-build/);
     assert.match(openVsx, /group: open-vsx-publish/);
     assert.match(openVsx, /cancel-in-progress: false/);

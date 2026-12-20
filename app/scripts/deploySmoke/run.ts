@@ -16,6 +16,7 @@ import {
   pickPreviousPagesDeploymentId,
   pickPreviousWorkerVersionId,
   rollbackPlan,
+  type RollbackPlan,
 } from './previousIdentity';
 
 const CANVAS_ORIGIN = process.env.CANVAS_ORIGIN ?? 'https://archlens.dev';
@@ -48,11 +49,25 @@ function writeGithubOutput(pairs: Record<string, string>): void {
 function writeSummary(lines: string[]): void {
   const dest = process.env.GITHUB_STEP_SUMMARY;
   const body = `${formatSmokeSummary(lines)}\n`;
+  process.stdout.write(body);
   if (dest) {
     appendFileSync(dest, body);
-    return;
   }
-  process.stdout.write(body);
+}
+
+async function liveCanvasSha(): Promise<string | null> {
+  return (
+    parseVersionDocument(await readJson(cacheBustUrl(`${CANVAS_ORIGIN}/version.json`, Date.now())))
+      ?.sha ?? null
+  );
+}
+
+async function liveCollabSha(): Promise<string | null> {
+  return parseCollabHealth(await readJson(`${COLLAB_ORIGIN}/health`))?.sha ?? null;
+}
+
+function unhandledRollbackPlan(plan: never): never {
+  throw new Error(`unhandled rollback plan ${JSON.stringify(plan)}`);
 }
 
 async function cfApi(path: string, init: RequestInit = {}): Promise<unknown> {
@@ -192,6 +207,64 @@ function rollbackCollab(previousId: string): void {
   }
 }
 
+async function applyCanvasRollback(
+  plan: RollbackPlan,
+  expectedSha: string,
+  previousSha: string | null,
+  lines: string[]
+): Promise<boolean> {
+  switch (plan.action) {
+    case 'none':
+      return false;
+    case 'skip':
+      lines.push(`canvas rollback: skipped (${plan.reason})`);
+      return false;
+    case 'restore': {
+      await rollbackPages(plan.previousId);
+      const restored = await smokeCanvasRestore(expectedSha, previousSha);
+      lines.push(
+        `canvas rollback: ${restored.ok ? `restored ${plan.previousId}` : 'restore smoke failed'}`
+      );
+      return !restored.ok;
+    }
+    case 'fail-loud':
+      lines.push('canvas rollback: no previous Pages deployment to restore');
+      return true;
+    default:
+      return unhandledRollbackPlan(plan);
+  }
+}
+
+async function applyCollabRollback(
+  plan: RollbackPlan,
+  expectedSha: string,
+  previousSha: string | null,
+  lines: string[]
+): Promise<boolean> {
+  switch (plan.action) {
+    case 'none':
+      return false;
+    case 'skip':
+      lines.push(`collab rollback: skipped (${plan.reason})`);
+      return false;
+    case 'restore': {
+      rollbackCollab(plan.previousId);
+      const restored = previousSha
+        ? await smokeCollab(previousSha)
+        : await smokeCollab(expectedSha);
+      lines.push(
+        `collab rollback: ${restored.ok ? `restored ${plan.previousId}` : 'restore smoke failed'}`
+      );
+      return !restored.ok;
+    }
+    case 'fail-loud':
+      lines.push('collab rollback: no previous Worker version to restore');
+      return true;
+    default:
+      return unhandledRollbackPlan(plan);
+  }
+}
+
 async function smoke(): Promise<void> {
   const expectedSha = requiredEnv('EXPECTED_SHA');
   const pagesPreviousId = process.env.PAGES_PREVIOUS_DEPLOYMENT_ID?.trim() || null;
@@ -210,33 +283,24 @@ async function smoke(): Promise<void> {
   ];
 
   let restoredFailed = false;
-  const canvasPlan = rollbackPlan({ smokeOk: canvas.ok, previousId: pagesPreviousId });
-  if (canvasPlan.action === 'restore') {
-    await rollbackPages(canvasPlan.previousId);
-    const restored = await smokeCanvasRestore(expectedSha, pagesPreviousSha);
-    lines.push(
-      `canvas rollback: ${restored.ok ? `restored ${canvasPlan.previousId}` : `restore smoke failed`}`
-    );
-    if (!restored.ok) restoredFailed = true;
-  } else if (canvasPlan.action === 'fail-loud') {
-    lines.push('canvas rollback: no previous Pages deployment to restore');
-    restoredFailed = true;
-  }
+  const canvasPlan = rollbackPlan({
+    smokeOk: canvas.ok,
+    previousId: pagesPreviousId,
+    expectedSha,
+    liveSha: canvas.ok ? expectedSha : await liveCanvasSha(),
+  });
+  restoredFailed =
+    (await applyCanvasRollback(canvasPlan, expectedSha, pagesPreviousSha, lines)) || restoredFailed;
 
-  const collabPlan = rollbackPlan({ smokeOk: collab.ok, previousId: collabPreviousId });
-  if (collabPlan.action === 'restore') {
-    rollbackCollab(collabPlan.previousId);
-    const restored = collabPreviousSha
-      ? await smokeCollab(collabPreviousSha)
-      : await smokeCollab(expectedSha);
-    lines.push(
-      `collab rollback: ${restored.ok ? `restored ${collabPlan.previousId}` : `restore smoke failed`}`
-    );
-    if (!restored.ok) restoredFailed = true;
-  } else if (collabPlan.action === 'fail-loud') {
-    lines.push('collab rollback: no previous Worker version to restore');
-    restoredFailed = true;
-  }
+  const collabPlan = rollbackPlan({
+    smokeOk: collab.ok,
+    previousId: collabPreviousId,
+    expectedSha,
+    liveSha: collab.ok ? expectedSha : await liveCollabSha(),
+  });
+  restoredFailed =
+    (await applyCollabRollback(collabPlan, expectedSha, collabPreviousSha, lines)) ||
+    restoredFailed;
 
   writeSummary(lines);
   if (!canvas.ok || !collab.ok || restoredFailed) {

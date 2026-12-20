@@ -74,4 +74,41 @@ describe('rollbackPlan', () => {
   it('fails loud when smoke failed and there is no previous identity', () => {
     expect(rollbackPlan({ smokeOk: false, previousId: null })).toEqual({ action: 'fail-loud' });
   });
+
+  it('does not restore when live production already serves a different commit', () => {
+    expect(
+      rollbackPlan({
+        smokeOk: false,
+        previousId: 'dep-1',
+        expectedSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        liveSha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      })
+    ).toEqual({
+      action: 'skip',
+      reason:
+        'live sha bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb is not aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    });
+  });
+
+  it('still restores when the live SHA is the commit this run promoted', () => {
+    expect(
+      rollbackPlan({
+        smokeOk: false,
+        previousId: 'dep-1',
+        expectedSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        liveSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      })
+    ).toEqual({ action: 'restore', previousId: 'dep-1' });
+  });
+
+  it('still restores when the live SHA could not be read', () => {
+    expect(
+      rollbackPlan({
+        smokeOk: false,
+        previousId: 'dep-1',
+        expectedSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        liveSha: null,
+      })
+    ).toEqual({ action: 'restore', previousId: 'dep-1' });
+  });
 });
