@@ -1,5 +1,8 @@
 export type RollbackPlan =
-  { action: 'none' } | { action: 'restore'; previousId: string } | { action: 'fail-loud' };
+  | { action: 'none' }
+  | { action: 'restore'; previousId: string }
+  | { action: 'skip'; reason: string }
+  | { action: 'fail-loud' };
 
 type PagesDeployment = {
   id?: unknown;
@@ -47,8 +50,21 @@ export function pickPreviousWorkerVersionId(body: unknown): string | null {
   return readId(full?.version_id);
 }
 
-export function rollbackPlan(input: { smokeOk: boolean; previousId: string | null }): RollbackPlan {
+export function rollbackPlan(input: {
+  smokeOk: boolean;
+  previousId: string | null;
+  expectedSha?: string | null;
+  liveSha?: string | null;
+}): RollbackPlan {
   if (input.smokeOk) return { action: 'none' };
+  const expectedSha = input.expectedSha?.trim() || null;
+  const liveSha = input.liveSha?.trim() || null;
+  if (expectedSha && liveSha && liveSha !== expectedSha) {
+    return {
+      action: 'skip',
+      reason: `live sha ${liveSha} is not ${expectedSha}`,
+    };
+  }
   if (input.previousId) return { action: 'restore', previousId: input.previousId };
   return { action: 'fail-loud' };
 }

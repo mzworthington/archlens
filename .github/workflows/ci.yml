@@ -3,9 +3,10 @@ name: CI & Deployment Pipeline
 # Visual Studio Marketplace: package-vscode compiles once and uploads
 # archlens-vscode-build. publish-vscode-marketplace stamps an odd patch
 # from the workflow run and publishes that build as a pre-release.
-# approve-vscode-marketplace waits, then publish-vscode-marketplace-stable
-# and publish-open-vsx publish the next even patch of the same build in
-# parallel. See docs/guide/vscode.md.
+# approve-vscode-marketplace waits for production smoke, then
+# publish-vscode-marketplace-stable and publish-open-vsx publish the next
+# even patch of the same build in parallel. Pre-release does not wait for
+# smoke. See docs/guide/vscode.md.
 
 on:
   push:
@@ -83,7 +84,7 @@ jobs:
         working-directory: resilience-engine
 
       - name: Check Marketplace workflow contract
-        run: node --test .github/workflows/ci-vscode.test.cjs bin/publish-vscode-marketplace.test.cjs bin/publish-open-vsx.test.cjs bin/restore-vscode-build.test.cjs bin/release-cli.test.cjs bin/build-canvas.test.cjs
+        run: node --test .github/workflows/ci-vscode.test.cjs .github/workflows/ci-production.test.cjs bin/publish-vscode-marketplace.test.cjs bin/publish-open-vsx.test.cjs bin/restore-vscode-build.test.cjs bin/release-cli.test.cjs bin/build-canvas.test.cjs
 
   unit-tests:
     runs-on: ubuntu-latest
@@ -286,7 +287,9 @@ jobs:
     if: needs.deploy-context.outputs.is_main_deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
-      group: production-pages
+      # Pages, collab, and smoke share one group so a newer main deploy
+      # cannot overlap this run's promote or smoke rollback.
+      group: production
       cancel-in-progress: false
     environment:
       name: production
@@ -356,7 +359,7 @@ jobs:
     if: needs.deploy-context.outputs.is_main_deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
-      group: production-collab
+      group: production
       cancel-in-progress: false
     environment:
       name: production
@@ -411,7 +414,7 @@ jobs:
     if: needs.deploy-context.outputs.is_main_deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
-      group: production-smoke
+      group: production
       cancel-in-progress: false
     environment:
       name: production
@@ -536,8 +539,8 @@ jobs:
   # The approval uses the environment. The publish jobs do not, so Trusted
   # Publishing for ci.yml keeps an empty environment.
   approve-vscode-marketplace:
-    needs: [publish-vscode-marketplace]
-    if: needs.publish-vscode-marketplace.result == 'success'
+    needs: [publish-vscode-marketplace, smoke]
+    if: needs.publish-vscode-marketplace.result == 'success' && needs.smoke.result == 'success'
     runs-on: ubuntu-latest
     environment:
       name: vscode-marketplace
@@ -553,8 +556,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish-vscode-marketplace-stable:
-    needs: [approve-vscode-marketplace, publish-vscode-marketplace, package-vscode]
-    if: needs.approve-vscode-marketplace.result == 'success'
+    needs: [approve-vscode-marketplace, publish-vscode-marketplace, package-vscode, smoke]
+    if: needs.approve-vscode-marketplace.result == 'success' && needs.smoke.result == 'success'
     runs-on: ubuntu-latest
     concurrency:
       group: vscode-marketplace-publish
@@ -582,10 +585,11 @@ jobs:
 
   # Open VSX latest is the highest version, including a pre-release, so this
   # job publishes only the approved stable build that Cursor should install.
-  # It starts with the Marketplace stable job after the same approval.
+  # It starts with the Marketplace stable job after the same approval and
+  # after production smoke.
   publish-open-vsx:
-    needs: [approve-vscode-marketplace, publish-vscode-marketplace, package-vscode]
-    if: needs.approve-vscode-marketplace.result == 'success'
+    needs: [approve-vscode-marketplace, publish-vscode-marketplace, package-vscode, smoke]
+    if: needs.approve-vscode-marketplace.result == 'success' && needs.smoke.result == 'success'
     runs-on: ubuntu-latest
     concurrency:
       group: open-vsx-publish
