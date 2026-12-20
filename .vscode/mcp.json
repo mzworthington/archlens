@@ -20,17 +20,6 @@
         "@upstash/context7-mcp"
       ]
     },
-    "github": {
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-github"
-      ],
-      "env": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "${env:GITHUB_PERSONAL_ACCESS_TOKEN}"
-      }
-    },
     "memory": {
       "type": "stdio",
       "command": "node",
@@ -43,10 +32,6 @@
         "KIT_ROOT": "${userHome}/.agents",
         "MEMORY_FILE_PATH": "${userHome}/.agents/sync/mcp-memory.jsonl"
       }
-    },
-    "linear": {
-      "type": "http",
-      "url": "https://mcp.linear.app/mcp"
     },
     "build-monitor": {
       "type": "http",
@@ -72,16 +57,6 @@
         "@upstash/context7-mcp"
       ]
     },
-    "github": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-github"
-      ],
-      "env": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "${env:GITHUB_PERSONAL_ACCESS_TOKEN}"
-      }
-    },
     "memory": {
       "command": "node",
       "args": [
@@ -94,11 +69,14 @@
         "MEMORY_FILE_PATH": "${userHome}/.agents/sync/mcp-memory.jsonl"
       }
     },
-    "linear": {
-      "url": "https://mcp.linear.app/mcp"
-    },
     "build-monitor": {
       "url": "https://monitor.mzworthington.co.uk/mcp"
     }
-  }
+  },
+  "waykitServers": [
+    "kit-knowledge",
+    "context7",
+    "memory",
+    "build-monitor"
+  ]
 }
