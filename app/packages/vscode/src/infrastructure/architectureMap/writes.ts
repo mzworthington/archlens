@@ -225,10 +225,10 @@ export async function writeSyncedBlueprint<Uri extends FileUri>(
     return;
   }
   await apply(uri, yaml);
-  await save(uri);
   shown.path = targetPath;
   shown.synced = yaml;
   setSessionSchema(shown.session, schema);
+  await save(uri);
   forgetBlueprintCatalog();
 }
 

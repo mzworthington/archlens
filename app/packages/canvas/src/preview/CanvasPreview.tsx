@@ -245,13 +245,14 @@ export function CanvasPreview({
     });
 
     if (seenRef.current !== yaml) {
+      const firstAuthoringPaint = seenRef.current === null;
       seenRef.current = yaml;
       useBlueprintStore.setState({
         isStartupOpen: false,
         isWorkspaceOpen: true,
         lastError: null,
         currentFilePath: openPath ?? '',
-        ...(authoring
+        ...(authoring && firstAuthoringPaint
           ? {
               leftCollapsed: false,
               activeLeftPanel: 'codeViewer' as const,

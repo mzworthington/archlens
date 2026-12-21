@@ -382,4 +382,25 @@ describe('editor host', () => {
     expect(fake.panelTitle()).toBe('Payments');
     expect(fake.panelIcon()).toBe('layers');
   });
+
+  it('does not repaint the map when a canvas sync saves the open blueprint', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
+    fake.posted.length = 0;
+
+    await fake.send({
+      type: 'sync',
+      yaml: checkout.replace('name: Checkout', 'name: Payments'),
+      path: '/repo/.archlens/blueprints/context.yaml',
+    });
+
+    expect(fake.posted.filter(message => (message as { type?: string }).type === 'show')).toEqual(
+      []
+    );
+  });
 });

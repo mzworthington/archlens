@@ -870,4 +870,45 @@ dependencies: []
     expect(original?.schema.entityRef).toBe('billing');
     expect(useBlueprintStore.getState().currentFilePath).toBe('standalone.yaml');
   });
+
+  it('keeps the properties tab while a name edit refreshes the authoring map', async () => {
+    installPreviewHost();
+    const workspacePath = '/repo/.archlens/blueprints/billing.yaml';
+    render(
+      <CanvasPreview
+        yaml={blueprint}
+        authoring
+        blueprints={[{ name: workspacePath, content: blueprint }]}
+      />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+    expect(screen.getByTestId('right-tab-catalog')).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByTestId('right-tab-properties'));
+    const nameInput = screen.getByLabelText(/^Name$/i);
+    fireEvent.change(nameInput, { target: { value: 'Bill' } });
+    expect(screen.getByTestId('right-tab-properties')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByLabelText(/^Name$/i)).toHaveValue('Bill');
+
+    const refreshed = blueprint.replace('name: Billing', 'name: Bill');
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: {
+            type: 'show',
+            yaml: refreshed,
+            blueprints: [{ name: workspacePath, content: refreshed }],
+          },
+          origin: window.location.origin,
+        })
+      );
+    });
+
+    await waitFor(() => {
+      expect(useBlueprintStore.getState().schema.name).toBe('Bill');
+    });
+    expect(screen.getByTestId('right-tab-properties')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByLabelText(/^Name$/i)).toHaveValue('Bill');
+    expect(screen.queryByText('Component Catalog')).not.toBeInTheDocument();
+  });
 });
