@@ -54,9 +54,7 @@ export function buildWorkspaceCatalog(
     }
   }
 
-  const contextEntityRefs = new Set(
-    entries.filter(entry => entry.level === 'context').map(entry => entry.entityRef)
-  );
+  const knownEntityRefs = new Set(entries.map(entry => entry.entityRef));
 
   return entries.map(entry => {
     const parentFromNodes = ownerByNodeRef.get(entry.entityRef);
@@ -66,9 +64,12 @@ export function buildWorkspaceCatalog(
     if (entry.level === 'context') {
       return entry;
     }
-    const prefixParent = entityRefParentPrefix(entry.entityRef);
-    if (prefixParent && contextEntityRefs.has(prefixParent)) {
-      return { ...entry, parentEntityRef: prefixParent };
+    let prefixParent = entityRefParentPrefix(entry.entityRef);
+    while (prefixParent) {
+      if (prefixParent !== entry.entityRef && knownEntityRefs.has(prefixParent)) {
+        return { ...entry, parentEntityRef: prefixParent };
+      }
+      prefixParent = entityRefParentPrefix(prefixParent);
     }
     return entry;
   });

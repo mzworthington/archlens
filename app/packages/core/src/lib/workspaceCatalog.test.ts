@@ -324,5 +324,50 @@ describe('workspaceCatalog', () => {
       expect(merged.find(e => e.path === 'containers.yaml')?.entityRef).toBe('billing/api');
       expect(merged.find(e => e.path === 'context.yaml')?.nodeEntityRefs).toEqual(['billing/api']);
     });
+
+    it('links a component diagram to its container ancestor by entityRef prefix even when container nodes are absent', () => {
+      const context: SystemSchema = {
+        version: '4.0.0',
+        name: 'Test',
+        level: 'context',
+        entityRef: 'test',
+        nodes: [
+          {
+            id: 'sys',
+            type: 'software-system',
+            name: 'SystemForLife',
+            entityRef: 'test/systemforlife',
+          },
+        ],
+        dependencies: [],
+      };
+      const containers: SystemSchema = {
+        version: '4.0.0',
+        name: 'SystemForLife',
+        level: 'container',
+        entityRef: 'test/systemforlife',
+        nodes: [],
+        dependencies: [],
+      };
+      const components: SystemSchema = {
+        version: '4.0.0',
+        name: 'New Web App Components',
+        level: 'component',
+        entityRef: 'test/systemforlife/new-web-app',
+        nodes: [],
+        dependencies: [],
+      };
+
+      const catalog = buildWorkspaceCatalog([
+        { path: 'test/context.yaml', schema: context },
+        { path: 'test/systemforlife/containers.yaml', schema: containers },
+        { path: 'test/systemforlife/new-web-app-components.yaml', schema: components },
+      ]);
+
+      expect(
+        catalog.find(e => e.path === 'test/systemforlife/new-web-app-components.yaml')
+          ?.parentEntityRef
+      ).toBe('test/systemforlife');
+    });
   });
 });

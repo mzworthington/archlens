@@ -56,12 +56,16 @@ export function findScopedSystemNode(
   roots: readonly SystemTreeNode[],
   scope: SystemTreeScope
 ): SystemTreeNode | undefined {
+  let exactOnCanvas: SystemTreeNode | undefined;
   let exact: SystemTreeNode | undefined;
   let canvas: SystemTreeNode | undefined;
   let deepest: SystemTreeNode | undefined;
   visitSystemTree(roots, node => {
-    if (!exact && scope.entityRef && node.entityRef === scope.entityRef) exact = node;
-    if (!canvas && scope.path && sameEditorPath(node.path, scope.path)) canvas = node;
+    const matchesRef = Boolean(scope.entityRef && node.entityRef === scope.entityRef);
+    const matchesPath = Boolean(scope.path && sameEditorPath(node.path, scope.path));
+    if (!exactOnCanvas && matchesRef && matchesPath) exactOnCanvas = node;
+    if (!exact && matchesRef) exact = node;
+    if (!canvas && matchesPath) canvas = node;
     if (
       scope.entityRef &&
       (scope.entityRef === node.entityRef || scope.entityRef.startsWith(`${node.entityRef}/`)) &&
@@ -70,7 +74,7 @@ export function findScopedSystemNode(
       deepest = node;
     }
   });
-  return exact ?? canvas ?? deepest;
+  return exactOnCanvas ?? exact ?? canvas ?? deepest;
 }
 
 function summarizeFiles(files: readonly BlueprintFile[]): Map<string, BlueprintForensicsSummary> {
@@ -90,6 +94,13 @@ function findCatalogParent(
   catalog: readonly WorkspaceCatalogEntry[],
   contextEntries: readonly WorkspaceCatalogEntry[]
 ): WorkspaceCatalogEntry | undefined {
+  if (entry.parentEntityRef) {
+    const directParent = catalog.find(
+      candidate => candidate.entityRef === entry.parentEntityRef && candidate.path !== entry.path
+    );
+    if (directParent) return directParent;
+  }
+
   const chain = buildCatalogAncestorChain(catalog, entry.entityRef);
   if (chain.length > 1) {
     const parent = chain[chain.length - 2];
@@ -98,15 +109,20 @@ function findCatalogParent(
     }
   }
 
-  if (entry.parentEntityRef) {
-    const directParent = catalog.find(
-      candidate => candidate.entityRef === entry.parentEntityRef && candidate.path !== entry.path
-    );
-    if (directParent) return directParent;
-  }
-
-  // Match useBreadcrumbs fallback: a context diagram whose node entityRef owns or prefixes this entry.
   if (entry.level !== 'context') {
+    let deepestPrefixParent: WorkspaceCatalogEntry | undefined;
+    for (const candidate of catalog) {
+      if (
+        candidate.path !== entry.path &&
+        entry.entityRef.startsWith(`${candidate.entityRef}/`) &&
+        (!deepestPrefixParent || candidate.entityRef.length > deepestPrefixParent.entityRef.length)
+      ) {
+        deepestPrefixParent = candidate;
+      }
+    }
+    if (deepestPrefixParent) return deepestPrefixParent;
+
+    // Match useBreadcrumbs fallback: a context diagram whose node entityRef owns or prefixes this entry.
     const owningContext = contextEntries.find(
       ctx =>
         ctx.path !== entry.path &&

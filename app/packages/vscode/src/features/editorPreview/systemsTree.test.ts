@@ -191,6 +191,64 @@ dependencies: []
     expect(tree[0]?.name).toBe('Writers Components');
     expect(tree[0]?.children).toEqual([]);
   });
+
+  it('nests component diagrams under their container diagram rather than skipping to context when container nodes are missing', () => {
+    const tree = buildSystemsTree([
+      {
+        path: '/ws/blueprints/test/context.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: context
+metadata:
+  entityRef: test
+  name: Test
+nodes:
+  - entityRef: test/systemforlife
+    type: software-system
+    name: SystemForLife
+dependencies: []
+`,
+      },
+      {
+        path: '/ws/blueprints/test/new-web-app-components.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: component
+metadata:
+  entityRef: test/new-web-app
+  name: New Web App Components
+nodes: []
+dependencies: []
+`,
+      },
+      {
+        path: '/ws/blueprints/test/systemforlife/containers.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: container
+metadata:
+  entityRef: test/systemforlife
+  name: SystemForLife
+nodes: []
+dependencies: []
+`,
+      },
+      {
+        path: '/ws/blueprints/test/systemforlife/new-web-app-components.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: component
+metadata:
+  entityRef: test/systemforlife/new-web-app
+  name: New Web App Components
+nodes: []
+dependencies: []
+`,
+      },
+    ]);
+
+    expect(tree).toHaveLength(1);
+    const systemForLife = tree[0]?.children.find(child => child.name === 'SystemForLife');
+    expect(systemForLife?.children.map(child => child.path)).toEqual([
+      '/ws/blueprints/test/systemforlife/new-web-app-components.yaml',
+    ]);
+  });
 });
 
 function system(
@@ -239,5 +297,18 @@ describe('findScopedSystemNode', () => {
 
   it('matches the canvas path with or without a trailing slash', () => {
     expect(findScopedSystemNode(roots, { path: '/bp/app.yaml/' })).toBe(app);
+  });
+
+  it('prefers the node matching scope.path when two diagrams share an entityRef', () => {
+    const first = system('/bp/new-web-app-components.yaml', 'test/new-web-app');
+    const second = system('/bp/systemforlife/new-web-app-components.yaml', 'test/new-web-app');
+    const duplicateRoots = [system('/bp/context.yaml', 'test', [first, second])];
+
+    expect(
+      findScopedSystemNode(duplicateRoots, {
+        path: '/bp/systemforlife/new-web-app-components.yaml',
+        entityRef: 'test/new-web-app',
+      })
+    ).toBe(second);
   });
 });
