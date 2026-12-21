@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import type { BlueprintFileNode } from '../features/editorPreview/filesTree';
 
@@ -31,8 +31,10 @@ vi.mock('vscode', () => {
     Uri: {
       file: (fsPath: string) => ({ fsPath }),
     },
+    FileType: { File: 1, Directory: 2 },
     workspace: {
       isTrusted: true,
+      workspaceFolders: [{ uri: { fsPath: '/ws' } }],
       getConfiguration: () => ({
         get: (_key: string, fallback: string) => fallback,
       }),
@@ -40,6 +42,23 @@ vi.mock('vscode', () => {
         { fsPath: '/ws/.archlens/blueprints/superamazingtest.yaml' },
         { fsPath: '/ws/.archlens/blueprints/archlens/app/adapters-components.yaml' },
       ]),
+      fs: {
+        readDirectory: vi.fn(async (uri: { fsPath: string }) => {
+          if (uri.fsPath === '/ws/.archlens/blueprints') {
+            return [
+              ['superamazingtest.yaml', 1],
+              ['archlens', 2],
+            ];
+          }
+          if (uri.fsPath === '/ws/.archlens/blueprints/archlens') {
+            return [['app', 2]];
+          }
+          if (uri.fsPath === '/ws/.archlens/blueprints/archlens/app') {
+            return [['adapters-components.yaml', 1]];
+          }
+          throw new Error(`missing ${uri.fsPath}`);
+        }),
+      },
       asRelativePath: (uri: { fsPath: string }) => uri.fsPath,
     },
   };
@@ -56,6 +75,24 @@ function file(name: string): BlueprintFileNode {
 }
 
 describe('FilesTreeProvider', () => {
+  afterEach(() => {
+    vi.mocked(vscode.workspace.fs.readDirectory).mockImplementation(async uri => {
+      if (uri.fsPath === '/ws/.archlens/blueprints') {
+        return [
+          ['superamazingtest.yaml', vscode.FileType.File],
+          ['archlens', vscode.FileType.Directory],
+        ];
+      }
+      if (uri.fsPath === '/ws/.archlens/blueprints/archlens') {
+        return [['app', vscode.FileType.Directory]];
+      }
+      if (uri.fsPath === '/ws/.archlens/blueprints/archlens/app') {
+        return [['adapters-components.yaml', vscode.FileType.File]];
+      }
+      throw new Error(`missing ${uri.fsPath}`);
+    });
+  });
+
   it('opens the architecture map', () => {
     const provider = new FilesTreeProvider();
 
@@ -63,6 +100,54 @@ describe('FilesTreeProvider', () => {
       command: 'archlens.openFilesMap',
       title: 'Open architecture map',
     });
+  });
+
+  it('lists workspace blueprint YAML while workspace search is still running', async () => {
+    vi.mocked(vscode.workspace.findFiles).mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          setTimeout(
+            () =>
+              resolve([
+                vscode.Uri.file('/ws/.archlens/blueprints/superamazingtest.yaml'),
+                vscode.Uri.file('/ws/.archlens/blueprints/archlens/app/adapters-components.yaml'),
+              ]),
+            1500
+          );
+        })
+    );
+    const provider = new FilesTreeProvider();
+    const started = Date.now();
+
+    const children = await provider.getChildren();
+
+    expect(Date.now() - started).toBeLessThan(400);
+    expect(children).toEqual([
+      {
+        kind: 'folder',
+        path: '/ws/.archlens/blueprints/archlens',
+        name: 'archlens',
+        children: [
+          {
+            kind: 'folder',
+            path: '/ws/.archlens/blueprints/archlens/app',
+            name: 'app',
+            children: [
+              {
+                kind: 'file',
+                path: '/ws/.archlens/blueprints/archlens/app/adapters-components.yaml',
+                name: 'adapters-components.yaml',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        kind: 'file',
+        path: '/ws/.archlens/blueprints/superamazingtest.yaml',
+        name: 'superamazingtest.yaml',
+      },
+    ]);
   });
 
   it('lists workspace blueprint YAML as the blueprints folder tree', async () => {
@@ -97,9 +182,14 @@ describe('FilesTreeProvider', () => {
   });
 
   it('keeps the system folder in Files when every YAML sits inside it', async () => {
-    vi.mocked(vscode.workspace.findFiles).mockResolvedValueOnce([
-      vscode.Uri.file('/ws/.archlens/blueprints/archlens/context.yaml'),
-    ]);
+    vi.mocked(vscode.workspace.fs.readDirectory).mockImplementation(async uri => {
+      if (uri.fsPath === '/ws/.archlens/blueprints')
+        return [['archlens', vscode.FileType.Directory]];
+      if (uri.fsPath === '/ws/.archlens/blueprints/archlens') {
+        return [['context.yaml', vscode.FileType.File]];
+      }
+      throw new Error(`missing ${uri.fsPath}`);
+    });
     const provider = new FilesTreeProvider();
 
     await expect(provider.getChildren()).resolves.toEqual([

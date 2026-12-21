@@ -260,23 +260,23 @@ describe('restoreEmptyWorkspaceDraft', () => {
 
   it('rehydrates a nested create-zoom when the URL is the grandchild diagram', async () => {
     const childRef = 'super-amazing/software-system-1204';
-    const codeRef = `${childRef}/handler`;
-    const codeZoomPath = 'handler-code.yaml';
+    const grandchildRef = `${childRef}/handler`;
+    const grandchildZoomPath = 'handler-components.yaml';
     const { restored, loadWorkingSchema } = await restoreDraft({
-      expectedEntityRef: codeRef,
+      expectedEntityRef: grandchildRef,
       session: namedSession,
       schema: draftSchema('Super amazing', 'super-amazing', childRef),
       child: {
         filePath: childZoomPath,
-        schema: draftSchema('API Components', childRef, codeRef, {
+        schema: draftSchema('API Components', childRef, grandchildRef, {
           level: 'component',
           nodeName: 'Handler',
         }),
       },
       grandchild: {
-        filePath: codeZoomPath,
-        schema: draftSchema('Handler Code', codeRef, `${codeRef}/run`, {
-          level: 'code',
+        filePath: grandchildZoomPath,
+        schema: draftSchema('Handler Components', grandchildRef, `${grandchildRef}/run`, {
+          level: 'component',
           nodeName: 'run',
         }),
       },
@@ -292,28 +292,28 @@ describe('restoreEmptyWorkspaceDraft', () => {
     );
     expect(loadWorkingSchema).toHaveBeenCalledWith(
       expect.objectContaining({
-        filePath: codeZoomPath,
-        systemName: 'Handler Code',
-        systemEntityRef: codeRef,
-        systemLevel: 'code',
+        filePath: grandchildZoomPath,
+        systemName: 'Handler Components',
+        systemEntityRef: grandchildRef,
+        systemLevel: 'component',
       })
     );
     const state = useBlueprintStore.getState();
-    expect(state.currentFilePath).toBe(codeZoomPath);
-    expect(state.schema.entityRef).toBe(codeRef);
-    expect(state.schema.level).toBe('code');
+    expect(state.currentFilePath).toBe(grandchildZoomPath);
+    expect(state.schema.entityRef).toBe(grandchildRef);
+    expect(state.schema.level).toBe('component');
     expect(state.schema.nodes.map(node => node.name)).toEqual(['run']);
     expect(state.loadedSystems.map(system => system.path).sort()).toEqual([
       childZoomPath,
-      codeZoomPath,
+      grandchildZoomPath,
       namedSession.filePath,
     ]);
     expect(state.workspaceCatalog).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: codeZoomPath,
-          entityRef: codeRef,
-          level: 'code',
+          path: grandchildZoomPath,
+          entityRef: grandchildRef,
+          level: 'component',
         }),
       ])
     );
@@ -322,7 +322,7 @@ describe('restoreEmptyWorkspaceDraft', () => {
   it('keeps a node URL on the create-zoom child instead of inventing an empty grandchild', async () => {
     const childRef = 'super-amazing/software-system-1204';
     const nodeRef = `${childRef}/handler`;
-    const codeZoomPath = 'handler-code.yaml';
+    const grandchildZoomPath = 'handler-components.yaml';
     const { restored } = await restoreDraft({
       expectedEntityRef: nodeRef,
       session: namedSession,
@@ -334,7 +334,7 @@ describe('restoreEmptyWorkspaceDraft', () => {
           nodeName: 'Handler',
         }),
       },
-      grandchild: { filePath: codeZoomPath, schema: null },
+      grandchild: { filePath: grandchildZoomPath, schema: null },
     });
 
     expect(restored).toBe(true);
@@ -365,40 +365,40 @@ describe('restoreEmptyWorkspaceDraft', () => {
 
   it('rehydrates an empty nested create-zoom when that diagram was saved', async () => {
     const childRef = 'super-amazing/software-system-1204';
-    const codeRef = `${childRef}/handler`;
-    const codeZoomPath = 'handler-code.yaml';
+    const grandchildRef = `${childRef}/handler`;
+    const grandchildZoomPath = 'handler-components.yaml';
     const { restored } = await restoreDraft({
-      expectedEntityRef: codeRef,
+      expectedEntityRef: grandchildRef,
       session: namedSession,
       schema: draftSchema('Super amazing', 'super-amazing', childRef),
       child: {
         filePath: childZoomPath,
-        schema: draftSchema('API Components', childRef, codeRef, {
+        schema: draftSchema('API Components', childRef, grandchildRef, {
           level: 'component',
           nodeName: 'Handler',
         }),
       },
-      grandchild: { filePath: codeZoomPath, schema: null },
-      persistedPaths: [codeZoomPath],
+      grandchild: { filePath: grandchildZoomPath, schema: null },
+      persistedPaths: [grandchildZoomPath],
     });
 
     expect(restored).toBe(true);
     const state = useBlueprintStore.getState();
-    expect(state.currentFilePath).toBe(codeZoomPath);
-    expect(state.schema.entityRef).toBe(codeRef);
-    expect(state.schema.level).toBe('code');
+    expect(state.currentFilePath).toBe(grandchildZoomPath);
+    expect(state.schema.entityRef).toBe(grandchildRef);
+    expect(state.schema.level).toBe('component');
     expect(state.schema.nodes).toEqual([]);
     expect(state.loadedSystems.map(system => system.path).sort()).toEqual([
       childZoomPath,
-      codeZoomPath,
+      grandchildZoomPath,
       namedSession.filePath,
     ]);
     expect(state.workspaceCatalog).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: codeZoomPath,
-          entityRef: codeRef,
-          level: 'code',
+          path: grandchildZoomPath,
+          entityRef: grandchildRef,
+          level: 'component',
         }),
       ])
     );

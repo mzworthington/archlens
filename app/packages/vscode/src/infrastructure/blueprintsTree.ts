@@ -21,8 +21,38 @@ export async function findBlueprintUris(_storageUri?: vscode.Uri): Promise<vscod
     .getConfiguration('archlens')
     .get('blueprintsFolder', DEFAULT_BLUEPRINTS_FOLDER);
   const folder = safeBlueprintsFolder(configured);
-  const workspaceUris = await vscode.workspace.findFiles(`${folder}/**/*.{yaml,yml}`);
-  return [...workspaceUris].sort((a, b) => a.fsPath.localeCompare(b.fsPath));
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  const paths: string[] = [];
+  for (const workspaceFolder of folders) {
+    paths.push(...(await collectBlueprintYaml(path.join(workspaceFolder.uri.fsPath, folder))));
+  }
+  return paths
+    .sort((left, right) => left.localeCompare(right))
+    .map(filePath => vscode.Uri.file(filePath));
+}
+
+async function collectBlueprintYaml(directory: string): Promise<string[]> {
+  let entries: readonly [string, vscode.FileType][];
+  try {
+    entries = await vscode.workspace.fs.readDirectory(vscode.Uri.file(directory));
+  } catch {
+    return [];
+  }
+  const yamlPaths: string[] = [];
+  for (const [name, type] of entries) {
+    const childPath = path.join(directory, name);
+    if ((type & vscode.FileType.Directory) !== 0) {
+      yamlPaths.push(...(await collectBlueprintYaml(childPath)));
+      continue;
+    }
+    if (
+      (type & vscode.FileType.File) !== 0 &&
+      (childPath.endsWith('.yaml') || childPath.endsWith('.yml'))
+    ) {
+      yamlPaths.push(childPath);
+    }
+  }
+  return yamlPaths;
 }
 
 function traceLensDescription(node: SystemTreeNode): string | undefined {

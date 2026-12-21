@@ -50,4 +50,27 @@ describe('buildChildZoomDiagram', () => {
 
     expect(zoom?.path).toBe('blueprints/billing/billing-service-components.yaml');
   });
+
+  it('keeps a child of a component diagram at component level', () => {
+    const zoom = buildChildZoomDiagram({
+      nodeEntityRef: 'billing/api/handler',
+      nodeName: 'Handler',
+      parentLevel: 'component',
+      version: 'https://archlens.dev/schemas/v4/blueprint.schema.json',
+      parentPath: 'blueprints/billing/api-components.yaml',
+      existingPaths: ['blueprints/billing/api-components.yaml'],
+    });
+
+    expect(zoom).toEqual({
+      path: 'blueprints/billing/handler-components.yaml',
+      schema: {
+        entityRef: 'billing/api/handler',
+        name: 'Handler Components',
+        version: 'https://archlens.dev/schemas/v4/blueprint.schema.json',
+        level: 'component',
+        nodes: [],
+        dependencies: [],
+      },
+    });
+  });
 });

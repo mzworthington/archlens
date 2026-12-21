@@ -1,6 +1,6 @@
 import React from 'react';
 import type { NodeType } from '@archlens/core';
-import { NODE_TYPES } from './nodeTypes';
+import { CREATABLE_NODE_TYPES } from './nodeTypes';
 
 interface ComponentCatalogProps {
   onAddNode: (type: NodeType) => void;
@@ -21,7 +21,7 @@ export const ComponentCatalog: React.FC<ComponentCatalogProps> = ({ onAddNode })
         Drag components to the canvas or click to add them:
       </p>
       <div className="grid grid-cols-2 gap-2">
-        {NODE_TYPES.map(nt => {
+        {CREATABLE_NODE_TYPES.map(nt => {
           const Icon = nt.icon;
           return (
             <button

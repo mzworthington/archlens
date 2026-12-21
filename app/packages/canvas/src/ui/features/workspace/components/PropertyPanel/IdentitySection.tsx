@@ -1,6 +1,6 @@
 import React from 'react';
 import type { SystemNode, SystemSchema, C4Level } from '@archlens/core';
-import { NODE_TYPES } from './nodeTypes';
+import { CREATABLE_NODE_TYPES, NODE_TYPES } from './nodeTypes';
 import { CopyableField } from './CopyableField';
 
 interface IdentitySectionProps {
@@ -61,7 +61,7 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
         className="w-full bg-slate-950/60 border border-slate-800 focus:border-brand-500 focus:shadow-[0_0_10px_rgba(139,92,246,0.15)] rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none transition duration-200 cursor-pointer"
       >
         {isNode
-          ? NODE_TYPES.map(nt => (
+          ? (selectedNode?.type === 'code-module' ? NODE_TYPES : CREATABLE_NODE_TYPES).map(nt => (
               <option key={nt.type} value={nt.type}>
                 {nt.label}
               </option>
@@ -71,7 +71,9 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
                 { type: 'context' as C4Level, label: 'System Context' },
                 { type: 'container' as C4Level, label: 'Container Level' },
                 { type: 'component' as C4Level, label: 'Component Level' },
-                { type: 'code' as C4Level, label: 'Code Level' },
+                ...(schema.level === 'code'
+                  ? [{ type: 'code' as C4Level, label: 'Code Level' }]
+                  : []),
               ] as const
             ).map(opt => (
               <option key={opt.type} value={opt.type}>

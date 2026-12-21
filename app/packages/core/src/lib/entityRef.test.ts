@@ -133,6 +133,17 @@ describe('entityRef Rules', () => {
       ).toEqual(['context', 'container', 'component']);
     });
 
+    it('keeps nested component ancestors at component level', () => {
+      expect(
+        buildBreadcrumbSegments({
+          entityRef: 'backstage/packages/core/handler/run',
+          currentName: 'Run',
+          currentPath: 'run-components.yaml',
+          currentLevel: 'component',
+        }).map(seg => seg.level)
+      ).toEqual(['context', 'container', 'component', 'component', 'component']);
+    });
+
     it('appends a zoom preview segment when provided', () => {
       const segments = buildBreadcrumbSegments({
         entityRef: 'blueprint',
@@ -157,7 +168,8 @@ describe('entityRef Rules', () => {
     it('maps each C4 level to the next', () => {
       expect(NEXT_C4_LEVEL.context).toBe('container');
       expect(NEXT_C4_LEVEL.container).toBe('component');
-      expect(NEXT_C4_LEVEL.component).toBe('code');
+      expect(NEXT_C4_LEVEL.component).toBe('component');
+      expect(NEXT_C4_LEVEL.code).toBe('component');
     });
   });
 

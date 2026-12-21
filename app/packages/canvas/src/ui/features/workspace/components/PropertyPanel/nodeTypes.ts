@@ -37,3 +37,5 @@ export const NODE_TYPES: { type: NodeType; label: string; icon: LucideIcon }[] =
   { type: 'interface', label: 'Interface', icon: Code },
   { type: 'group', label: 'Group / Boundary', icon: BoxSelect },
 ];
+
+export const CREATABLE_NODE_TYPES = NODE_TYPES.filter(entry => entry.type !== 'code-module');

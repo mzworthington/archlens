@@ -512,6 +512,57 @@ dependencies: []
     });
   });
 
+  it('keeps canvas edits on the nested blueprint after the map refreshes', async () => {
+    const messages = installPreviewHost() as { type?: string; yaml?: string; path?: string }[];
+    const nestedPath = '/repo/.archlens/blueprints/test/context.yaml';
+    const nested = `
+version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  entityRef: test
+  name: test
+nodes: []
+dependencies: []
+`;
+    render(
+      <CanvasPreview yaml={nested} authoring blueprints={[{ name: nestedPath, content: nested }]} />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    const refreshed = nested.replace(
+      'nodes: []',
+      `nodes:
+  - entityRef: test/api
+    type: microservice
+    name: API`
+    );
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          type: 'show',
+          yaml: refreshed,
+          blueprints: [{ name: nestedPath, content: refreshed }],
+        },
+        origin: window.location.origin,
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('nodes-count')).toHaveTextContent('1');
+    });
+
+    act(() => {
+      useBlueprintStore.getState().addNode('person');
+    });
+
+    await waitFor(() => {
+      expect(messages.some(message => message.type === 'sync')).toBe(true);
+    });
+    const syncs = messages.filter(message => message.type === 'sync');
+    expect(syncs.length).toBeGreaterThan(0);
+    expect(syncs.every(message => message.path === nestedPath)).toBe(true);
+    expect(syncs.some(message => message.path === 'test.yaml')).toBe(false);
+  });
+
   it('writes a Create zoom child into the workspace', async () => {
     const messages = installPreviewHost();
     render(

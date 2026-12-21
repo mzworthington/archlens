@@ -93,9 +93,9 @@ async function loadCreateZoomChild(
 }
 
 /**
- * Blank canvases start at container, so a code URL is two create-zooms down
- * (component, then code). Stop when the URL is that diagram. A deeper ref
- * with no saved zoom is a node on the current diagram, not another canvas.
+ * Blank canvases start at container. Nested create-zooms stay at component
+ * from the component level down. Stop when the URL is that diagram. A deeper
+ * ref with no saved zoom is a node on the current diagram, not another canvas.
  */
 async function loadCreateZoomChain(
   parent: SystemSchema,
@@ -108,7 +108,7 @@ async function loadCreateZoomChain(
   let current = parent;
   let currentPath = parentPath;
 
-  while (current.level !== 'code') {
+  while (true) {
     const child = await loadCreateZoomChild(
       current,
       currentPath,

@@ -289,8 +289,7 @@ export function entityRefParentPrefix(
 function depthToC4Level(depth: number): C4Level {
   if (depth <= 1) return 'context';
   if (depth === 2) return 'container';
-  if (depth === 3) return 'component';
-  return 'code';
+  return 'component';
 }
 
 export function buildBreadcrumbSegments(args: {
@@ -341,6 +340,6 @@ export function buildBreadcrumbSegments(args: {
 export const NEXT_C4_LEVEL: Record<C4Level, C4Level> = {
   context: 'container',
   container: 'component',
-  component: 'code',
-  code: 'code',
+  component: 'component',
+  code: 'component',
 };

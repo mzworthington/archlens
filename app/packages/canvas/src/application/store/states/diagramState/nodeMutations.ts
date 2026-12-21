@@ -50,6 +50,8 @@ export function addNodeMutation(
   type: NodeType,
   position?: { x: number; y: number }
 ): void {
+  if (type === 'code-module') return;
+
   const entityRef = `${type}-${Date.now().toString().slice(-4)}`;
   const name = `New ${type
     .split('-')

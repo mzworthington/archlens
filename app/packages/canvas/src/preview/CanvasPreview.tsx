@@ -73,6 +73,32 @@ function applyPreviewTheme(theme: string): void {
   document.documentElement.dataset.theme = mode === 'dark' || followsSystem ? 'blueprint' : 'light';
 }
 
+function catalogPathForYaml(
+  yaml: string,
+  blueprints: readonly PreviewBlueprint[]
+): string | undefined {
+  try {
+    const schema = parseSchemaFromYaml(yaml);
+    const matches = blueprints.flatMap(file => {
+      try {
+        const fileSchema = parseSchemaFromYaml(file.content);
+        if (fileSchema.entityRef === schema.entityRef && fileSchema.level === schema.level) {
+          return [{ path: file.name, content: file.content }];
+        }
+        return [];
+      } catch {
+        return [];
+      }
+    });
+    const sameContent = matches.find(file => file.content === yaml);
+    if (sameContent) return sameContent.path;
+    const nested = matches.find(file => file.path.includes('/'));
+    return nested?.path ?? matches[0]?.path;
+  } catch {
+    return undefined;
+  }
+}
+
 function extensionHost(): WebviewHost | undefined {
   const host = window as Window & {
     acquireVsCodeApi?: () => WebviewHost;
@@ -166,10 +192,11 @@ export function CanvasPreview({
 
   if (seenRef.current !== yaml) {
     seenRef.current = yaml;
-    useBlueprintStore.getState().importYaml(yaml);
+    const openPath = authoring ? catalogPathForYaml(yaml, blueprints) : undefined;
     useBlueprintStore.setState({
       isStartupOpen: false,
       isWorkspaceOpen: true,
+      ...(openPath ? { currentFilePath: openPath } : {}),
       ...(authoring
         ? {
             leftCollapsed: false,
@@ -179,6 +206,7 @@ export function CanvasPreview({
           }
         : {}),
     });
+    useBlueprintStore.getState().importYaml(yaml);
     if (pendingFocusEntityRef.current) {
       const target = pendingFocusEntityRef.current;
       pendingFocusEntityRef.current = null;
@@ -414,9 +442,8 @@ export function CanvasPreview({
     }[] = [];
     try {
       const schema = parseSchemaFromYaml(yaml);
-      const match = catalogSources.find(
-        file => file.schema.entityRef === schema.entityRef && file.schema.level === schema.level
-      );
+      const matchedPath = catalogPathForYaml(yaml, blueprints);
+      const match = catalogSources.find(file => file.path === matchedPath);
       active = match ? [match] : [{ path: 'active.yaml', name: schema.name || 'active', schema }];
     } catch {
       active = [];

@@ -12,6 +12,8 @@ export function importSchemaContent(
     loadedSystems: LoadedSystem[];
     initSchema: (schema: SystemSchema) => void;
     logger: { error: (message: string, err: unknown) => void };
+    isWorkspaceOpen: boolean;
+    currentFilePath: string;
   },
   schema: SystemSchema,
   formatLabel: 'YAML' | 'JSON'
@@ -19,7 +21,9 @@ export function importSchemaContent(
   try {
     set({ lastError: null });
     const name = schema.name || 'imported_schema';
-    const path = `${name.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}.yaml`;
+    const importedPath = `${name.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}.yaml`;
+    const path =
+      get().isWorkspaceOpen && get().currentFilePath ? get().currentFilePath : importedPath;
 
     const existingIndex = get().loadedSystems.findIndex(s => s.path === path);
     const newLoadedSystems = [...get().loadedSystems];

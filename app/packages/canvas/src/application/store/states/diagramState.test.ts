@@ -63,6 +63,15 @@ describe('diagramState Actions & State Management', () => {
     expect(updatedState.yamlCode).toContain('type: relational-database');
   });
 
+  it('does not add a code-module node', () => {
+    const store = useBlueprintStore.getState();
+    store.addNode('code-module' as NodeType);
+
+    const updatedState = useBlueprintStore.getState();
+    expect(updatedState.nodes).toHaveLength(2);
+    expect(updatedState.schema.nodes.some(node => node.type === 'code-module')).toBe(false);
+  });
+
   it('should delete a node and clean up referencing edges', () => {
     const store = useBlueprintStore.getState();
     store.deleteNode('nodeB');

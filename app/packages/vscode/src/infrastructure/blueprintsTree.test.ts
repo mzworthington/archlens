@@ -26,7 +26,39 @@ vi.mock('vscode', () => {
     Uri: {
       file: (fsPath: string) => ({ fsPath }),
     },
+    FileType: { File: 1, Directory: 2 },
     workspace: {
+      isTrusted: true,
+      workspaceFolders: [{ uri: { fsPath: '/ws' } }],
+      getConfiguration: () => ({
+        get: (_key: string, fallback: string) => fallback,
+      }),
+      findFiles: vi.fn(
+        () =>
+          new Promise(resolve => {
+            setTimeout(
+              () => resolve([{ fsPath: '/ws/.archlens/blueprints/checkout/context.yaml' }]),
+              1500
+            );
+          })
+      ),
+      fs: {
+        readDirectory: vi.fn(async (uri: { fsPath: string }) => {
+          if (uri.fsPath === '/ws/.archlens/blueprints') return [['checkout', 2]];
+          if (uri.fsPath === '/ws/.archlens/blueprints/checkout') return [['context.yaml', 1]];
+          throw new Error(`missing ${uri.fsPath}`);
+        }),
+        readFile: vi.fn(async () =>
+          new TextEncoder().encode(`version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Checkout
+  entityRef: checkout
+nodes: []
+dependencies: []
+`)
+        ),
+      },
       asRelativePath: (uri: { fsPath: string }) => uri.fsPath,
     },
   };
@@ -46,6 +78,16 @@ function node(level: SystemTreeNode['level'], name: string): SystemTreeNode {
 }
 
 describe('SystemsTreeProvider', () => {
+  it('lists systems while workspace search is still running', async () => {
+    const provider = new SystemsTreeProvider();
+    const started = Date.now();
+
+    const roots = await provider.getChildren();
+
+    expect(Date.now() - started).toBeLessThan(400);
+    expect(roots.map(node => node.name)).toEqual(['Checkout']);
+  });
+
   it('labels a blueprint by name without a C4 level suffix', () => {
     const provider = new SystemsTreeProvider();
 

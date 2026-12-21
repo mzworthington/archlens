@@ -116,6 +116,25 @@ describe('PropertyPanel UI Component', () => {
     expect(useBlueprintStore.getState().schema.level).toBe('context');
   });
 
+  it('does not offer Code Level when changing a diagram C4 level', () => {
+    render(<PropertyPanel />);
+
+    const select = screen.getByLabelText(/C4 Level/i);
+    expect(select).toHaveValue('container');
+    expect(screen.queryByRole('option', { name: /code level/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /component level/i })).toBeInTheDocument();
+  });
+
+  it('does not offer Code Module when changing a node type', () => {
+    useBlueprintStore.setState({ selectedNodeId: 'gateway-api' });
+    render(<PropertyPanel />);
+
+    const select = screen.getByLabelText(/^Type$/i);
+    expect(select).toHaveValue('rest-api');
+    expect(screen.queryByRole('option', { name: /code module/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^Component$/i })).toBeInTheDocument();
+  });
+
   it('should render read-only Diagram entityRef from workspaceName or schema.name', () => {
     useBlueprintStore.setState({ workspaceName: 'Awesome Cloud Workspace' });
     render(<PropertyPanel />);
