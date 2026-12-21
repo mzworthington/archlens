@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { execFile as execFileCb } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -97,7 +97,7 @@ async function installFileAtomically(source: string, target: string, mode?: numb
   const targetDir = path.dirname(target);
   const staged = path.join(
     targetDir,
-    `.${path.basename(target)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+    `.${path.basename(target)}.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`
   );
   try {
     await fsp.copyFile(source, staged);

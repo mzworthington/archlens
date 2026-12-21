@@ -81,12 +81,20 @@ function sortTree(nodes: Array<BlueprintFileNode | MutableFolder>): BlueprintTre
   return [...folders, ...files];
 }
 
+function trimBoundarySlashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 47) start += 1;
+  while (end > start && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(start, end);
+}
+
 function folderRoot(
   files: readonly { readonly path: string }[],
   blueprintsFolder?: string
 ): string | undefined {
   if (!blueprintsFolder) return undefined;
-  const folder = normalizePath(blueprintsFolder).replace(/^\/+|\/+$/g, '');
+  const folder = trimBoundarySlashes(normalizePath(blueprintsFolder));
   if (!folder) return undefined;
   const needle = `/${folder}/`;
   for (const file of files) {

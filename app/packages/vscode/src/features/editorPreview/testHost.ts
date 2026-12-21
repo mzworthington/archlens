@@ -1,4 +1,5 @@
 import type { SystemSchema } from '@archlens/core';
+import { normalizeEditorPath } from './copyConstants';
 import { REVIEW_TITLE } from './domain';
 import type { BlueprintDocument } from './domain';
 import type {
@@ -135,7 +136,7 @@ export function host(input: {
     },
     listBlueprintFiles: async folderPath => {
       calls.push(`list:${folderPath}`);
-      const root = folderPath.replaceAll('\\', '/').replace(/\/+$/, '');
+      const root = normalizeEditorPath(folderPath);
       return files.filter(file => file.path.replaceAll('\\', '/').startsWith(`${root}/`));
     },
     blueprintsFolder: () => 'blueprints',
@@ -182,11 +183,9 @@ export function host(input: {
         : undefined,
     hasGitHistory: async root => {
       calls.push(`git:${root}`);
-      const normalized = root.replaceAll('\\', '/').replace(/\/+$/, '');
+      const normalized = normalizeEditorPath(root);
       if (input.gitRoots) {
-        return input.gitRoots.some(
-          repo => repo.replaceAll('\\', '/').replace(/\/+$/, '') === normalized
-        );
+        return input.gitRoots.some(repo => normalizeEditorPath(repo) === normalized);
       }
       return input.git ?? false;
     },

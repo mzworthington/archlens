@@ -322,11 +322,18 @@ export function editor(input: {
   };
 }
 
+function trimTrailingSlashes(value: string): string {
+  const normalized = value.replaceAll('\\', '/');
+  let end = normalized.length;
+  while (end > 0 && normalized.charCodeAt(end - 1) === 47) end -= 1;
+  return normalized.slice(0, end);
+}
+
 function directoryEntries(
   directory: string,
   files: readonly { path: string }[]
 ): [string, number][] {
-  const root = directory.replace(/\\/g, '/').replace(/\/+$/, '');
+  const root = trimTrailingSlashes(directory);
   const prefix = `${root}/`;
   const entries = new Map<string, number>();
   for (const file of files) {
@@ -345,7 +352,7 @@ function matchesBlueprintSearch(
   filePath: string,
   search: { base: string; pattern: string }
 ): boolean {
-  const base = search.base.replace(/\\/g, '/').replace(/\/+$/, '');
+  const base = trimTrailingSlashes(search.base);
   const file = filePath.replace(/\\/g, '/');
   const prefix = `${base}/`;
   if (!file.startsWith(prefix)) return false;

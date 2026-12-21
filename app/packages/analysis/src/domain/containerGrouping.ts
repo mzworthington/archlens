@@ -65,14 +65,17 @@ function isDeniedIdentity(name: string): boolean {
   return LAYOUT_IDENTITY_DENYLIST.has(name.toLowerCase());
 }
 
+function trimBoundarySlashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 47) start += 1;
+  while (end > start && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(start, end);
+}
+
 function resolveWorkspaceRoots(configuredRoots?: readonly string[]): Set<string> {
   const singleSegmentRoots = (configuredRoots ?? [])
-    .map(root =>
-      root
-        .replace(/\\/g, '/')
-        .replace(/^\/+|\/+$/g, '')
-        .toLowerCase()
-    )
+    .map(root => trimBoundarySlashes(root.replaceAll('\\', '/')).toLowerCase())
     .filter(root => root.length > 0 && !root.includes('/'));
 
   const effectiveRoots =

@@ -47,8 +47,8 @@ export async function listBlueprintFiles<Uri extends FileUri>(
 }
 
 function blueprintWalkRoot(folderPath: string, blueprintsFolder: string): string {
-  const normalized = folderPath.replaceAll('\\', '/').replace(/\/+$/, '');
-  const folder = blueprintsFolder.replaceAll('\\', '/').replace(/\/+$/, '');
+  const normalized = normalizeEditorPath(folderPath);
+  const folder = normalizeEditorPath(blueprintsFolder);
   if (normalized === folder || normalized.endsWith(`/${folder}`)) return folderPath;
   return path.join(folderPath, blueprintsFolder);
 }
