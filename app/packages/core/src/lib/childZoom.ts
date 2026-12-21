@@ -1,5 +1,6 @@
 import type { C4Level, SystemSchema } from '../models/schema';
 import { NEXT_C4_LEVEL } from './entityRef';
+import { slugify } from './slug';
 
 export type ChildZoomRequest = {
   nodeEntityRef: string;
@@ -63,11 +64,12 @@ export function buildChildZoomDiagram(request: ChildZoomRequest): ChildZoomDiagr
   const level = NEXT_C4_LEVEL[request.parentLevel];
   const leaf = nodeEntityRef.split('/').filter(Boolean).pop() || 'diagram';
   const label = request.nodeName.trim() || leaf;
+  const fileStem = slugify(label).replace(/_/g, '-') || leaf;
 
   return {
     path: uniqueSiblingPath(
       request.parentPath,
-      `${leaf}-${FILE_SUFFIX[level]}.yaml`,
+      `${fileStem}-${FILE_SUFFIX[level]}.yaml`,
       request.existingPaths
     ),
     schema: {

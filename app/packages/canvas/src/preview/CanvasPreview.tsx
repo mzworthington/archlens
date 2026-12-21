@@ -211,7 +211,11 @@ export function CanvasPreview({
       if (state.yamlCode === previous) return;
       previous = state.yamlCode;
       if (state.yamlCode.trim().length === 0) return;
-      extensionHost()?.postMessage({ type: 'sync', yaml: state.yamlCode });
+      extensionHost()?.postMessage({
+        type: 'sync',
+        yaml: state.yamlCode,
+        path: state.currentFilePath,
+      });
     });
   }, [authoring, surface]);
 

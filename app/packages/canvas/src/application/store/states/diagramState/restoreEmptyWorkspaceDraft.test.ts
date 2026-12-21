@@ -17,7 +17,7 @@ const namedSession = {
   placement: 'file' as const,
 };
 
-const childZoomPath = 'software-system-1204-components.yaml';
+const childZoomPath = 'api-components.yaml';
 
 function draftSchema(
   name: string,
@@ -304,8 +304,8 @@ describe('restoreEmptyWorkspaceDraft', () => {
     expect(state.schema.level).toBe('code');
     expect(state.schema.nodes.map(node => node.name)).toEqual(['run']);
     expect(state.loadedSystems.map(system => system.path).sort()).toEqual([
-      codeZoomPath,
       childZoomPath,
+      codeZoomPath,
       namedSession.filePath,
     ]);
     expect(state.workspaceCatalog).toEqual(
@@ -389,8 +389,8 @@ describe('restoreEmptyWorkspaceDraft', () => {
     expect(state.schema.level).toBe('code');
     expect(state.schema.nodes).toEqual([]);
     expect(state.loadedSystems.map(system => system.path).sort()).toEqual([
-      codeZoomPath,
       childZoomPath,
+      codeZoomPath,
       namedSession.filePath,
     ]);
     expect(state.workspaceCatalog).toEqual(

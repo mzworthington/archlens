@@ -1,0 +1,1 @@
+export { showHotspots } from './handler';

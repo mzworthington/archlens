@@ -535,6 +535,28 @@ dependencies: []
     );
   });
 
+  it('does not sync a Create zoom child onto the open parent blueprint', async () => {
+    const messages = installPreviewHost() as { type?: string; yaml?: string; path?: string }[];
+    render(
+      <CanvasPreview
+        yaml={blueprint}
+        authoring
+        blueprints={[{ name: '/repo/blueprints/billing.yaml', content: blueprint }]}
+      />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    await act(async () => {
+      await useBlueprintStore.getState().createChildZoom('billing/billing-service');
+    });
+
+    const childSyncs = messages.filter(
+      message => message.type === 'sync' && message.yaml?.includes('billing/billing-service')
+    );
+    expect(childSyncs.length).toBeGreaterThan(0);
+    expect(childSyncs.every(message => message.path?.includes('billing-service'))).toBe(true);
+  });
+
   it('tells the extension which canvas node is selected', async () => {
     const messages = installPreviewHost() as { type?: string; entityRef?: string }[];
     render(<CanvasPreview yaml={blueprint} />);

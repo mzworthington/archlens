@@ -49,7 +49,7 @@ import {
   forgetBlueprintCatalog,
   onBlueprintDiskChange,
   reloadOpenArchitectureMap,
-} from './infrastructure/webviewPanelAdapter';
+} from './infrastructure/architectureMap';
 
 function vscodeApi(
   extensionUri: vscode.Uri,

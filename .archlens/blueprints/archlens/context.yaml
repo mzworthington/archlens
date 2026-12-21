@@ -1,74 +1,351 @@
-# yaml-language-server: $schema=../../schemas/v4/blueprint.schema.json
 version: https://archlens.dev/schemas/v4/blueprint.schema.json
 level: context
 metadata:
   entityRef: archlens
-  name: ArchLens
-  description: >-
-    Architecture modeling for product estates - architects declare context, contributors scan codebases and operators
-    publish corpora to object storage.
+  name: Archlens
 nodes:
   - entityRef: archlens
+    type: group
+    name: Archlens System
+    properties:
+      rootPath: ''
+      productId: archlens
+      contextOwnership: scan
+    forensics:
+      complexity: 35102
+      loc: 166236
+      sloc: 143136
+      churn: 4438
+      churn30: 749
+      churn365: 4438
+      churnByWeek:
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 93
+        - 71
+        - 350
+        - 828
+        - 177
+        - 18
+        - 37
+        - 812
+        - 349
+        - 115
+        - 24
+        - 46
+        - 0
+        - 10
+        - 11
+        - 48
+        - 327
+        - 291
+        - 82
+        - 40
+        - 38
+        - 230
+        - 364
+        - 77
+      hotspotScoreByWeek:
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 0
+        - 0.0006694965955385886
+        - 0.00039884903564001026
+        - 0.0004444317825702972
+        - 0.00044870516509501154
+        - 0.001073093833983837
+        - 0.0006267627702914447
+        - 0.0003846044272242956
+        - 0.0009187772428135949
+        - 0.0008048203754878778
+        - 0.0004985612945500129
+        - 0.0016096407509757556
+        - 0.0009971225891000257
+        - 1
+        - 0.0004985612945500129
+        - 0.001111079456425743
+        - 0.0003846044272242956
+        - 0.0005697843366285861
+        - 0.0007723743229854167
+        - 0.0007692088544485912
+        - 0.0008689211133585938
+        - 0.004187914874220108
+        - 0.0025127489245320646
+        - 0.0011058995988200285
+        - 0.0008689211133585938
+      authorCount: 3
+      topAuthorPercent: 0.9470482199188823
+      authors:
+        - email: matt@siliconpanda.com
+          commits: 4156
+        - email: cursoragent@cursor.com
+          commits: 271
+        - email: 226701856+posthog-eu[bot]@users.noreply.github.com
+          commits: 6
+        - email: 49699333+dependabot[bot]@users.noreply.github.com
+          commits: 5
+      hotspotScore: 0.0006612497169821223
+      classifications:
+        - knowledge-silo
+      coupledFiles:
+        - path: app/packages/analysis/src/parsing/languageNodeVisitors.ts
+          score: 1
+          sharedCommits: 5
+        - path: app/packages/analysis/src/parsing/treeSitterAstExtract.test.ts
+          score: 1
+          sharedCommits: 5
+        - path: app/packages/canvas/src/ui/features/workspace/workspaceSurfacePolicy.test.ts
+          score: 1
+          sharedCommits: 5
+        - path: app/packages/canvas/src/ui/features/workspace/workspaceSurfacePolicy.ts
+          score: 1
+          sharedCommits: 5
+        - path: app/packages/core/src/recommendations/forensicsRecommendations.ts
+          score: 1
+          sharedCommits: 6
+      sinceDays: 365
+      fileCount: 261
+      hotspotCount: 0
+      knowledgeSiloCount: 106
+  - entityRef: archlens/app
     type: software-system
-    name: ArchLens
+    name: App System
+    parentEntityRef: archlens
     properties:
-      contextOwnership: author
-      displayNameSource: explicit
-  - entityRef: archlens/architect
+      rootPath: app
+      productId: archlens
+      contextOwnership: scan
+    forensics:
+      complexity: 35102
+      loc: 166236
+      sloc: 143136
+      churn: 4438
+      churn30: 749
+      churn365: 4438
+      churnByWeek:
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 0
+        - 93
+        - 71
+        - 350
+        - 828
+        - 177
+        - 18
+        - 37
+        - 812
+        - 349
+        - 115
+        - 24
+        - 46
+        - 0
+        - 10
+        - 11
+        - 48
+        - 327
+        - 291
+        - 82
+        - 40
+        - 38
+        - 230
+        - 364
+        - 77
+      hotspotScoreByWeek:
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 1
+        - 0
+        - 0.0006694965955385886
+        - 0.00039884903564001026
+        - 0.0004444317825702972
+        - 0.00044870516509501154
+        - 0.001073093833983837
+        - 0.0006267627702914447
+        - 0.0003846044272242956
+        - 0.0009187772428135949
+        - 0.0008048203754878778
+        - 0.0004985612945500129
+        - 0.0016096407509757556
+        - 0.0009971225891000257
+        - 1
+        - 0.0004985612945500129
+        - 0.001111079456425743
+        - 0.0003846044272242956
+        - 0.0005697843366285861
+        - 0.0007723743229854167
+        - 0.0007692088544485912
+        - 0.0008689211133585938
+        - 0.004187914874220108
+        - 0.0025127489245320646
+        - 0.0011058995988200285
+        - 0.0008689211133585938
+      authorCount: 3
+      topAuthorPercent: 0.9470482199188823
+      authors:
+        - email: matt@siliconpanda.com
+          commits: 4156
+        - email: cursoragent@cursor.com
+          commits: 271
+        - email: 226701856+posthog-eu[bot]@users.noreply.github.com
+          commits: 6
+        - email: 49699333+dependabot[bot]@users.noreply.github.com
+          commits: 5
+      hotspotScore: 0.0006612497169821223
+      classifications:
+        - knowledge-silo
+      coupledFiles:
+        - path: app/packages/analysis/src/parsing/languageNodeVisitors.ts
+          score: 1
+          sharedCommits: 5
+        - path: app/packages/analysis/src/parsing/treeSitterAstExtract.test.ts
+          score: 1
+          sharedCommits: 5
+        - path: app/packages/canvas/src/ui/features/workspace/workspaceSurfacePolicy.test.ts
+          score: 1
+          sharedCommits: 5
+        - path: app/packages/canvas/src/ui/features/workspace/workspaceSurfacePolicy.ts
+          score: 1
+          sharedCommits: 5
+        - path: app/packages/core/src/recommendations/forensicsRecommendations.ts
+          score: 1
+          sharedCommits: 6
+      sinceDays: 365
+      fileCount: 261
+      hotspotCount: 0
+      knowledgeSiloCount: 106
+  - entityRef: archlens/user
     type: person
-    name: Architect
+    name: User
     properties:
-      role: product-persona
-      product: canvas
-      contextOwnership: author
-      displayNameSource: derived
-  - entityRef: archlens/contributor
-    type: person
-    name: Contributor
-    properties:
-      role: product-persona
-      product: cli
-      contextOwnership: author
-      displayNameSource: derived
-  - entityRef: archlens/operator
-    type: person
-    name: Operator
-    properties:
-      role: product-persona
-      product: catalog
-      contextOwnership: author
-      displayNameSource: derived
+      role: context-actor
+      contextOwnership: scan
   - entityRef: archlens/cloudflare
     type: software-system
-    name: Cloudflare Hosting
+    name: Cloudflare System
+    parentEntityRef: archlens
     properties:
-      role: infrastructure
-      serves: archlens
-      contextOwnership: author
-      displayNameSource: explicit
-  - entityRef: archlens/blueprint-catalog-r2
-    type: rest-api
-    name: Cloudflare R2 Catalog
+      rootPath: infra/cloudflare
+      productId: archlens
+      contextOwnership: scan
+  - entityRef: archlens/vendor-cloudflare
+    type: software-system
+    name: Cloudflare
     external: true
     properties:
       classification: third-party
-      vendor: Cloudflare R2
+      vendor: Cloudflare
+      vendorSlug: cloudflare
       contextOwnership: author
-      displayNameSource: explicit
 dependencies:
-  - from: archlens/architect
-    to: archlens
-    type: direct-call
-    description: Declare system context and review the landscape
-  - from: archlens/contributor
-    to: archlens
-    type: direct-call
-    description: Scan repositories and maintain BlueprintSpec
-  - from: archlens/operator
-    to: archlens
-    type: direct-call
-    description: Publish catalog fragments to object storage
   - from: archlens
-    to: archlens/blueprint-catalog-r2
+    to: archlens/vendor-cloudflare
     type: direct-call
-    description: Publish and compose blueprint corpora
+    description: Depends on Cloudflare
+  - from: archlens/user
+    to: archlens
+    type: direct-call
+    description: Uses

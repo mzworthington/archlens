@@ -10,7 +10,12 @@ function sourceFiles(directory: string): string[] {
   return entries.flatMap(entry => {
     const fullPath = path.join(directory, entry);
     if (statSync(fullPath).isDirectory()) return sourceFiles(fullPath);
-    return fullPath.endsWith('.ts') && !fullPath.endsWith('.test.ts') ? [fullPath] : [];
+    return fullPath.endsWith('.ts') &&
+      !fullPath.endsWith('.test.ts') &&
+      !fullPath.endsWith('Fake.ts') &&
+      !fullPath.endsWith('testHost.ts')
+      ? [fullPath]
+      : [];
   });
 }
 
@@ -333,7 +338,7 @@ describe('marketplace pre-release', () => {
     expect(writers.map(file => path.basename(file)).sort()).toEqual([
       'vscodeHost.ts',
       'vscodeTypes.ts',
-      'webviewPanelAdapter.ts',
+      'writes.ts',
     ]);
     expect(files.some(file => readFileSync(file, 'utf8').includes('writeFileSync'))).toBe(false);
   });

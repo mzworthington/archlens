@@ -23,7 +23,7 @@ import {
   readFile,
   showDiagram,
   showEmptyMap,
-} from './webviewPanelAdapter';
+} from './architectureMap';
 import {
   askDiagramName,
   askGenerateInterest,
