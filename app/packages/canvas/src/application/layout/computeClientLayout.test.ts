@@ -83,6 +83,25 @@ describe('computeClientLayout', () => {
     expect(positions.get('a')).toEqual({ x: 40, y: 40 });
   });
 
+  it('runs the selected engine on sparse graphs when forceEngine is true', async () => {
+    const engine = fakeEngine();
+    const keep = new Map([
+      ['z', { x: 100, y: 100 }],
+      ['a', { x: 200, y: 100 }],
+    ]);
+
+    const positions = await computeClientLayout(
+      'dagre',
+      nodes(['z', 'a']),
+      [],
+      registryWith(engine),
+      { keep, forceEngine: true }
+    );
+
+    expect(engine.computeLayout).toHaveBeenCalledOnce();
+    expect(positions.get('a')).toEqual({ x: 10, y: 100 });
+  });
+
   it('keeps a spread layout when the engine throws', async () => {
     const engine = fakeEngine(async () => {
       throw new Error('Not possible to find intersection inside of the rectangle');

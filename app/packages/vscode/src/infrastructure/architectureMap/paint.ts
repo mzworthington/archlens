@@ -16,6 +16,7 @@ import { publishTraceLens } from '../traceLensView';
 import type { FileUri, VsCodeHostLike as VsCodeLike, WebviewPanel } from '../vscodeTypes';
 import { forgetBlueprintCatalog, listBlueprintFiles } from './catalog';
 import { applyMapChrome } from './chrome';
+import { readGitUserName } from './gitAuthor';
 import { isRecord } from './messages';
 import {
   activePanels,
@@ -94,6 +95,7 @@ export async function paintDiagram<Uri extends FileUri>(
   const workspaceRoot = workspaceRootFor(api, diagram.sourcePath);
 
   const listed = workspaceRoot ? await listBlueprintFiles(api, workspaceRoot).catch(() => []) : [];
+  const authorName = await readGitUserName(workspaceRoot);
   const blueprints = listed.map(file => ({
     name: file.path,
     content: readableBlueprint(file.content),
@@ -195,6 +197,7 @@ export async function paintDiagram<Uri extends FileUri>(
       cspSource: sources.cspSource,
       blueprints: currentBlueprints,
       authoring: true,
+      ...(authorName ? { authorName } : {}),
     });
   };
   const focus = (entityRef: string) => {

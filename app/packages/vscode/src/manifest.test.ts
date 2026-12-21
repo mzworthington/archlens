@@ -86,6 +86,7 @@ describe('marketplace pre-release', () => {
       'Clear diagrams',
       'Delete diagram',
       'Create child',
+      'Refresh',
     ]);
     expect(manifest.activationEvents).toEqual([]);
     expect(manifest.contributes.menus?.['editor/title/context']).toEqual([
@@ -181,6 +182,11 @@ describe('marketplace pre-release', () => {
         command: 'archlens.clearGeneratedDiagrams',
         when: 'view == archlens.systems',
         group: 'navigation@4',
+      },
+      {
+        command: 'archlens.refresh',
+        when: 'view == archlens.systems',
+        group: 'navigation@5',
       },
     ]);
     expect(manifest.contributes.menus?.['view/item/context']).toEqual([

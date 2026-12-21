@@ -45,6 +45,7 @@ export function renderCanvasShell(input: {
   blueprints?: readonly { name: string; content: string }[];
   surface?: MapSurface;
   authoring?: boolean;
+  authorName?: string;
 }): string {
   const surface = mapSurface(input.surface);
   const copy = surfaceCopy(surface);
@@ -52,6 +53,8 @@ export function renderCanvasShell(input: {
   const documentTheme = surface === 'map' ? (theme === 'dark' ? 'blueprint' : 'light') : 'ide';
   const nonce = escapeHtml(input.nonce);
   const csp = input.cspSource ? ` ${input.cspSource}` : '';
+
+  const authorAttr = input.authorName ? ` data-author-name="${escapeHtml(input.authorName)}"` : '';
 
   return `<!DOCTYPE html>
 <html lang="en" data-theme="${documentTheme}" class="archlens-busy">
@@ -64,7 +67,7 @@ export function renderCanvasShell(input: {
 <style>${BOOT_STYLE}</style>
 <style>html,body,#root{height:100%;margin:0;} ${FLOW_DRAG}</style>
 </head>
-<body data-hotspots="${input.hotspots ? 'on' : 'off'}" data-surface="${surface}" data-authoring="${input.authoring ? 'on' : 'off'}">
+<body data-hotspots="${input.hotspots ? 'on' : 'off'}" data-surface="${surface}" data-authoring="${input.authoring ? 'on' : 'off'}"${authorAttr}>
 <div id="root"><div class="archlens-boot" role="status" aria-live="polite"><div class="archlens-boot-spinner" aria-hidden="true"></div><span>${copy.loading}</span></div></div>
 ${jsonScript('blueprint', nonce, input.yaml)}
 ${jsonScript('blueprints', nonce, input.blueprints ?? [])}

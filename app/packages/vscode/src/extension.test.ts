@@ -234,4 +234,24 @@ describe('extension activate', () => {
     });
     expect(readPaths).not.toContain('/repo/.archlens/blueprints/other/context.yaml');
   });
+
+  it('registers archlens.refresh and reloads the open map on refresh', async () => {
+    const { activate } = await import('./extension');
+    activate({
+      subscriptions: [],
+      extensionUri: { fsPath: '/ext', toString: () => '/ext' },
+      extensionMode: 3,
+      extension: { packageJSON: { version: '0.0.0' } },
+      globalStorageUri: { fsPath: '/storage', toString: () => '/storage' },
+    } as never);
+
+    expect(registeredCommands.has('archlens.refresh')).toBe(true);
+    await registeredCommands.get('archlens.openSystemsMap')?.();
+    readPaths.length = 0;
+
+    await registeredCommands.get('archlens.refresh')?.();
+    await vi.waitFor(() => {
+      expect(readPaths).toContain(blueprintPath);
+    });
+  });
 });

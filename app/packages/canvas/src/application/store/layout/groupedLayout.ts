@@ -26,7 +26,8 @@ export async function layoutGroupedDomainNodes(
   nodes: SystemNode[],
   dependencies: SystemDependency[],
   layoutEngine: LayoutEngineId,
-  registry: LayoutRegistryPort
+  registry: LayoutRegistryPort,
+  options: { forceEngine?: boolean } = {}
 ): Promise<SystemNode[]> {
   const prepared = prepareGroupedNodesForLayout(nodes);
   const topLevel = prepared.filter(n => !n.parentEntityRef);
@@ -63,6 +64,7 @@ export async function layoutGroupedDomainNodes(
 
   const positions = await computeClientLayout(layoutEngine, layoutInput, topEdges, registry, {
     keep,
+    forceEngine: options.forceEngine,
   });
 
   const laidOut = prepared.map(n => {

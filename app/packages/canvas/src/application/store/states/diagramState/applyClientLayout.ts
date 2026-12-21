@@ -133,7 +133,8 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
         visibleDomainNodes,
         visibleDomainDeps,
         engine,
-        layoutRegistry
+        layoutRegistry,
+        { forceEngine: persistToSchema }
       );
       if (signal?.aborted) return;
 
@@ -187,7 +188,7 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
       layoutInput,
       topLevelEdges,
       layoutRegistry,
-      { keep }
+      { keep, forceEngine: persistToSchema }
     );
     if (signal?.aborted) return;
 

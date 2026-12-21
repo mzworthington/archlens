@@ -440,6 +440,12 @@ export function activate(context: vscode.ExtensionContext): void {
       record('editor_command', { command: 'openSettings' });
       void openArchLensSettings((command, query) => vscode.commands.executeCommand(command, query));
     }),
+    vscode.commands.registerCommand('archlens.refresh', () => {
+      record('editor_command', { command: 'refresh' });
+      forgetBlueprintCatalog();
+      refreshTrees();
+      void reloadOpenArchitectureMap(vscodeApi(context.extensionUri, storageUri));
+    }),
     vscode.commands.registerCommand('archlens.clearGeneratedDiagrams', async () => {
       record('editor_command', { command: 'clearGeneratedDiagrams' });
       const storage = context.storageUri ?? context.globalStorageUri;

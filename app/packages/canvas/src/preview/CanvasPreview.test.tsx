@@ -926,4 +926,59 @@ dependencies: []
     expect(screen.getByLabelText(/^Name$/i)).toHaveValue('Bill');
     expect(screen.queryByText('Component Catalog')).not.toBeInTheDocument();
   });
+
+  it('adds and loads node comments via the sidecar in authoring preview', async () => {
+    const messages = installPreviewHost();
+    const workspacePath = '/repo/.archlens/blueprints/billing.yaml';
+    const sidecarPath = '/repo/.archlens/blueprints/billing.comments.yaml';
+    const existingSidecar = `comments:
+  c1:
+    id: c1
+    nodeEntityRef: billing/billing-service
+    authorName: Ada
+    authorClientId: 0
+    authorKey: ada-key
+    body: Existing note
+    createdAtMs: 1700000000000
+    status: open
+`;
+
+    render(
+      <CanvasPreview
+        yaml={blueprint}
+        authoring
+        authorName="Grace Hopper"
+        blueprints={[
+          { name: workspacePath, content: blueprint },
+          { name: sidecarPath, content: existingSidecar },
+        ]}
+      />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    act(() => {
+      useBlueprintStore.getState().selectNode('billing/billing-service');
+    });
+
+    fireEvent.click(screen.getByTestId('right-tab-properties'));
+    expect(await screen.findByText('Existing note')).toBeInTheDocument();
+
+    const textarea = screen.getByLabelText(/comment/i);
+    fireEvent.change(textarea, { target: { value: 'Needs circuit breaker' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+
+    expect(await screen.findByText('Needs circuit breaker')).toBeInTheDocument();
+    await waitFor(() => {
+      const write = messages.find(
+        (m): m is { type: string; path: string; yaml: string } =>
+          typeof m === 'object' &&
+          m !== null &&
+          (m as { type?: string }).type === 'writeBlueprint' &&
+          (m as { path?: string }).path === sidecarPath
+      );
+      expect(write).toBeDefined();
+      expect(write?.yaml).toContain('Needs circuit breaker');
+      expect(write?.yaml).toContain('authorName: Grace Hopper');
+    });
+  });
 });

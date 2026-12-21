@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Router } from 'wouter';
 import { buildWorkspaceCatalog, parseSchemaFromYaml } from '@archlens/core';
+import {
+  getCollabPrefillDisplayName,
+  setCollabDisplayName,
+} from '../application/collab/collabDisplayName';
 import { workspaceEntityRefFromPath } from '../application/navigation/workspaceUrl';
 import { useBlueprintStore } from '../application/store/store';
 import { TraceLensSidePanelContent } from '../ui/features/tracelens/TraceLensSidePanelContent';
@@ -94,6 +98,30 @@ function matchCatalogEntry(
   return nested ?? matches[0];
 }
 
+const PREVIEW_AUTHOR_STORAGE_KEY = 'archlens.preview.authorKey';
+let fallbackPreviewAuthorKey: string | undefined;
+
+function getPreviewAuthorKey(): string {
+  const createKey = () =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `preview-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  try {
+    const existing = window.localStorage.getItem(PREVIEW_AUTHOR_STORAGE_KEY);
+    if (existing) return existing;
+    const created = createKey();
+    window.localStorage.setItem(PREVIEW_AUTHOR_STORAGE_KEY, created);
+    return created;
+  } catch {
+    fallbackPreviewAuthorKey ??= createKey();
+    return fallbackPreviewAuthorKey;
+  }
+}
+
+function normalizePreviewPath(filePath: string): string {
+  return filePath.replaceAll('\\', '/');
+}
+
 function extensionHost(): WebviewHost | undefined {
   const host = window as Window & {
     acquireVsCodeApi?: () => WebviewHost;
@@ -152,12 +180,14 @@ export function CanvasPreview({
   blueprints: initialBlueprints = [],
   surface = 'map',
   authoring: initialAuthoring = false,
+  authorName,
 }: {
   yaml: string;
   hotspots?: boolean;
   blueprints?: readonly PreviewBlueprint[];
   surface?: 'map' | 'tracelens' | 'display';
   authoring?: boolean;
+  authorName?: string;
 }) {
   const [authoring, setAuthoring] = useState(initialAuthoring);
   const [hostBusy, setHostBusy] = useState(false);
@@ -172,6 +202,9 @@ export function CanvasPreview({
   const pendingOpenSource = useRef(new Map<string, (opened: boolean) => void>());
   const pendingFocusEntityRef = useRef<string | null>(null);
   const seenRef = useRef<string | null>(null);
+  const blueprintsRef = useRef<readonly PreviewBlueprint[]>(initialBlueprints);
+  const writtenFilesRef = useRef(new Map<string, string>());
+  blueprintsRef.current = blueprints;
 
   useEffect(() => {
     useBlueprintStore.setState({
@@ -276,21 +309,72 @@ export function CanvasPreview({
   }, [yaml, catalogSources, authoring]);
 
   useEffect(() => {
+    if (!authoring || !authorName) return;
+    if (!getCollabPrefillDisplayName()) {
+      setCollabDisplayName(authorName);
+    }
+  }, [authoring, authorName]);
+
+  useEffect(() => {
     if (!authoring) return;
-    const previous = useBlueprintStore.getState().workspacePort;
+    const previousWorkspace = useBlueprintStore.getState().workspacePort;
+    const previousCollab = useBlueprintStore.getState().collabSessionPort;
+    const needsAuthorKey = previousCollab.localAuthorKey() === null;
     useBlueprintStore.setState({
       workspacePort: {
-        ...previous,
+        ...previousWorkspace,
+        readFile: async filePath => {
+          const normalized = normalizePreviewPath(filePath);
+          const written = writtenFilesRef.current.get(normalized);
+          if (written !== undefined) return written;
+          const match = blueprintsRef.current.find(
+            file => normalizePreviewPath(file.name) === normalized
+          );
+          if (match) return match.content;
+          throw new Error(`File not found: ${filePath}`);
+        },
         writeFile: async (filePath, content) => {
+          writtenFilesRef.current.set(normalizePreviewPath(filePath), content);
           extensionHost()?.postMessage({ type: 'writeBlueprint', path: filePath, yaml: content });
           return true;
         },
       },
+      ...(needsAuthorKey
+        ? {
+            collabSessionPort: {
+              ...previousCollab,
+              localAuthorKey: getPreviewAuthorKey,
+            },
+          }
+        : {}),
     });
     return () => {
-      useBlueprintStore.setState({ workspacePort: previous });
+      useBlueprintStore.setState({
+        workspacePort: previousWorkspace,
+        ...(needsAuthorKey ? { collabSessionPort: previousCollab } : {}),
+      });
     };
   }, [authoring]);
+
+  useEffect(() => {
+    if (!authoring || !authorName) return;
+    if (!getCollabPrefillDisplayName()) {
+      setCollabDisplayName(authorName);
+    }
+  }, [authoring, authorName]);
+
+  useEffect(() => {
+    if (!authoring) return;
+    let openPath: string | undefined;
+    try {
+      const activeSchema = parseSchemaFromYaml(yaml);
+      openPath = matchCatalogEntry(activeSchema, yaml, catalogSources)?.path;
+    } catch {
+      openPath = undefined;
+    }
+    if (!openPath) return;
+    void useBlueprintStore.getState().loadPersistedComments(openPath);
+  }, [yaml, catalogSources, blueprints, authoring]);
 
   useEffect(() => {
     if (!authoring || surface !== 'map') return;

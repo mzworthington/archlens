@@ -14,6 +14,7 @@ export function readBlueprintPayload(): {
   blueprints: PreviewBlueprint[];
   surface: 'map' | 'tracelens' | 'display';
   authoring: boolean;
+  authorName?: string;
 } {
   const blueprint = document.getElementById('blueprint');
   const yaml = blueprint?.textContent ? (JSON.parse(blueprint.textContent) as string) : '';
@@ -31,6 +32,7 @@ export function readBlueprintPayload(): {
     blueprints,
     surface,
     authoring: document.body.dataset.authoring === 'on',
+    ...(document.body.dataset.authorName ? { authorName: document.body.dataset.authorName } : {}),
   };
 }
 
@@ -49,6 +51,7 @@ if (root) {
         blueprints={payload.blueprints}
         surface={payload.surface}
         authoring={payload.authoring}
+        authorName={payload.authorName}
       />
     </StrictMode>
   );

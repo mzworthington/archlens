@@ -25,6 +25,8 @@ export type ClientLayoutEdge = {
 export type ClientLayoutOptions = {
   /** Positions already on the diagram. Kept when the engine fails and they are spread out. */
   keep?: ReadonlyMap<string, LayoutPosition>;
+  /** Run the selected engine even on sparse graphs (e.g. explicit toolbar layout switch). */
+  forceEngine?: boolean;
 };
 
 const KEPT_LAYOUT_SPREAD = 48;
@@ -78,7 +80,7 @@ export async function computeClientLayout(
 
   const keep = keptSpread(layoutNodes, options.keep);
 
-  if (shouldUseGrid(layoutNodes.length, usableEdges.length)) {
+  if (!options.forceEngine && shouldUseGrid(layoutNodes.length, usableEdges.length)) {
     return keep ?? layoutAsGrid(layoutNodes);
   }
 
