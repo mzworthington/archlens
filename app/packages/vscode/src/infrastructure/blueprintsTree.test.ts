@@ -77,8 +77,9 @@ describe('SystemsTreeProvider', () => {
   it('opens a diagram in the map', () => {
     const provider = new SystemsTreeProvider();
 
-    expect(provider.getTreeItem(node('component', 'Writers Components')).command).toMatchObject({
-      command: 'archlens.openArchitectureMap',
+    expect(provider.getTreeItem(node('component', 'Writers Components')).command).toEqual({
+      command: 'archlens.openSystemsMap',
+      title: 'Open architecture map',
     });
   });
 

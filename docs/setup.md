@@ -94,7 +94,7 @@ Each production build gets a unique **build id** (from `GITHUB_SHA` in CI, injec
 
 ### Bundled demo blueprints
 
-ArchLens Canvas build **embeds** a subset of `blueprints/` at compile time (`context.yaml` eagerly, other YAML via Vite glob imports). You do not need to run the CLI before `pnpm build`, but committed files under `blueprints/` must exist (at minimum `blueprints/context.yaml`) or the build fails.
+ArchLens Canvas build **mirrors** `samples/` into `/bundled-blueprints/` at compile time. You do not need to run the CLI before `pnpm build`. The sandbox demo loads that mirrored catalog.
 
 After changing blueprint YAML locally:
 
@@ -109,7 +109,7 @@ For day-to-day development of this repo, scan from the repository root:
 cd app
 pnpm --filter /cli exec tsx src/cli/archlens.ts \
   --headless --glob="../app/packages/**/*.{ts,tsx}" \
-  --output="../blueprints" --context="blueprint" --no-git
+  --output="../.archlens/blueprints" --context="blueprint" --no-git
 ```
 
 ---
@@ -147,7 +147,7 @@ Husky + lint-staged validate commits for changes under `app/`, `docs/` and `resi
 - When `resilience-engine/**/*.go` is staged, runs `gofmt`, `go vet` and `go test`
 - ChaosLens WASM (`chaoslens.wasm`) is **not** checked into git - CI and `pnpm build` compile it via `make copy-wasm`; local `pnpm dev` runs `make ensure-wasm` on first start when artifacts are missing
 
-Install the recommended **YAML** extension (`redhat.vscode-yaml`). Workspace settings map `blueprints/**/*.yaml` to the local schema for autocomplete and validation.
+Install the recommended **YAML** extension (`redhat.vscode-yaml`). Workspace settings map `.archlens/blueprints/**/*.yaml` to the local schema for autocomplete and validation. Cloud Code YAML reads `cloudcode.yaml.schemas`. That map includes `**/blueprints/**.yaml`, the SchemaStore glob for Quali Torque Blueprint Spec 2, and points those files at the same BlueprintSpec.
 
 ### YAML format (v4)
 

@@ -56,7 +56,7 @@ make build         # copy-wasm (WASM path used by Canvas)
 make all           # test + build
 ```
 
-`go test ./internal/sim` loads `blueprints/chaoslens-stress/large-graph-containers.yaml` and asserts default WASM Monte Carlo settings, `1000` iterations and `availabilityJitter` `0.12`, finish in under 5 seconds. The check runs through both `sim.RunMonteCarlo` and `api.RunRequest`, which is the WASM bridge path.
+`go test ./internal/sim` loads `samples/chaoslens-stress/large-graph-containers.yaml` and asserts default WASM Monte Carlo settings, `1000` iterations and `availabilityJitter` `0.12`, finish in under 5 seconds. The check runs through both `sim.RunMonteCarlo` and `api.RunRequest`, which is the WASM bridge path.
 
 ---
 

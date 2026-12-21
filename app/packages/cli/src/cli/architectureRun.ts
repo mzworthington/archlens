@@ -9,7 +9,7 @@ import { CodebaseAnalyzer } from '@archlens/analysis/analyzer';
 import { IacAnalyzer } from '@archlens/analysis/iac';
 import { isCancellationError } from '@archlens/analysis/cancellation';
 import { DEFAULT_SCAN_GLOB } from '@archlens/analysis/options';
-import { assessArchitectureHealth } from '@archlens/core';
+import { assessArchitectureHealth, DEFAULT_BLUEPRINTS_DIR } from '@archlens/core';
 import { loadBlueprintTree } from './blueprintLoader';
 import { writeTraceLensIndexFile } from './writeTraceLensIndex';
 import {
@@ -63,7 +63,8 @@ export async function resolveArchitectureState(
 
   let parserType = plan.architecture.parserType || 'tree-sitter';
   let globPattern = plan.architecture.glob || fileConfig.glob || DEFAULT_SCAN_GLOB;
-  let outputDir = plan.architecture.outputDir || process.env.ARCHLENS_OUTPUT_DIR || 'blueprints';
+  let outputDir =
+    plan.architecture.outputDir || process.env.ARCHLENS_OUTPUT_DIR || DEFAULT_BLUEPRINTS_DIR;
   let contextName = plan.architecture.context || fileConfig.context || DEFAULT_CONTEXT_NAME;
   let systemName = plan.architecture.systemName || fileConfig.systemName;
   let rollupModules = plan.architecture.rollupModules || fileConfig.rollupModules;

@@ -192,7 +192,21 @@ describe('BlueprintNode Component', () => {
     expect(screen.queryByTestId('node-comment-marker')).not.toBeInTheDocument();
   });
 
-  it('hides connection ports when diagram editing is off', () => {
+  it('offers Create zoom in extension Schema authoring', () => {
+    useBlueprintStore.setState({ workspaceCatalog: [] });
+    render(
+      <ExtensionPreviewProvider>
+        <BlueprintNode
+          {...defaultProps}
+          data={{ ...defaultProps.data, entityRef: 'billing/api', name: 'API' }}
+        />
+      </ExtensionPreviewProvider>
+    );
+
+    expect(screen.getByRole('button', { name: /create zoom into api/i })).toBeInTheDocument();
+  });
+
+  it('shows connection ports on the extension map', () => {
     render(
       <ExtensionPreviewProvider>
         <BlueprintNode {...defaultProps} />
@@ -207,8 +221,7 @@ describe('BlueprintNode Component', () => {
     ]) {
       const handle = screen.getByTestId(port);
       expect(handle).toBeInTheDocument();
-      expect(handle).not.toHaveClass('blueprint-port');
-      expect(handle).toHaveClass('pointer-events-none');
+      expect(handle).toHaveClass('blueprint-port');
     }
   });
 

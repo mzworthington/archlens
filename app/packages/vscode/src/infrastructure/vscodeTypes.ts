@@ -9,6 +9,7 @@ export interface WebviewPanel<Uri extends FileUri = FileUri> {
     };
   };
   reveal?(viewColumn?: number, preserveFocus?: boolean): void;
+  dispose?(): void;
   onDidDispose(listener: () => void): void;
 }
 
@@ -45,6 +46,7 @@ export interface VsCodeHostLike<
     fs: {
       stat(uri: Uri): Thenable<{ type: number }>;
       readFile(uri: Uri): Thenable<Uint8Array>;
+      writeFile?(uri: Uri, content: Uint8Array): Thenable<void>;
       delete(uri: Uri): Thenable<void>;
       createDirectory(uri: Uri): Thenable<void>;
     };
@@ -79,7 +81,11 @@ export interface VsCodeHostLike<
       viewType: string,
       title: string,
       column: number,
-      options: { enableScripts: boolean; localResourceRoots?: readonly Uri[] }
+      options: {
+        enableScripts: boolean;
+        enableCommandUris?: boolean;
+        localResourceRoots?: readonly Uri[];
+      }
     ): WebviewPanel<Uri>;
   };
   env: {

@@ -14,12 +14,39 @@ import {
   renderBlueprint,
   safeBlueprintsFolder,
   trimTrailingSeparators,
+  trimTrailingSlashes,
   workspaceSlug,
 } from './copyConstants';
 import type { BlueprintDocument, NamedSystem } from './workspaceScan';
 
 function entityLandscape(entityRef: string | undefined): string {
   return entityRef?.split('/').find(part => part.length > 0) ?? '';
+}
+
+function scannedSystemFolders(
+  folderPath: string,
+  analyzed: readonly BlueprintDocument[]
+): string[] {
+  const folders: string[] = [];
+  const seen = new Set<string>();
+  for (const document of analyzed) {
+    const name = nestedFolderName(folderPath, document.path);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    folders.push(joinEditorPath(folderPath, name));
+  }
+  return folders;
+}
+
+function nestedFolderName(folderPath: string, filePath: string): string | undefined {
+  const folder = trimTrailingSlashes(folderPath.replaceAll('\\', '/'));
+  const file = filePath.replaceAll('\\', '/');
+  const prefix = `${folder}/`;
+  if (!file.startsWith(prefix)) return undefined;
+  const rest = file.slice(prefix.length);
+  const slash = rest.indexOf('/');
+  if (slash <= 0) return undefined;
+  return rest.slice(0, slash);
 }
 
 /** Landscape this scan is writing. Scanned refs win over the storage-folder name. */
@@ -74,6 +101,7 @@ export function blueprintWritePlan(input: {
   let diagram: DiagramView | undefined;
   const rollupDocuments = input.analyzed ?? [];
   const rollupPaths = new Set(rollupDocuments.map(document => document.path));
+  const scannedFolders = scannedSystemFolders(folderPath, rollupDocuments);
   const analyzedContextDoc = input.analyzed?.find(document => {
     if (!document.content) return false;
     try {
@@ -106,7 +134,12 @@ export function blueprintWritePlan(input: {
   for (const file of parsed) {
     if (isForeignLandscape(file.schema.entityRef, slug, landscapes, multipleLandscapes)) continue;
     if (input.sourceFiles && file.path !== targetPath) {
-      if (!rollupPaths.has(file.path)) documents.push({ path: file.path });
+      if (
+        !rollupPaths.has(file.path) &&
+        scannedFolders.some(folder => isInsideEditorPath(file.path, folder))
+      ) {
+        documents.push({ path: file.path });
+      }
       continue;
     }
     const next = editedSchema(file.schema, input.scanned, file.path === targetPath);

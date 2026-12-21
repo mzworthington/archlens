@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'blueprints/**'
+      - '.archlens/blueprints/**'
       - 'blueprint.config.json'
 
 jobs:
@@ -17,4 +17,4 @@ jobs:
 
       - uses: ./.github/actions/validate-blueprints
         with:
-          blueprints-path: blueprints
+          blueprints-path: .archlens/blueprints

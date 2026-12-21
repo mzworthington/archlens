@@ -18,7 +18,7 @@ import {
   NO_NODE_FOR_FILE_COPY,
   normalizeEditorPath,
   NOTHING_TO_COPY,
-  pathHasSegment,
+  isInsideBlueprintsDir,
   projectFile,
   readBlueprint,
   safeBlueprintsFolder,
@@ -73,7 +73,7 @@ export function decideOpenMap(input: {
 
   const folderName = safeBlueprintsFolder(input.blueprintsFolder ?? DEFAULT_BLUEPRINTS_FOLDER);
   const diagrams = input.files
-    .filter(file => pathHasSegment(file.path, folderName))
+    .filter(file => isInsideBlueprintsDir(file.path, folderName))
     .flatMap(file => {
       const diagram = projectFile(file);
       return diagram ? [diagram] : [];

@@ -102,7 +102,7 @@ describe('docs link resolution', () => {
   it('registers the editor on the Surfaces sidebar and the packaging how-to under Learn', () => {
     const page = findDocsPage('/guide/vscode');
     expect(page?.title).toBe('Editor');
-    expect(page?.markdown).toMatch(/Read-only/);
+    expect(page?.markdown).toMatch(/Edit schema/);
     expect(page?.markdown).toMatch(/Browser scan/);
     expect(page?.markdown).toMatch(/archlens\.forensics\.enabled/);
     expect(page?.markdown).not.toMatch(/extensionDevelopmentPath/);

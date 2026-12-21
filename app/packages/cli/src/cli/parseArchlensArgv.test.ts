@@ -216,7 +216,7 @@ describe('parseResilienceArgv', () => {
   it('parses resilience defaults and flags', async () => {
     const { parseResilienceArgv } = await import('./parseArchlensArgv');
     expect(parseResilienceArgv(['resilience'])).toEqual({
-      targetPath: 'blueprints',
+      targetPath: '.archlens/blueprints',
       format: 'text',
       chaosSpecsDir: undefined,
       outputPath: undefined,

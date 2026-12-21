@@ -14,6 +14,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ splits complex monorepos into multiple systems from workspaces
 - ✅ uses --system-name for multi-repo product membership
 - ✅ should not throw if analyzing an empty file set
+- ✅ writes to .archlens/blueprints when the output directory is omitted
 - ✅ attaches forensics onto component and container nodes when metrics are provided
 - ✅ attaches forensics onto file-level nodes that drill-down diagrams render
 - ✅ stops when the abort signal is already aborted
@@ -310,6 +311,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not overwrite a populated code-scan containers.yaml with an empty IaC result
 - ✅ does not run code-scan fallback for empty terraform roots
 - ✅ no-ops when no IaC roots exist
+- ✅ writes IaC diagrams to .archlens/blueprints when the output directory is omitted
 - ✅ projects meaningful Cloudflare externals and hydrates context from seed serves
 
 ### iacDiscovery
@@ -515,6 +517,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ parses npm and pnpm workspace declarations
 - ✅ discovers Cargo workspace roots from Cargo.toml
 - ✅ discovers a product hub plus workspace/standalone spokes
+- ✅ does not promote .archlens or leftover blueprints to discovered systems
 - ✅ withProductHub does not link different products together
 - ✅ respects explicit systems config override and still adds a product hub
 - ✅ pins a single-repo scan to a named system under a shared product hub
@@ -857,7 +860,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ uses the live room thread for the marker while a room is open
 - ✅ leaves first measurement to React Flow and re-measures only when lite canvas changes
 - ✅ renders correctly with basic node details
-- ✅ hides connection ports when diagram editing is off
+- ✅ offers Create zoom in extension Schema authoring
+- ✅ shows connection ports on the extension map
 - ✅ uses a quiet port instead of a filled connection handle
 - ✅ simplifies chrome when liteCanvas is on but keeps all edge handles mounted
 - ✅ keeps full chrome when zoomed out unless liteCanvas is on
@@ -1167,7 +1171,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ opens the properties panel and Properties tab on node double-click
 - ✅ shows a Zoom out button that navigates to the parent system
 - ✅ renders Clear Selection button below Zoom out when node is selected
-- ✅ lets the extension preview drag nodes without connecting or dropping
+- ✅ lets the extension map drag and connect nodes
 
 ### canvasDisplayGraph
 
@@ -1190,15 +1194,20 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ ignores an open-source result whose request id is not a pending callback
 - ✅ hands the cursor from the host to the layout once the next diagram arrives
 - ✅ shows explorer while hiding the site header and ChaosLens controls
-- ✅ hides edit actions, file/folder pickers, compare, share, chaos specs, and browser scan in extension preview
+- ✅ hides share, chaos specs, and browser scan on the extension map
 - ✅ keeps a child blueprint in the catalog so a package can open
 - ✅ leaves child externals unloaded so the container matches the app
-- ✅ hides the properties panel and shows the web app notification banner
+- ✅ opens the extension map for editing without a read-only banner
 - ✅ applies the next diagram the panel posts and leaves the page in place
 - ✅ selects and requests focus on a node when focusNode or show with focusEntityRef arrives
 - ✅ fits the open diagram when focusNode arrives
 - ✅ ignores a diagram posted from another origin
 - ✅ does not send blueprint edits back to the extension host
+- ✅ asks the host to open the blueprint YAML from Edit schema
+- ✅ keeps Schema off the authoring map
+- ✅ shows the component catalog when Schema authoring starts
+- ✅ writes an added canvas node into the open blueprint YAML
+- ✅ writes a Create zoom child into the workspace
 - ✅ tells the extension which canvas node is selected
 - ✅ clears the in-scope node when the canvas selection is cleared
 - ✅ keeps the sidebar on the IDE colour theme when the map theme changes
@@ -1848,6 +1857,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ hasPermission queries and requests browser file handle permissions
 - ✅ readDirectoryFiles reads top-level .yaml and .yml files from active handle
 - ✅ readDirectoryFiles traverses child directories recursively and reads all yaml files
+- ✅ readDirectoryFiles loads .archlens/blueprints when a repo root is opened
+- ✅ readDirectoryFiles ignores leftover top-level blueprints when a repo root is opened
+- ✅ readDirectoryFiles still loads an explicitly opened leftover blueprints folder
+- ✅ readDirectoryFiles ignores leftover top-level blueprints on a repo root without .archlens
 - ✅ readFile splits path and traverses directory handle recursively to return content
 - ✅ writeFile creates directory structure and file handles to write content
 
@@ -3449,7 +3462,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ resolves the workspace host from the extension preview flag
 - ✅ enables full editing, collaboration, ChaosLens, and header in the web app
-- ✅ enforces read-only preview and hides editing, properties, collab, ChaosLens, Resilience, and file pickers in the extension
+- ✅ keeps the extension map editable and hides the read-only banner
+- ✅ shows Schema authoring in the extension with the properties panel and keeps ChaosLens hidden
 
 ### WorkspaceToolbar
 
@@ -3555,11 +3569,18 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 ## CLI
 
+### architectureRun
+
+#### resolveArchitectureState
+
+- ✅ defaults the scan output directory to .archlens/blueprints
+
 ### catalogArgv
 
 #### parse catalog commands
 
 - ✅ defaults compose key prefix from estate id and skips validation
+- ✅ defaults publish-fragment path to .archlens/blueprints
 - ✅ parses publish-fragment required flags
 - ✅ defaults prune retention policy and key prefix
 - ✅ routes catalog actions through parseArchlensCommand
@@ -3619,6 +3640,16 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should log info messages with correct icon styles
 - ✅ should log warnings
 - ✅ should log errors with stack trace or error details
+
+### enrichRun
+
+#### executeEnrichRun
+
+- ✅ enriches .archlens/blueprints when the output directory is omitted
+
+#### executeForensicsEnrichRun
+
+- ✅ reads .archlens/blueprints when the output directory is omitted
 
 ### flagCatalog
 
@@ -3712,6 +3743,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ lists scan plus catalog actions
 - ✅ shows the menu only for bare interactive runs
+- ✅ defaults an empty interactive publish path to .archlens/blueprints
+- ✅ defaults an empty interactive fragment path to .archlens/blueprints
 - ✅ builds publish and fragment plans with dry-run defaults
 - ✅ builds compose and overlay plans
 
@@ -3961,21 +3994,21 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### parseDiffArgv
 
-- ✅ defaults baseline and current to blueprints when omitted
+- ✅ defaults baseline and current to .archlens/blueprints when omitted
 - ✅ accepts positional baseline and current paths
 - ✅ accepts flag overrides
 - ✅ parses markdown format flags
 
 #### parsePublishArgv
 
-- ✅ defaults to blueprints with dry run enabled and validation skipped
+- ✅ defaults to .archlens/blueprints with dry run enabled and validation skipped
 - ✅ accepts workspace name and disables dry run
 - ✅ keeps --skip-validation as an explicit allow even with --validate
 - ✅ opts into a hard validation gate with --validate
 
 #### parseValidateArgv
 
-- ✅ defaults to blueprints/ with health-only mode
+- ✅ defaults to .archlens/blueprints with health-only mode
 - ✅ accepts positional path and json format
 - ✅ enables contract mode and commit baseline flags
 - ✅ defaults bare --since-commit to HEAD~1
@@ -3996,6 +4029,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### resolveWatchOptions
 
 - ✅ reads output dir and debounce from plan
+- ✅ defaults the watch output directory to .archlens/blueprints
 
 #### watchAndRerun
 
@@ -4129,6 +4163,16 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ detects dependency cycles without requiring forensics
 - ✅ flags god hubs with high fan-in and fan-out, and volatile foundations with high churn
 - ✅ flags untested high-complexity hotspots only when test nodes exist in the diagram
+
+### archlensHome
+
+#### ArchLens home
+
+- ✅ defaults BlueprintSpec YAML to .archlens/blueprints
+- ✅ accepts the nested default blueprints folder
+- ✅ falls back to the default when the folder escapes with ..
+- ✅ falls back to the default when the folder is absolute
+- ✅ treats a file as inside the configured nested blueprints directory
 
 ### blastRadius
 
@@ -4430,7 +4474,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ builds personas, system anchors and third-party externals with synthesized edges
 - ✅ serializes a YAML seed with metadata description
 - ✅ derives names from entityRef when omitted
-- ✅ hydrates the committed ArchLens blueprints context seed
+- ❌ hydrates the committed ArchLens blueprints context seed
 
 ### contextHydration
 
@@ -5649,7 +5693,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### clearGeneratedDiagrams
 
-- ✅ deletes stored diagrams and leaves repository files when confirmed
+- ✅ deletes generated system folder blueprints when confirmed
+- ✅ keeps a hand-authored blueprint when clear removes generated system folders
 
 ### compile
 
@@ -5709,6 +5754,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ names the languages in the folder and ignores dependency output
 - ✅ rolls files in one package up to a single system
 - ✅ does not invent container or component blueprints from source paths
+- ✅ keeps a hand-authored blueprint when generate replaces the scanned system folder
 - ✅ does not synthesize a duplicate root context.yaml when analyzed output already includes a context blueprint
 - ✅ does not pour a Backstage scan into the Archlens context diagram
 - ✅ does not add a second repository onto an existing Archlens context
@@ -5728,6 +5774,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ asks for a folder when several roots are open and none contains the hint
 - ✅ prefers context.yaml over another blueprint in the folder
 - ✅ reports an empty folder when nothing in blueprints validates
+- ✅ ignores a leftover top-level blueprints folder when opening the default map
 - ✅ leaves a selected file that is not a blueprint in the text editor
 - ✅ ignores a blueprint folder name that could escape the workspace
 - ✅ keeps the filepath a scan stored on the system
@@ -5750,6 +5797,31 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ reads parsers from the directory packaged next to the extension
 
+### extension
+
+#### extension activate
+
+- ✅ registers TraceLens and Workspace display without a Schema group
+- ✅ opens the selected Files row when Open architecture map has no resource
+- ✅ opens the selected Systems row when Files also has a selection
+
+### filesTree
+
+#### files tree
+
+- ✅ nests blueprint YAML under the folders that contain it
+- ✅ keeps the system folder when every blueprint sits inside it
+
+#### FilesTreeProvider
+
+- ✅ opens the architecture map
+- ✅ lists workspace blueprint YAML as the blueprints folder tree
+- ✅ keeps the system folder in Files when every YAML sits inside it
+- ✅ expands a Files folder to the YAML inside it
+- ✅ lists only workspace blueprint YAML files
+- ✅ parents a nested Files row so the view can reveal it
+- ✅ reveals the in-scope blueprint file without taking focus from the canvas
+
 ### handler
 
 #### compare with a fresh scan
@@ -5762,8 +5834,21 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### copy diagram command
 
 - ✅ copies a flowchart and does not change the blueprint
+- ✅ copies the diagram on screen when a blueprint YAML is focused
+- ✅ copies Mermaid from the selected blueprint when the map is closed
 - ✅ leaves the clipboard alone when the diagram has no systems
 - ✅ does not copy while the workspace is untrusted
+
+#### create child command
+
+- ✅ writes a container diagram under a system
+- ✅ names the parent map node after the child diagram
+- ✅ writes a component diagram under a container
+- ✅ writes a component diagram under a component
+
+#### delete blueprint command
+
+- ✅ deletes the selected blueprint file when confirmed
 
 #### follow the active editor
 
@@ -5789,13 +5874,25 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not scan a custom glob that was dismissed
 - ✅ records generate with language counts and buckets and no file paths
 
+#### new diagram command
+
+- ✅ writes a new diagram into the workspace blueprints folder
+- ✅ creates a child when a diagram in the list is already selected
+- ✅ does not open a diagram while the workspace is untrusted
+
 #### open architecture map command
 
 - ✅ does not read a blueprint while the workspace is untrusted
 - ✅ shows the systems from the blueprint in a trusted folder
 - ✅ records a workspace map open without the blueprint path
 - ✅ says there is no map when the trusted folder has no blueprint
+- ✅ does not scan source when the architecture map opens
 - ✅ does not merge several workspace folders into one map
+
+#### open blueprint file command
+
+- ✅ opens the YAML file for editing
+- ✅ opens the map for that blueprint
 
 #### reveal node in ArchLens
 
@@ -5816,14 +5913,25 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ does not load PostHog when the ArchLens setting is off
 
+### listSelection
+
+#### list selection for new diagram
+
+- ✅ uses the selected Systems row when the plus command has no resource
+
 ### manifest
 
 #### marketplace pre-release
 
 - ✅ lists ArchLens as a Marketplace pre-release with the preview commands
 - ✅ offers generate on an empty systems view and omits Open architecture map
+- ✅ offers New diagram beside generate when the folder has no map
+- ✅ puts New diagram on the systems and files view titles as a plus
 - ✅ links the systems view title to ArchLens settings
 - ✅ registers an Activity Bar container with an SVG icon
+- ✅ opens the YAML file from the Files right-click menu
+- ✅ offers Open architecture map on the .archlens/blueprints folder
+- ✅ reads BlueprintSpec files from .archlens/blueprints by default
 - ✅ ships no generate-from-workspace setting and refuses to read an untrusted folder
 - ✅ ships editor tracking off and tags the setting as telemetry
 - ✅ offers opt-in git forensics with a lookback window defaulting to off
@@ -5880,6 +5988,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ opens in the blueprint theme when dark is selected
 - ✅ lets a canvas node move instead of starting a browser drag
 - ✅ shows the empty sentence and no systems
+- ✅ offers New diagram beside generate on an empty map
 
 ### session
 
@@ -5888,6 +5997,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not load PostHog while archlens.telemetry.enabled is off
 - ✅ records generate with editor tags and no user content when both gates are on
 - ✅ stops sending after host telemetry turns off
+
+### snapEditorTrees
+
+#### snapEditorTrees
+
+- ✅ snaps Files to the in-scope diagram without taking focus from the canvas
+- ✅ does not reveal Files while snapping the open map
 
 ### systemsTree
 
@@ -5928,7 +6044,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### editor host
 
 - ✅ does not read the folder when Open architecture map runs untrusted
+- ✅ opens the selected YAML for editing
 - ✅ opens an empty map panel when the trusted folder has no blueprint
+- ✅ replaces the empty map with the diagram in the same panel slot
 - ✅ focuses a node on the open diagram without reading the blueprints again
 - ✅ reads blueprints again after a yaml file changes on disk
 - ✅ opens the diagram beside the blueprint in a trusted folder
@@ -5945,6 +6063,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ refreshes the diagram when the save path uses backslashes
 - ✅ keeps the diagram when a save is no longer a blueprint
 - ✅ writes a diagram edit into the open blueprint without reloading the map
+- ✅ redraws the synced diagram when the map page loads again
 - ✅ refreshes the diagram when the blueprint is saved
 - ✅ keeps the canvas page and posts the next diagram once the map is ready
 - ✅ drills into a child diagram and returns with Alt+Left
@@ -5969,8 +6088,21 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not open the interest discussion when generating
 - ✅ does not open the interest discussion when the scope picker is dismissed
 - ✅ does not read the folder when Generate runs untrusted
-- ✅ writes generated blueprints into extension storage instead of the workspace when storageUri is set
+- ✅ writes generated blueprints into the workspace blueprints folder
 - ✅ reveals a matching node in an open or newly opened architecture map panel
+- ✅ deletes the selected blueprint file from the workspace when confirmed
+- ✅ writes a container child under the selected system diagram
+- ✅ reuses the open architecture map when a child diagram is created
+- ✅ creates a child from the plus button when a list diagram is selected
+- ✅ starts a new system from the plus button when the list has no selection
+- ✅ writes a new diagram into the workspace blueprints folder
+- ✅ writes a Create zoom child into the workspace blueprints folder
+- ✅ opens a new diagram from the workspace file
+- ✅ opens an existing architecture map for editing
+- ✅ opens the blueprint YAML in the editor when Edit schema is requested
+- ✅ writes nothing when a save is requested in an untrusted workspace
+- ✅ does not open a stored copy that is missing from the workspace
+- ✅ opens the workspace blueprint when the same path exists in extension storage
 
 ### workspaceForensics
 
@@ -5984,6 +6116,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ defaults forensics off with a 365-day lookback
 - ✅ turns forensics on and clamps lookback to whole days
 - ✅ rejects non-positive lookbacks
+
+### workspaceYamlSchema
+
+#### workspace blueprint YAML schema
+
+- ✅ keeps nested blueprints on the ArchLens schema when Cloud Code loads SchemaStore
 
 ## Reporters
 

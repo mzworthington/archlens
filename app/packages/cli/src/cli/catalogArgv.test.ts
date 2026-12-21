@@ -19,6 +19,17 @@ describe('parse catalog commands', () => {
     expect(defaultEstateKeyPrefix('acme')).toBe('estates/acme');
   });
 
+  it('defaults publish-fragment path to .archlens/blueprints', () => {
+    const plan = parseCatalogPublishFragmentArgv([
+      'catalog',
+      'publish-fragment',
+      '--estate=acme',
+      '--product=payments',
+      '--source-ref=repo@abc',
+    ]);
+    expect(plan.targetPath).toBe('.archlens/blueprints');
+  });
+
   it('parses publish-fragment required flags', () => {
     const plan = parseCatalogPublishFragmentArgv([
       'catalog',

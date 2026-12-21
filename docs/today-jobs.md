@@ -80,7 +80,7 @@ The browser File System Access API builds BlueprintSpec in memory. Application l
 
 > TraceLens needs the CLI. Install, then run `archlens` in the repo.
 
-Interactive `archlens` prompts for parser, glob, output directory and TraceLens (on by default). It writes BlueprintSpec under `blueprints/` (or `--output`). Open that folder in Canvas.
+Interactive `archlens` prompts for parser, glob, output directory and TraceLens (on by default). It writes BlueprintSpec under `.archlens/blueprints/` (or `--output`). Open that folder in Canvas.
 
 1. **Install** `archlens` onto PATH (macOS / Linux snippet below).
 2. **Run** it from the repo you want to map.
@@ -154,12 +154,12 @@ AdviceLens does not invent a third dashboard. Priority comes from the git hotspo
 
 Headless flags skip prompts. Validation does not block catalog publish unless you pass `--validate`.
 
-1. **Scan** in CI to a `blueprints/` folder.
+1. **Scan** in CI to a `.archlens/blueprints/` folder.
 2. **Gate** with `archlens validate`, `archlens diff` or `archlens resilience`.
 3. **Publish** a catalog fragment when the estate view should update.
 
 ```
-archlens validate blueprints/
+archlens validate .archlens/blueprints/
 ```
 
 - [GitHub Actions workflows](./guide/ci-workflows.md)

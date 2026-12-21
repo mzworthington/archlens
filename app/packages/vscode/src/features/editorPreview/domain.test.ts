@@ -94,13 +94,13 @@ describe('blueprint relative key', () => {
 describe('open architecture map', () => {
   it('opens a scan whose file name left a dot in the entity ref', () => {
     const decision = decideOpenMap({
-      files: [{ path: '/repo/blueprints/archlens/context.yaml', content: dottedScan }],
+      files: [{ path: '/repo/.archlens/blueprints/archlens/context.yaml', content: dottedScan }],
     });
 
     expect(decision).toEqual({
       kind: 'diagram',
       diagram: {
-        sourcePath: '/repo/blueprints/archlens/context.yaml',
+        sourcePath: '/repo/.archlens/blueprints/archlens/context.yaml',
         level: 'context',
         systems: [
           {
@@ -116,13 +116,13 @@ describe('open architecture map', () => {
 
   it('shows the systems and the link between them', () => {
     const decision = decideOpenMap({
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
 
     expect(decision).toEqual({
       kind: 'diagram',
       diagram: {
-        sourcePath: '/repo/blueprints/context.yaml',
+        sourcePath: '/repo/.archlens/blueprints/context.yaml',
         level: 'context',
         systems: [
           { name: 'Checkout API', entityRef: 'checkout/api', type: 'software-system' },
@@ -142,13 +142,15 @@ describe('open architecture map', () => {
 
   it('treats Windows and forward-slash paths as the same file', () => {
     const decision = decideOpenMap({
-      files: [{ path: 'C:/repo/blueprints/context.yaml', content: checkout }],
-      selectedPath: 'C:\\repo\\blueprints\\context.yaml',
+      files: [{ path: 'C:/repo/.archlens/blueprints/context.yaml', content: checkout }],
+      selectedPath: 'C:\\repo\\.archlens\\blueprints\\context.yaml',
     });
 
     expect(decision.kind).toBe('diagram');
     expect(sameEditorPath('C:\\repo\\', 'C:/repo')).toBe(true);
-    expect(isInsideEditorPath('C:\\repo\\blueprints\\context.yaml', 'C:/repo')).toBe(true);
+    expect(isInsideEditorPath('C:\\repo\\.archlens\\blueprints\\context.yaml', 'C:/repo')).toBe(
+      true
+    );
     expect(isInsideEditorPath('C:/other/context.yaml', 'C:/repo')).toBe(false);
   });
 
@@ -159,8 +161,8 @@ describe('open architecture map', () => {
     const estate = checkout.replace('name: Checkout API', 'name: Estate API');
     const decision = decideOpenMap({
       files: [
-        { path: '/repo/blueprints/context.yaml', content: component },
-        { path: '/repo/blueprints/estate.yaml', content: estate },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: component },
+        { path: '/repo/.archlens/blueprints/estate.yaml', content: estate },
       ],
     });
 
@@ -189,8 +191,8 @@ describe('open architecture map', () => {
     const other = checkout.replace('name: Checkout API', 'name: Other API');
     const decision = decideOpenMap({
       files: [
-        { path: '/repo/blueprints/other.yaml', content: other },
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/other.yaml', content: other },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
       ],
     });
 
@@ -199,18 +201,26 @@ describe('open architecture map', () => {
 
   it('reports an empty folder when nothing in blueprints validates', () => {
     const decision = decideOpenMap({
-      files: [{ path: '/repo/blueprints/notes.yaml', content: notes }],
+      files: [{ path: '/repo/.archlens/blueprints/notes.yaml', content: notes }],
     });
 
     expect(decision).toEqual({ kind: 'empty' });
     expect(EMPTY_MAP_COPY).toBe('No map in this folder.');
   });
 
+  it('ignores a leftover top-level blueprints folder when opening the default map', () => {
+    const decision = decideOpenMap({
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+    });
+
+    expect(decision).toEqual({ kind: 'empty' });
+  });
+
   it('leaves a selected file that is not a blueprint in the text editor', () => {
     const decision = decideOpenMap({
       files: [
         { path: '/repo/notes.yaml', content: notes },
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
       ],
       selectedPath: '/repo/notes.yaml',
     });
@@ -219,10 +229,11 @@ describe('open architecture map', () => {
   });
 
   it('ignores a blueprint folder name that could escape the workspace', () => {
+    expect(safeBlueprintsFolder('.archlens/blueprints')).toBe('.archlens/blueprints');
     expect(safeBlueprintsFolder('blueprints')).toBe('blueprints');
-    expect(safeBlueprintsFolder('../secrets')).toBe('blueprints');
-    expect(safeBlueprintsFolder('nested/name')).toBe('blueprints');
-    expect(safeBlueprintsFolder('')).toBe('blueprints');
+    expect(safeBlueprintsFolder('../secrets')).toBe('.archlens/blueprints');
+    expect(safeBlueprintsFolder('nested/name')).toBe('nested/name');
+    expect(safeBlueprintsFolder('')).toBe('.archlens/blueprints');
   });
 
   it('keeps the filepath a scan stored on the system', () => {
@@ -231,7 +242,7 @@ describe('open architecture map', () => {
       'name: Checkout API\n    properties:\n      filepath: src/api.ts'
     );
     const decision = decideOpenMap({
-      files: [{ path: '/repo/blueprints/context.yaml', content: withFile }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: withFile }],
     });
 
     expect(decision.kind === 'diagram' && decision.diagram.systems[0]).toEqual({
@@ -360,6 +371,63 @@ describe('generate diagram from workspace', () => {
     expect(paths).toEqual(['/repo/blueprints/context.yaml']);
     expect(plan.diagram.level).toBe('context');
     expect(plan.diagram.systems.map(system => system.name)).toEqual(['vscode']);
+  });
+
+  it('keeps a hand-authored blueprint when generate replaces the scanned system folder', () => {
+    const authored = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: container
+metadata:
+  entityRef: superamazingtest
+  name: SuperAmazingTest
+nodes: []
+dependencies: []
+`;
+    const generated = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  entityRef: archlens
+  name: Archlens
+nodes:
+  - entityRef: archlens/app
+    type: software-system
+    name: app
+dependencies: []
+`;
+    const staleChild = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  entityRef: archlens/old
+  name: old
+nodes: []
+dependencies: []
+`;
+    const plan = blueprintWritePlan({
+      root: '/repo',
+      blueprintsFolder: '.archlens/blueprints',
+      files: [
+        { path: '/repo/.archlens/blueprints/superamazingtest.yaml', content: authored },
+        { path: '/repo/.archlens/blueprints/archlens/context.yaml', content: generated },
+        { path: '/repo/.archlens/blueprints/archlens/old-components.yaml', content: staleChild },
+      ],
+      scanned: [{ name: 'app', entityRef: 'archlens/app' }],
+      sourceFiles: ['/repo/app/src/index.ts'],
+      analyzed: [
+        {
+          path: '/repo/.archlens/blueprints/archlens/context.yaml',
+          content: generated,
+        },
+      ],
+    });
+
+    expect(plan.documents.some(document => document.path.endsWith('superamazingtest.yaml'))).toBe(
+      false
+    );
+    expect(
+      plan.documents.some(
+        document =>
+          document.path.endsWith('archlens/old-components.yaml') && document.content === undefined
+      )
+    ).toBe(true);
   });
 
   it('does not synthesize a duplicate root context.yaml when analyzed output already includes a context blueprint', () => {
@@ -519,8 +587,8 @@ dependencies: []
       .replace('name: Checkout API', 'name: Handler');
     const rows = reviewRows(
       systemsInBlueprints([
-        { path: '/repo/blueprints/context.yaml', content: checkout },
-        { path: '/repo/blueprints/api-components.yaml', content: child },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/api-components.yaml', content: child },
       ]),
       [
         { entityRef: 'checkout/api', name: 'Checkout API' },
@@ -556,13 +624,13 @@ dependencies: []
     );
     expect(
       hasUnsavedBlueprint([
-        { path: '/repo/blueprints/context.yaml', dirty: true, content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', dirty: true, content: checkout },
         { path: '/repo/src/api.ts', dirty: true, content: 'export {}' },
       ])
     ).toBe(true);
     expect(
       hasUnsavedBlueprint([
-        { path: '/repo/blueprints/context.yaml', dirty: false, content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', dirty: false, content: checkout },
       ])
     ).toBe(false);
     expect(REVIEW_NOTE).toBe('Nothing is written until you choose Write blueprint.');
@@ -750,32 +818,32 @@ describe('diagram navigation', () => {
   it('drills into the child diagram for the focused system', () => {
     const decision = decideDrill({
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
-        { path: '/repo/blueprints/api.yaml', content: container },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: container },
       ],
       focusedEntityRef: 'checkout/api',
-      currentPath: '/repo/blueprints/context.yaml',
+      currentPath: '/repo/.archlens/blueprints/context.yaml',
     });
 
     expect(decision.kind).toBe('child');
     if (decision.kind !== 'child') return;
     expect(decision.diagram.systems.map(system => system.name)).toEqual(['Handler']);
-    expect(decision.diagram.sourcePath).toBe('/repo/blueprints/api.yaml');
+    expect(decision.diagram.sourcePath).toBe('/repo/.archlens/blueprints/api.yaml');
   });
 
   it('opens the context diagram when zoom out names that system', () => {
     const decision = decideDrill({
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
-        { path: '/repo/blueprints/api.yaml', content: container },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: container },
       ],
       focusedEntityRef: 'checkout',
-      currentPath: '/repo/blueprints/api.yaml',
+      currentPath: '/repo/.archlens/blueprints/api.yaml',
     });
 
     expect(decision.kind).toBe('child');
     if (decision.kind !== 'child') return;
-    expect(decision.diagram.sourcePath).toBe('/repo/blueprints/context.yaml');
+    expect(decision.diagram.sourcePath).toBe('/repo/.archlens/blueprints/context.yaml');
     expect(decision.diagram.systems.map(system => system.name)).toEqual([
       'Checkout API',
       'Billing',
@@ -786,24 +854,24 @@ describe('diagram navigation', () => {
     const unnamedChild = container.replace('  entityRef: checkout/api\n', '');
     const decision = decideDrill({
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
-        { path: '/repo/blueprints/api.yaml', content: unnamedChild },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: unnamedChild },
       ],
       focusedEntityRef: 'checkout-api',
-      currentPath: '/repo/blueprints/context.yaml',
+      currentPath: '/repo/.archlens/blueprints/context.yaml',
     });
 
     expect(decision.kind).toBe('child');
     if (decision.kind !== 'child') return;
-    expect(decision.diagram.sourcePath).toBe('/repo/blueprints/api.yaml');
+    expect(decision.diagram.sourcePath).toBe('/repo/.archlens/blueprints/api.yaml');
   });
 
   it('stays put when the focused system has no child diagram', () => {
     expect(
       decideDrill({
-        files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+        files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
         focusedEntityRef: 'checkout/billing',
-        currentPath: '/repo/blueprints/context.yaml',
+        currentPath: '/repo/.archlens/blueprints/context.yaml',
       })
     ).toEqual({ kind: 'none', message: NO_LOWER_COPY });
   });
@@ -811,14 +879,14 @@ describe('diagram navigation', () => {
   it('returns the parent diagram from the breadcrumb', () => {
     const decision = decideBack({
       breadcrumb: [
-        { name: 'Checkout', sourcePath: '/repo/blueprints/context.yaml' },
-        { name: 'Checkout API', sourcePath: '/repo/blueprints/api.yaml' },
+        { name: 'Checkout', sourcePath: '/repo/.archlens/blueprints/context.yaml' },
+        { name: 'Checkout API', sourcePath: '/repo/.archlens/blueprints/api.yaml' },
       ],
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
-        { path: '/repo/blueprints/api.yaml', content: container },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: container },
       ],
-      sourcePath: '/repo/blueprints/context.yaml',
+      sourcePath: '/repo/.archlens/blueprints/context.yaml',
     });
 
     expect(decision.kind).toBe('parent');
@@ -828,7 +896,7 @@ describe('diagram navigation', () => {
       'Billing',
     ]);
     expect(decision.breadcrumb).toEqual([
-      { name: 'Checkout', sourcePath: '/repo/blueprints/context.yaml' },
+      { name: 'Checkout', sourcePath: '/repo/.archlens/blueprints/context.yaml' },
     ]);
   });
 });
@@ -868,7 +936,7 @@ describe('copy diagram as mermaid', () => {
 });
 
 const checkoutDiagram = {
-  sourcePath: '/repo/blueprints/context.yaml',
+  sourcePath: '/repo/.archlens/blueprints/context.yaml',
   level: 'context' as const,
   systems: [
     { name: 'Checkout API', entityRef: 'checkout/api' },
@@ -976,8 +1044,8 @@ dependencies: []
 
     const decision = decideRevealNode({
       files: [
-        { path: '/repo/blueprints/context.yaml', content: contextMap },
-        { path: '/repo/blueprints/api.yaml', content: componentMap },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: contextMap },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: componentMap },
       ],
       targetPath: '/repo/src/api/handler.ts',
       workspaceRoot: '/repo',
@@ -985,13 +1053,13 @@ dependencies: []
 
     expect(decision.kind).toBe('diagram');
     if (decision.kind !== 'diagram') return;
-    expect(decision.diagram.sourcePath).toBe('/repo/blueprints/api.yaml');
+    expect(decision.diagram.sourcePath).toBe('/repo/.archlens/blueprints/api.yaml');
     expect(decision.entityRef).toBe('checkout/api/handler');
   });
 
   it('returns not-found when no blueprint node owns the file', () => {
     const decision = decideRevealNode({
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
       targetPath: '/repo/src/unmapped.ts',
       workspaceRoot: '/repo',
     });

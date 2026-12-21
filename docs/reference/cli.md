@@ -44,7 +44,7 @@ Keep `archlens` and the `tree-sitter*.wasm` files in the same directory on `PATH
 | `--version`, `-V`         | boolean | off                                 | Print version and exit                                                               |
 | `--headless`              | boolean | off                                 | Skip interactive prompts                                                             |
 | `--no-update-check`       | boolean | off                                 | Skip the startup update prompt                                                       |
-| `--output=<dir>`          | string  | `blueprints`                        | Blueprint output folder. Overridden by `ARCHLENS_OUTPUT_DIR` when the flag is absent |
+| `--output=<dir>`          | string  | `.archlens/blueprints`              | Blueprint output folder. Overridden by `ARCHLENS_OUTPUT_DIR` when the flag is absent |
 | `--glob=<pattern>`        | string  | `**/*.{ts,tsx,cs,java,go,py,rs,tf}` | Source files to scan                                                                 |
 | `--context=<name>`        | string  | `blueprint`                         | Root `entityRef` slug                                                                |
 | `--system-name=<name>`    | string  | unset                               | Software system name for this repository on a multi-repository product               |
@@ -90,17 +90,17 @@ Keep `archlens` and the `tree-sitter*.wasm` files in the same directory on `PATH
 
 ### `enrich`
 
-| Flag                 | Type    | Default      | Description                        |
-| -------------------- | ------- | ------------ | ---------------------------------- |
-| `--output=<dir>`     | string  | `blueprints` | Blueprint folder                   |
-| `--git`              | boolean | off          | Also refresh TraceLens git metrics |
-| `--git-since=<days>` | number  | `365`        | Lookback when you set `--git`      |
+| Flag                 | Type    | Default                | Description                        |
+| -------------------- | ------- | ---------------------- | ---------------------------------- |
+| `--output=<dir>`     | string  | `.archlens/blueprints` | Blueprint folder                   |
+| `--git`              | boolean | off                    | Also refresh TraceLens git metrics |
+| `--git-since=<days>` | number  | `365`                  | Lookback when you set `--git`      |
 
 ### `validate`
 
 | Flag                     | Type             | Default                           | Description                                           |
 | ------------------------ | ---------------- | --------------------------------- | ----------------------------------------------------- |
-| `--path=<dir>`           | string           | `blueprints`                      | Blueprint tree. A positional path sets the same value |
+| `--path=<dir>`           | string           | `.archlens/blueprints`            | Blueprint tree. A positional path sets the same value |
 | `--format=<format>`      | `text` \| `json` | `text`                            | Output format                                         |
 | `--contract`             | boolean          | off                               | Also fail on BlueprintSpec wiring and schema issues   |
 | `--since-commit[=<ref>]` | string           | `HEAD~1` when the flag is present | Compare health to blueprints at a git ref             |
@@ -110,17 +110,17 @@ Keep `archlens` and the `tree-sitter*.wasm` files in the same directory on `PATH
 
 Exits `1` when the trees differ.
 
-| Flag                | Type             | Default          | Description                                                      |
-| ------------------- | ---------------- | ---------------- | ---------------------------------------------------------------- |
-| `--baseline=<dir>`  | string           | `blueprints`     | Baseline tree. The first positional argument sets the same value |
-| `--current=<dir>`   | string           | same as baseline | Current tree. The second positional argument sets the same value |
-| `--format=<format>` | `text` \| `json` | `text`           | Output format                                                    |
+| Flag                | Type             | Default                | Description                                                      |
+| ------------------- | ---------------- | ---------------------- | ---------------------------------------------------------------- |
+| `--baseline=<dir>`  | string           | `.archlens/blueprints` | Baseline tree. The first positional argument sets the same value |
+| `--current=<dir>`   | string           | same as baseline       | Current tree. The second positional argument sets the same value |
+| `--format=<format>` | `text` \| `json` | `text`                 | Output format                                                    |
 
 ### `publish`
 
 | Flag                      | Type                    | Default                                | Description                               |
 | ------------------------- | ----------------------- | -------------------------------------- | ----------------------------------------- |
-| `--path=<dir>`            | string                  | `blueprints`                           | Blueprint tree                            |
+| `--path=<dir>`            | string                  | `.archlens/blueprints`                 | Blueprint tree                            |
 | `--workspace-name=<name>` | string                  | `blueprints`                           | Workspace name for `entityRef` resolution |
 | `--provider=<name>`       | `r2` \| `s3` \| `azure` | `OBJECT_STORAGE_PROVIDER` or `r2`      | Object storage provider                   |
 | `--format=<format>`       | `text` \| `json`        | `text`                                 | Output format                             |
@@ -133,16 +133,16 @@ Exits `1` when the trees differ.
 
 ### `resilience`
 
-| Flag                        | Type                       | Default      | Description                                        |
-| --------------------------- | -------------------------- | ------------ | -------------------------------------------------- |
-| `--path=<dir>`              | string                     | `blueprints` | Blueprint tree                                     |
-| `--chaos-specs=<dir>`       | string                     | unset        | ChaosSpec YAML directory                           |
-| `--min-sla=<percent>`       | number                     | `100`        | Exit `1` when the worst SLA is below this percent  |
-| `--fail-on-recommendations` | boolean                    | off          | Exit `1` when the command emits any recommendation |
-| `--max-region-outages=<n>`  | number                     | `15`         | Cap region-outage scenarios per diagram            |
-| `--max-fan-in-probes=<n>`   | number                     | `5`          | Cap fan-in latency probes per diagram              |
-| `--format=<format>`         | `text` \| `json` \| `yaml` | `text`       | Output format                                      |
-| `--output=<file>`           | string                     | unset        | Write the AdviceLens report to this file           |
+| Flag                        | Type                       | Default                | Description                                        |
+| --------------------------- | -------------------------- | ---------------------- | -------------------------------------------------- |
+| `--path=<dir>`              | string                     | `.archlens/blueprints` | Blueprint tree                                     |
+| `--chaos-specs=<dir>`       | string                     | unset                  | ChaosSpec YAML directory                           |
+| `--min-sla=<percent>`       | number                     | `100`                  | Exit `1` when the worst SLA is below this percent  |
+| `--fail-on-recommendations` | boolean                    | off                    | Exit `1` when the command emits any recommendation |
+| `--max-region-outages=<n>`  | number                     | `15`                   | Cap region-outage scenarios per diagram            |
+| `--max-fan-in-probes=<n>`   | number                     | `5`                    | Cap fan-in latency probes per diagram              |
+| `--format=<format>`         | `text` \| `json` \| `yaml` | `text`                 | Output format                                      |
+| `--output=<file>`           | string                     | unset                  | Write the AdviceLens report to this file           |
 
 ### `catalog`
 
@@ -164,7 +164,7 @@ Exits `1` when the trees differ.
 | `--fragment-key=<id>` | string  | `product` or `product--system` | Override the fragment key                     |
 | `--source-ref=<ref>`  | string  | unset                          | Repository identity, such as `repo@sha`       |
 | `--run-id=<id>`       | string  | UTC timestamp                  | Run id                                        |
-| `--path=<dir>`        | string  | `blueprints`                   | Blueprint tree                                |
+| `--path=<dir>`        | string  | `.archlens/blueprints`         | Blueprint tree                                |
 | `--key-prefix=<path>` | string  | `estates/{estate}/`            | Object key prefix                             |
 | `--no-dry-run`        | boolean | off                            | Upload the fragment                           |
 | `--validate`          | boolean | off                            | Fail when workspace validation fails          |
@@ -212,7 +212,7 @@ Names only. Don't commit secret values.
 
 | Name                               | Default                  | Description                                                                 |
 | ---------------------------------- | ------------------------ | --------------------------------------------------------------------------- |
-| `ARCHLENS_OUTPUT_DIR`              | `blueprints`             | Output directory when `--output` is absent                                  |
+| `ARCHLENS_OUTPUT_DIR`              | `.archlens/blueprints`   | Output directory when `--output` is absent                                  |
 | `ARCHLENS_INTERACTIVE`             | unset                    | `1` or `true` forces interactive mode                                       |
 | `ARCHLENS_VERSION`                 | `dev`                    | Embedded at CLI build time                                                  |
 | `ARCHLENS_GITHUB_REPO`             | `mzworthington/archlens` | Release repository for `update`                                             |

@@ -1,4 +1,9 @@
-import { isYamlPath } from '../features/editorPreview/copyConstants';
+import {
+  DELETE_DIAGRAM_CONFIRM,
+  DELETE_DIAGRAM_DETAIL,
+  DELETE_DIAGRAM_TITLE,
+  isYamlPath,
+} from '../features/editorPreview/copyConstants';
 import type {
   BlueprintDocument,
   BlueprintFile,
@@ -20,6 +25,7 @@ import {
   showEmptyMap,
 } from './webviewPanelAdapter';
 import {
+  askDiagramName,
   askGenerateInterest,
   askScanGlob,
   askScanScope,
@@ -57,6 +63,7 @@ export async function createEditorHost<Uri extends FileUri>(
     recordTelemetry: options?.recordTelemetry,
     forensicsSettings: () => configuredForensicsSettings(api),
     selectedPath: () => selection.filePath,
+    listPath: () => (resource ? selection.filePath : undefined),
     selectedFolder: () => selection.folderPath,
     hintPath: () => selection.hintPath,
     workspaceFolders: () => workspaceFolders(api),
@@ -64,12 +71,17 @@ export async function createEditorHost<Uri extends FileUri>(
     readSelectedFile: () => readSelected(api, selection.filePath),
     listBlueprintFiles: folderPath => listBlueprintFiles(api, folderPath),
     blueprintsFolder: () => configuredBlueprintsFolder(api),
-    blueprintsRoot: workspaceRoot => api.storageUri?.fsPath ?? workspaceRoot,
+    blueprintsRoot: workspaceRoot => workspaceRoot,
     showMessage: message => {
       void api.window.showInformationMessage(message, {});
     },
     showDiagram: (diagram, diagramOptions) => showDiagram(api, diagram, diagramOptions),
+    showBlueprintFile: async filePath => {
+      const document = await api.workspace.openTextDocument(api.Uri.file(filePath));
+      await api.window.showTextDocument(document, api.ViewColumn.One);
+    },
     showEmptyMap: () => showEmptyMap(api),
+    askDiagramName: () => askDiagramName(api),
     askGenerateInterest: () => askGenerateInterest(api),
     openDiscussion: async url => {
       await api.env.openExternal(api.Uri.parse(url));
@@ -134,6 +146,14 @@ export async function createEditorHost<Uri extends FileUri>(
         options?.onBlueprintsChanged?.();
       }
       return result;
+    },
+    askDeleteBlueprint: async () => {
+      const choice = await api.window.showInformationMessage(
+        DELETE_DIAGRAM_TITLE,
+        { modal: true, detail: DELETE_DIAGRAM_DETAIL },
+        DELETE_DIAGRAM_CONFIRM
+      );
+      return choice === DELETE_DIAGRAM_CONFIRM;
     },
   };
 }

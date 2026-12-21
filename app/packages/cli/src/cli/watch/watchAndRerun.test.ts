@@ -37,6 +37,11 @@ describe('resolveWatchOptions', () => {
     expect(options.debounceMs).toBe(250);
     expect(options.scanRoot).toBe(process.cwd());
   });
+
+  it('defaults the watch output directory to .archlens/blueprints', () => {
+    const plan = parseArchlensArgv(['--headless', '--watch']);
+    expect(resolveWatchOptions(plan).outputDir).toBe('.archlens/blueprints');
+  });
 });
 
 describe('watchAndRerun', () => {

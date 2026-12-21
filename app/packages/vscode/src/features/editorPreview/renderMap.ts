@@ -25,6 +25,10 @@ export function renderEmptyMap(): string {
 <body>
 <main>
 <p>${escapeHtml(EMPTY_MAP_COPY)}</p>
+<p>
+<a href="command:archlens.newDiagram">New diagram</a>
+<a href="command:archlens.generateFromWorkspace">Generate from workspace</a>
+</p>
 </main>
 </body>
 </html>`;
@@ -40,6 +44,7 @@ export function renderCanvasShell(input: {
   theme?: MapColorTheme;
   blueprints?: readonly { name: string; content: string }[];
   surface?: MapSurface;
+  authoring?: boolean;
 }): string {
   const surface = mapSurface(input.surface);
   const copy = surfaceCopy(surface);
@@ -59,7 +64,7 @@ export function renderCanvasShell(input: {
 <style>${BOOT_STYLE}</style>
 <style>html,body,#root{height:100%;margin:0;} ${FLOW_DRAG}</style>
 </head>
-<body data-hotspots="${input.hotspots ? 'on' : 'off'}" data-surface="${surface}">
+<body data-hotspots="${input.hotspots ? 'on' : 'off'}" data-surface="${surface}" data-authoring="${input.authoring ? 'on' : 'off'}">
 <div id="root"><div class="archlens-boot" role="status" aria-live="polite"><div class="archlens-boot-spinner" aria-hidden="true"></div><span>${copy.loading}</span></div></div>
 ${jsonScript('blueprint', nonce, input.yaml)}
 ${jsonScript('blueprints', nonce, input.blueprints ?? [])}

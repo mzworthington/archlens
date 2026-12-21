@@ -205,13 +205,30 @@ export const BrowserWorkspaceAdapter: WorkspacePort = {
     if (!activeDirectoryHandle) {
       throw new Error('No workspace directory active');
     }
-    return scanDirectory(activeDirectoryHandle);
+    const files = await scanDirectory(activeDirectoryHandle, '', activeDirectoryHandle.name);
+    const defaultPrefix = '.archlens/blueprints/';
+    const defaultFiles = files.filter(file => file.name.startsWith(defaultPrefix));
+    return defaultFiles.length > 0 ? defaultFiles : files;
   },
 };
 
+function shouldScanDirectory(
+  name: string,
+  pickedRootName: string,
+  relativePrefix: string
+): boolean {
+  if (name === 'node_modules') return false;
+  if (name.startsWith('.') && name !== '.archlens') return false;
+  if (relativePrefix === '' && name === 'blueprints' && pickedRootName !== 'blueprints') {
+    return false;
+  }
+  return true;
+}
+
 async function scanDirectory(
   dirHandle: FileSystemDirectoryHandle,
-  relativePrefix = ''
+  relativePrefix = '',
+  pickedRootName = dirHandle.name
 ): Promise<Array<{ name: string; content: string }>> {
   const files: Array<{ name: string; content: string }> = [];
   for await (const entry of dirHandle.values()) {
@@ -223,8 +240,8 @@ async function scanDirectory(
         files.push({ name: relativePath, content });
       }
     } else if (entry.kind === 'directory') {
-      if (entry.name !== 'node_modules' && !entry.name.startsWith('.')) {
-        const subFiles = await scanDirectory(entry, relativePath);
+      if (shouldScanDirectory(entry.name, pickedRootName, relativePrefix)) {
+        const subFiles = await scanDirectory(entry, relativePath, pickedRootName);
         files.push(...subFiles);
       }
     }

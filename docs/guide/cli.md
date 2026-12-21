@@ -31,12 +31,12 @@ archlens
 archlens scan
 archlens enrich
 archlens enrich --output=custom-blueprints
-archlens validate blueprints/
+archlens validate .archlens/blueprints/
 archlens diff base-blueprints/ pr-blueprints/
-archlens resilience blueprints/ --format=json --output=.archlens/advicelens-report.json --min-sla=95
-archlens catalog publish-fragment blueprints/ --estate=acme --product=payments --source-ref=repo@sha --no-dry-run
+archlens resilience .archlens/blueprints/ --format=json --output=.archlens/advicelens-report.json --min-sla=95
+archlens catalog publish-fragment .archlens/blueprints/ --estate=acme --product=payments --source-ref=repo@sha --no-dry-run
 archlens catalog compose --estate=acme --no-dry-run
-archlens --headless --glob="**/*.{ts,tsx}" --output="blueprints"
+archlens --headless --glob="**/*.{ts,tsx}" --output=".archlens/blueprints"
 ```
 
 See [GitHub Actions workflows](./ci-workflows.md) for the publish, fragment, and compose jobs.
@@ -74,15 +74,15 @@ By default, a scan creates a system context when none exists: the discovered sys
 ### Workflow
 
 1. Author, or assemble, a `level: context` seed under the output directory:
-   - `blueprints/<ctx>/context.yaml`, or
-   - `blueprints/context.yaml` when you omit the context folder.
+   - `.archlens/blueprints/<ctx>/context.yaml`, or
+   - `.archlens/blueprints/context.yaml` when you omit the context folder.
      Prefer an existing seed path when you run the scan again.
 2. Run the scan with the same `--context`, and the same `--output`, so the writer loads that file as the merge base.
 3. Open the result in Canvas. Personas and third parties stay. The scan hydrates systems from the repo.
 
 ```bash
-# Example: seed already at blueprints/acme/context.yaml
-archlens scan --headless --output=blueprints --context=acme
+# Example: seed already at .archlens/blueprints/acme/context.yaml
+archlens scan --headless --output=.archlens/blueprints --context=acme
 ```
 
 ### What a scan does to a declared seed
@@ -108,7 +108,7 @@ You don't need a home-versus-secondary seed flag. Omit a redundant `name`, and k
 When Terraform or Pulumi lives in a separate package or repo, declare an infra spoke in the shared context seed and list the product systems it supports:
 
 ```yaml
-# blueprints/acme/context.yaml (shared landscape seed)
+# .archlens/blueprints/acme/context.yaml (shared landscape seed)
 nodes:
   - entityRef: acme/checkout
     type: software-system
@@ -125,14 +125,14 @@ Then scan the infra root with the same `--context`, and with a seed already pres
 ```bash
 # Explicit infra package / repo - cwd is the Pulumi/Terraform project
 cd infra/cloudflare
-archlens scan --headless --output=/path/to/blueprints --context=acme
+archlens scan --headless --output=/path/to/.archlens/blueprints --context=acme
 ```
 
 The scan attaches container products under that spoke and proposes vendor third parties, with an edge from each `serves` target. See [Meaningful external dependencies](#meaningful-external-dependencies).
 
 ### This repository
 
-ArchLens commits its own seed at [`blueprints/archlens/context.yaml`](https://github.com/mzworthington/archlens/blob/main/blueprints/archlens/context.yaml), the same path a consumer uses. A publish scan hydrates into that file. There is no separate JSON assemble step.
+ArchLens commits its own seed at [`.archlens/blueprints/archlens/context.yaml`](https://github.com/mzworthington/archlens/blob/main/.archlens/blueprints/archlens/context.yaml), the same path a consumer uses. A publish scan hydrates into that file. There is no separate JSON assemble step.
 
 An external demo repo has no in-tree seed, so [publish-demo-catalog](./ci-workflows.md) assembles a synthetic context from `contextDeclaration` on each entry in [`scripts/blueprint-sample-repos.json`](https://github.com/mzworthington/archlens/blob/main/scripts/blueprint-sample-repos.json), through `scripts/assemble-context-seed.mjs`, before the scan.
 
@@ -158,7 +158,7 @@ When the scan root contains Terraform, `.tf` or `.tf.json`, the CLI also writes 
 - It discovers root modules, directories with `.tf` files. A nested module directory isn't a separate system.
 - It parses the files statically. It doesn't run `terraform init` or `terraform plan`.
 - It adds an **Infrastructure** hub on `context.yaml` and links each Terraform root as a spoke, the same pattern as a code product hub.
-- It writes `blueprints/<root>/containers.yaml` for each root module.
+- It writes `.archlens/blueprints/<root>/containers.yaml` for each root module.
 - Context diagrams use **d3-hierarchy**, from person to hubs to subsystems. Container and component levels keep Dagre.
 
 You don't pass a flag. If Terraform files exist under the scan root, the scan maps them.
@@ -170,7 +170,7 @@ When the scan root contains Pulumi projects, `Pulumi.yaml`, the CLI also writes 
 - It discovers Pulumi projects, directories with `Pulumi.yaml`. It skips a nested project under an outer root.
 - It parses the files statically. It doesn't run `pulumi preview` or a stack export.
 - It adds an **Infrastructure** hub on `context.yaml` and links each project as a spoke, the same pattern as a Terraform root.
-- It writes `blueprints/<project>/containers.yaml` for each project.
+- It writes `.archlens/blueprints/<project>/containers.yaml` for each project.
 - It collects source files by runtime:
   - `yaml` collects `*.yaml` and `*.yml` in the project directory, and it skips stack config such as `Pulumi.prod.yaml`.
   - `nodejs` collects `*.ts` and `*.tsx` in the project directory.
@@ -227,7 +227,7 @@ Declare `properties.role: infrastructure` and `properties.serves: <system-ref>[,
 
 ### Infra scan in this repository
 
-ArchLens uses [`infra/cloudflare`](../../infra/cloudflare) with the committed seed [`blueprints/archlens/context.yaml`](../../blueprints/archlens/context.yaml). `archlens/cloudflare` serves `archlens`.
+ArchLens uses [`infra/cloudflare`](../../infra/cloudflare) with the committed seed [`.archlens/blueprints/archlens/context.yaml`](../../.archlens/blueprints/archlens/context.yaml). `archlens/cloudflare` serves `archlens`.
 
 Canvas has no IaC paste wizard. Browser lite scan and the CLI share this significance filter. See [Infrastructure from a scan](./canvas.md#infrastructure-from-a-scan).
 

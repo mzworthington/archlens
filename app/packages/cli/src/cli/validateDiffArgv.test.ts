@@ -7,9 +7,9 @@ import {
 } from './parseArchlensArgv';
 
 describe('parseValidateArgv', () => {
-  it('defaults to blueprints/ with health-only mode', () => {
+  it('defaults to .archlens/blueprints with health-only mode', () => {
     const plan = parseValidateArgv(['validate']);
-    expect(plan.targetPath).toBe('blueprints');
+    expect(plan.targetPath).toBe('.archlens/blueprints');
     expect(plan.includeContract).toBe(false);
     expect(plan.sinceCommit).toBeUndefined();
   });
@@ -39,10 +39,10 @@ describe('parseValidateArgv', () => {
 });
 
 describe('parseDiffArgv', () => {
-  it('defaults baseline and current to blueprints when omitted', () => {
+  it('defaults baseline and current to .archlens/blueprints when omitted', () => {
     const plan = parseDiffArgv(['diff']);
-    expect(plan.baselinePath).toBe('blueprints');
-    expect(plan.currentPath).toBe('blueprints');
+    expect(plan.baselinePath).toBe('.archlens/blueprints');
+    expect(plan.currentPath).toBe('.archlens/blueprints');
   });
 
   it('accepts positional baseline and current paths', () => {
@@ -76,9 +76,9 @@ describe('parseArchlensCommand', () => {
 });
 
 describe('parsePublishArgv', () => {
-  it('defaults to blueprints with dry run enabled and validation skipped', () => {
+  it('defaults to .archlens/blueprints with dry run enabled and validation skipped', () => {
     const plan = parsePublishArgv(['publish']);
-    expect(plan.targetPath).toBe('blueprints');
+    expect(plan.targetPath).toBe('.archlens/blueprints');
     expect(plan.dryRun).toBe(true);
     expect(plan.skipValidation).toBe(true);
     expect(plan.format).toBe('text');

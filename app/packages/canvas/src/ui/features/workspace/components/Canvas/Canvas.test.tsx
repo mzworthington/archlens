@@ -555,7 +555,7 @@ describe('Canvas Component', () => {
     expect(useBlueprintStore.getState().selectedNodeId).toBeNull();
   });
 
-  it('lets the extension preview drag nodes without connecting or dropping', () => {
+  it('lets the extension map drag and connect nodes', () => {
     render(
       <ExtensionPreviewProvider>
         <Canvas />
@@ -563,7 +563,6 @@ describe('Canvas Component', () => {
     );
 
     expect(lastFlowProps.nodesDraggable).toBe(true);
-    expect(lastFlowProps.nodesConnectable).toBe(false);
-    expect(lastFlowProps.onDrop).toBeUndefined();
+    expect(lastFlowProps.nodesConnectable).toBe(true);
   });
 });

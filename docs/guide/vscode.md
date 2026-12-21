@@ -1,6 +1,6 @@
 # Editor
 
-The ArchLens editor extension shows a BlueprintSpec map beside your code in Visual Studio Code and in other VS Code-compatible editors. The same package installs from the Visual Studio Marketplace and from Open VSX. Generate a map from the open workspace, then move between a system and its source file. Drag a system to reposition it. Links, notes, and live share stay in [ArchLens Canvas](./canvas.md). The map banner says **Read-only preview**.
+The ArchLens editor extension shows a BlueprintSpec map beside your code in Visual Studio Code and in other VS Code-compatible editors. The same package installs from the Visual Studio Marketplace and from Open VSX. Open an existing map, start a blank diagram, or generate from source when you ask. Edit the map: add a component from **Catalog**, drag a system, or connect nodes. Those edits write the open YAML. **Edit schema** opens that YAML in the editor. **New diagram** and **Generate diagram from workspace** write `.archlens/blueprints/` in the open repository. Saving the YAML redraws the map. Live share, ChaosLens, and Mermaid import stay in [ArchLens Canvas](./canvas.md).
 
 ![Architecture map beside the blueprint](../screenshots/editor-map.png)
 
@@ -20,55 +20,60 @@ The ArchLens editor extension shows a BlueprintSpec map beside your code in Visu
 
 **Canvas** is the web app at `/workspace`. **Browser scan** is that Canvas after **Investigate**, then **Browser lite scan**. **CLI** is that Canvas after `archlens scan`, plus the CLI jobs that stay on the command line. **Editor** is this extension in VS Code and in the editors that install from Open VSX.
 
-|                           | Canvas | Browser scan | CLI | Editor |
-| ------------------------- | ------ | ------------ | --- | ------ |
-| Edit the diagram          | ✅     | ✅           | ✅  | ❌     |
-| Live share                | ✅     | ✅           | ✅  | ❌     |
-| ChaosLens                 | ✅     | ✅           | ✅  | ❌     |
-| AdviceLens                | ✅     | ✅           | ✅  | ❌     |
-| Mermaid import            | ✅     | ✅           | ✅  | ❌     |
-| TraceLens                 | ✅     | ✅           | ✅  | ✅     |
-| Generate from source      | ❌     | ✅           | ✅  | ✅     |
-| Git hotspots              | ❌     | ✅           | ✅  | ✅     |
-| `blueprints/` in the repo | ✅     | ✅           | ✅  | ❌     |
-| Watch mode                | ❌     | ❌           | ✅  | ❌     |
-| Publish a catalog         | ❌     | ❌           | ✅  | ❌     |
-| Open the source file      | ✅     | ✅           | ✅  | ✅     |
-| Follow the open file      | ❌     | ❌           | ❌  | ✅     |
-| Problems list             | ❌     | ❌           | ❌  | ✅     |
-| Rust                      | ❌     | ✅           | ✅  | ❌     |
+|                                     | Canvas | Browser scan | CLI | Editor |
+| ----------------------------------- | ------ | ------------ | --- | ------ |
+| Edit the diagram                    | ✅     | ✅           | ✅  | ✅     |
+| Live share                          | ✅     | ✅           | ✅  | ❌     |
+| ChaosLens                           | ✅     | ✅           | ✅  | ❌     |
+| AdviceLens                          | ✅     | ✅           | ✅  | ❌     |
+| Mermaid import                      | ✅     | ✅           | ✅  | ❌     |
+| TraceLens                           | ✅     | ✅           | ✅  | ✅     |
+| Generate from source                | ❌     | ✅           | ✅  | ✅     |
+| Git hotspots                        | ❌     | ✅           | ✅  | ✅     |
+| `.archlens/blueprints/` in the repo | ✅     | ✅           | ✅  | ✅     |
+| Watch mode                          | ❌     | ❌           | ✅  | ❌     |
+| Publish a catalog                   | ❌     | ❌           | ✅  | ❌     |
+| Open the source file                | ✅     | ✅           | ✅  | ✅     |
+| Follow the open file                | ❌     | ❌           | ❌  | ✅     |
+| Problems list                       | ❌     | ❌           | ❌  | ✅     |
+| Rust                                | ❌     | ✅           | ✅  | ❌     |
 
-Git hotspots need a folder with `.git`. A ZIP has none. The editor stays off until `archlens.forensics.enabled`. A browser scan writes `blueprints/` when you commit a folder. A ZIP does not. Generate in the editor writes extension storage. A browser scan stops at 2,000 files, 1 MB each, and 32 MB in total. The editor scan reads TypeScript, JavaScript, C#, Python, Go, Java, Terraform, and Pulumi. See [TraceLens](./tracelens.md), [ChaosLens](./chaoslens.md), and [AdviceLens](./advicelens.md). The path from this preview to Canvas jobs, including editor tracking, is the [Editor parity roadmap](../plans/editor-parity-roadmap.md).
+Git hotspots need a folder with `.git`. A ZIP has none. Git hotspots stay off until `archlens.forensics.enabled`. A browser scan writes `.archlens/blueprints/` when you commit a folder. A ZIP does not. Opening the editor map does not scan source. **Generate diagram from workspace** writes `.archlens/blueprints/` in the open repository when you ask. **New diagram** writes `.archlens/blueprints/<name>/context.yaml` at once. Map edits write the open YAML. Saving the blueprint YAML redraws the open map. A browser scan stops at 2,000 files, 1 MB each, and 32 MB in total. The editor scan reads TypeScript, JavaScript, C#, Python, Go, Java, Terraform, and Pulumi. See [TraceLens](./tracelens.md), [ChaosLens](./chaoslens.md), and [AdviceLens](./advicelens.md). The path from this map to Canvas jobs, including editor tracking, is the [Editor parity roadmap](../plans/editor-parity-roadmap.md).
 
 ## Commands
 
 The extension reads a folder only after the workspace is trusted. In Restricted Mode it reports `ArchLens does not read this folder until the workspace is trusted.`
 
-- **Open architecture map** shows the systems and the links. From the Command Palette, the focused YAML file is the map. A folder with no blueprint opens the panel and says **No map in this folder.**
-- **Generate diagram from workspace** asks for **Whole workspace**, **This folder**, or **Custom files**, then writes BlueprintSpec into the extension's storage for this workspace and opens the map. The repository is unchanged. Dismissing the scope picker writes nothing.
+- **Open architecture map** shows the systems and the links. From the Command Palette, the focused YAML file is the map. Opening the map does not scan source. A folder with no blueprint opens the panel and says **No map in this folder.** That panel offers **New diagram** and **Generate from workspace**. Later opens reuse that same Architecture map panel.
+- **New diagram** asks for a name, writes an empty system BlueprintSpec to `.archlens/blueprints/<name>/context.yaml`, and opens that map. The plus on the **Systems** and **Files** title bars runs the same command. When a diagram is selected in the list, the plus asks for a name and writes a child of that diagram.
+- **Edit schema** on an open map opens that blueprint YAML in the editor. The right panel opens on **Catalog**. Click an archetype to add that component. Adding a node, connecting systems, or saving the YAML writes the open blueprint and redraws the map.
+- **Generate diagram from workspace** runs from the sparkle on **Systems**, the Command Palette, or the empty-map link. It asks for **Whole workspace**, **This folder**, or **Custom files**, then replaces the scanned system folder under `.archlens/blueprints/` and opens the map. Other blueprint files in that folder stay. Dismissing the scope picker writes nothing.
 - **Reveal node in ArchLens** focuses the system for the active file. A file with no matching node stays on the message **No ArchLens node matches this file yet.**
 - **Code** on a system opens that source file in the editor. A system with no file stays on the map.
 - Double-click a system, or press Enter, to open a child diagram. Alt+Left, or the parent in the breadcrumb, comes back. A system with no child diagram stays put.
-- **Copy diagram as Mermaid** copies a flowchart of the systems on screen. The YAML file stays as it is. An empty diagram says **Nothing to copy.**
-- **Clear generated diagrams**, on the Systems view, deletes diagrams this extension generated for the open workspace. It asks first. Blueprint files in the repository stay. Settings stay. The open map redraws from what remains.
-- The **Systems** view in the Activity Bar lists the systems. When the blueprint stores forensics, a node can show a hotspot count.
+- **Copy diagram as Mermaid** copies a flowchart of the systems on screen. With no map open, the same command copies the selected blueprint file. The YAML file stays as it is. An empty diagram says **Nothing to copy.**
+- **Clear diagrams**, on the Systems view, deletes generated system folders under `.archlens/blueprints/`. Hand-authored files at the blueprints root stay. It asks first. Settings stay. The open map redraws from what remains.
+- **Delete diagram** on a **Files** or **Systems** row removes that blueprint file. It asks first.
+- **Create child** on a **Files** file or a **Systems** row asks for a name, then writes the next diagram down using the same folders as generate. A system child goes to `<system>/<child>/containers.yaml`. A container child goes to `<child>-components.yaml` in that container folder. A component child nests under a folder named for the parent component.
+- The **Systems** view in the Activity Bar lists the systems. The title bar holds **New diagram**, generate, settings, and clear diagrams. When the blueprint stores forensics, a node can show a hotspot count. The view selects the diagram that matches the open map.
+- The **Files** view shows the workspace `.archlens/blueprints/` folder as a tree. The group starts collapsed. Expand a folder to see the YAML inside it. The plus on the title bar starts a blank system, or a child when a file is selected. Click a file to open its map. Right-click a file and choose **Open file**, **Create child**, **Copy diagram as Mermaid**, or **Delete diagram**. The view selects the YAML for the diagram in context.
 - **Workspace display**, in the same Activity Bar, changes what the map draws: tests, externals, selected dependencies, the coupling lens, and the risk heatmap.
 - **TraceLens**, in the same Activity Bar, shows the metrics and graphs for the open diagram and for the node selected on the map.
 - Opening or saving a blueprint puts a cycle, or the first failed check, in Problems. YAML that is not a blueprint gets no ArchLens problem.
 
-**Open architecture map** reads `blueprints/` in the workspace and the extension storage copy. When the same relative path exists in both, the map shows the stored file. Saving a blueprint YAML file redraws the open map.
+**Open architecture map** reads `.archlens/blueprints/` in the workspace. Saving a blueprint YAML file redraws the open map.
 
 Schema hints in the YAML editor come from the Red Hat YAML extension (`redhat.vscode-yaml`). This extension does not replace it.
 
 ## Settings
 
-| Setting                        | Default      | Meaning                                                                                                                                                          |
-| ------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `archlens.blueprintsFolder`    | `blueprints` | Folder the preview reads. A name with a slash or `..` falls back to `blueprints`.                                                                                |
-| `archlens.theme`               | `light`      | Map appearance: `light`, `dark`, or `system`. System follows the operating system appearance. Workspace display and TraceLens follow the editor colour theme.    |
-| `archlens.forensics.enabled`   | `false`      | When generating, attach git hotspot forensics. Off so generate stays fast.                                                                                       |
-| `archlens.forensics.sinceDays` | `365`        | Git lookback in days when forensics is on. The minimum is 1.                                                                                                     |
-| `archlens.telemetry.enabled`   | `false`      | Send anonymous editor usage to PostHog Cloud EU. Host telemetry must also be on. Restricted Mode never starts tracking. See the [privacy policy](../privacy.md). |
+| Setting                        | Default                | Meaning                                                                                                                                                          |
+| ------------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `archlens.blueprintsFolder`    | `.archlens/blueprints` | Folder the map reads and writes. Empty, `..`, and absolute paths fall back to `.archlens/blueprints`.                                                            |
+| `archlens.theme`               | `light`                | Map appearance: `light`, `dark`, or `system`. System follows the operating system appearance. Workspace display and TraceLens follow the editor colour theme.    |
+| `archlens.forensics.enabled`   | `false`                | When generating, attach git hotspot forensics. Off so generate stays fast.                                                                                       |
+| `archlens.forensics.sinceDays` | `365`                  | Git lookback in days when forensics is on. The minimum is 1.                                                                                                     |
+| `archlens.telemetry.enabled`   | `false`                | Send anonymous editor usage to PostHog Cloud EU. Host telemetry must also be on. Restricted Mode never starts tracking. See the [privacy policy](../privacy.md). |
 
 ## Install
 

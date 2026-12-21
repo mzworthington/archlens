@@ -228,6 +228,159 @@ describe('fileSync Adapters', () => {
       mockDirectoryHandle.values = originalValues;
     });
 
+    it('readDirectoryFiles loads .archlens/blueprints when a repo root is opened', async () => {
+      const nestedYaml: MockFileHandle = {
+        kind: 'file',
+        name: 'context.yaml',
+        getFile: vi.fn().mockResolvedValue({
+          text: vi.fn().mockResolvedValue('nested default'),
+        }),
+      };
+      const blueprintsDir: MockDirectoryHandle = {
+        kind: 'directory',
+        name: 'blueprints',
+        values: () => iterateHandles([nestedYaml]),
+        getDirectoryHandle: vi.fn(),
+        getFileHandle: vi.fn(),
+        queryPermission: vi.fn().mockResolvedValue('granted'),
+        requestPermission: vi.fn().mockResolvedValue('granted'),
+      };
+      const archlensDir: MockDirectoryHandle = {
+        kind: 'directory',
+        name: '.archlens',
+        values: () => iterateHandles([blueprintsDir]),
+        getDirectoryHandle: vi.fn(),
+        getFileHandle: vi.fn(),
+        queryPermission: vi.fn().mockResolvedValue('granted'),
+        requestPermission: vi.fn().mockResolvedValue('granted'),
+      };
+
+      const originalValues = mockDirectoryHandle.values;
+      mockDirectoryHandle.name = 'repo';
+      mockDirectoryHandle.values = () => iterateHandles([archlensDir]);
+
+      await BrowserWorkspaceAdapter.selectDirectory();
+      const files = await BrowserWorkspaceAdapter.readDirectoryFiles();
+
+      expect(files).toEqual([
+        { name: '.archlens/blueprints/context.yaml', content: 'nested default' },
+      ]);
+
+      mockDirectoryHandle.values = originalValues;
+      mockDirectoryHandle.name = 'SelectedWorkspaceFolder';
+    });
+
+    it('readDirectoryFiles ignores leftover top-level blueprints when a repo root is opened', async () => {
+      const nestedYaml: MockFileHandle = {
+        kind: 'file',
+        name: 'context.yaml',
+        getFile: vi.fn().mockResolvedValue({
+          text: vi.fn().mockResolvedValue('nested default'),
+        }),
+      };
+      const leftoverYaml: MockFileHandle = {
+        kind: 'file',
+        name: 'legacy.yaml',
+        getFile: vi.fn().mockResolvedValue({
+          text: vi.fn().mockResolvedValue('leftover'),
+        }),
+      };
+      const defaultBlueprintsDir: MockDirectoryHandle = {
+        kind: 'directory',
+        name: 'blueprints',
+        values: () => iterateHandles([nestedYaml]),
+        getDirectoryHandle: vi.fn(),
+        getFileHandle: vi.fn(),
+        queryPermission: vi.fn().mockResolvedValue('granted'),
+        requestPermission: vi.fn().mockResolvedValue('granted'),
+      };
+      const leftoverBlueprintsDir: MockDirectoryHandle = {
+        kind: 'directory',
+        name: 'blueprints',
+        values: () => iterateHandles([leftoverYaml]),
+        getDirectoryHandle: vi.fn(),
+        getFileHandle: vi.fn(),
+        queryPermission: vi.fn().mockResolvedValue('granted'),
+        requestPermission: vi.fn().mockResolvedValue('granted'),
+      };
+      const archlensDir: MockDirectoryHandle = {
+        kind: 'directory',
+        name: '.archlens',
+        values: () => iterateHandles([defaultBlueprintsDir]),
+        getDirectoryHandle: vi.fn(),
+        getFileHandle: vi.fn(),
+        queryPermission: vi.fn().mockResolvedValue('granted'),
+        requestPermission: vi.fn().mockResolvedValue('granted'),
+      };
+
+      const originalValues = mockDirectoryHandle.values;
+      mockDirectoryHandle.name = 'repo';
+      mockDirectoryHandle.values = () => iterateHandles([archlensDir, leftoverBlueprintsDir]);
+
+      await BrowserWorkspaceAdapter.selectDirectory();
+      const files = await BrowserWorkspaceAdapter.readDirectoryFiles();
+
+      expect(files).toEqual([
+        { name: '.archlens/blueprints/context.yaml', content: 'nested default' },
+      ]);
+
+      mockDirectoryHandle.values = originalValues;
+      mockDirectoryHandle.name = 'SelectedWorkspaceFolder';
+    });
+
+    it('readDirectoryFiles still loads an explicitly opened leftover blueprints folder', async () => {
+      const leftoverYaml: MockFileHandle = {
+        kind: 'file',
+        name: 'legacy.yaml',
+        getFile: vi.fn().mockResolvedValue({
+          text: vi.fn().mockResolvedValue('leftover'),
+        }),
+      };
+
+      const originalValues = mockDirectoryHandle.values;
+      mockDirectoryHandle.name = 'blueprints';
+      mockDirectoryHandle.values = () => iterateHandles([leftoverYaml]);
+
+      await BrowserWorkspaceAdapter.selectDirectory();
+      const files = await BrowserWorkspaceAdapter.readDirectoryFiles();
+
+      expect(files).toEqual([{ name: 'legacy.yaml', content: 'leftover' }]);
+
+      mockDirectoryHandle.values = originalValues;
+      mockDirectoryHandle.name = 'SelectedWorkspaceFolder';
+    });
+
+    it('readDirectoryFiles ignores leftover top-level blueprints on a repo root without .archlens', async () => {
+      const leftoverYaml: MockFileHandle = {
+        kind: 'file',
+        name: 'legacy.yaml',
+        getFile: vi.fn().mockResolvedValue({
+          text: vi.fn().mockResolvedValue('leftover'),
+        }),
+      };
+      const leftoverBlueprintsDir: MockDirectoryHandle = {
+        kind: 'directory',
+        name: 'blueprints',
+        values: () => iterateHandles([leftoverYaml]),
+        getDirectoryHandle: vi.fn(),
+        getFileHandle: vi.fn(),
+        queryPermission: vi.fn().mockResolvedValue('granted'),
+        requestPermission: vi.fn().mockResolvedValue('granted'),
+      };
+
+      const originalValues = mockDirectoryHandle.values;
+      mockDirectoryHandle.name = 'repo';
+      mockDirectoryHandle.values = () => iterateHandles([leftoverBlueprintsDir]);
+
+      await BrowserWorkspaceAdapter.selectDirectory();
+      const files = await BrowserWorkspaceAdapter.readDirectoryFiles();
+
+      expect(files).toEqual([]);
+
+      mockDirectoryHandle.values = originalValues;
+      mockDirectoryHandle.name = 'SelectedWorkspaceFolder';
+    });
+
     it('readFile splits path and traverses directory handle recursively to return content', async () => {
       await BrowserWorkspaceAdapter.selectDirectory();
 

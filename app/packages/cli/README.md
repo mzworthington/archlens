@@ -2,7 +2,7 @@
 
 ![ArchLens CLI Interactive Prompts](../../docs/screenshots/cli.gif)
 
-Scans a local codebase, extracts modules and dependencies via static analysis and writes BlueprintSpec under `blueprints/`. Diagram layout is handled by ArchLens Canvas (autolayout on open; optional `x`/`y` when you customize positions in the UI).
+Scans a local codebase, extracts modules and dependencies via static analysis and writes BlueprintSpec under `.archlens/blueprints/`. Diagram layout is handled by ArchLens Canvas (autolayout on open; optional `x`/`y` when you customize positions in the UI).
 
 Supports **multi-system** / monorepo discovery, **product hubs** on the context diagram, **type hydration**, **gitignore + structural filters**, **optional Git forensics** and **cancelable** runs (Ctrl+C).
 
@@ -18,7 +18,7 @@ pnpm dev:cli
 
 ### Modes
 
-1. **Quick scan:** `archlens scan` or `archlens --scan` - headless run using `blueprint.config.json` / defaults (context `blueprint`, output `blueprints`, default glob). Add flags as needed (`--no-git`, `--output=…`).
+1. **Quick scan:** `archlens scan` or `archlens --scan` - headless run using `blueprint.config.json` / defaults (context `blueprint`, output `.archlens/blueprints`, default glob). Add flags as needed (`--no-git`, `--output=…`).
 2. **Enrich existing YAML:** `archlens enrich` - re-run the externals pass on blueprint files already on disk (adds missing dependency edges and `external: true` proxy nodes; no AST re-scan). Use after upgrading ArchLens CLI or when hand-authored YAML is missing couplings.
 3. **Interactive (default):** step-by-step prompts for context, glob, output and whether to enrich with Git forensics.
 4. **Headless / CI:** non-TTY, or when flags are supplied:
@@ -26,7 +26,7 @@ pnpm dev:cli
 ```bash
 pnpm dev:cli scan
 pnpm dev:cli enrich
-pnpm dev:cli --headless --glob="**/*.{ts,tsx}" --output="blueprints"
+pnpm dev:cli --headless --glob="**/*.{ts,tsx}" --output=".archlens/blueprints"
 ```
 
 ### Flags
@@ -60,10 +60,10 @@ pnpm dev:cli --headless --glob="**/*.{ts,tsx}" --output="blueprints"
 
 ```bash
 # Architecture + forensics (default) attached onto blueprint nodes
-pnpm dev:cli --headless --output=blueprints
+pnpm dev:cli --headless --output=.archlens/blueprints
 
 # Architecture without forensics
-pnpm dev:cli --headless --no-git --output=blueprints
+pnpm dev:cli --headless --no-git --output=.archlens/blueprints
 
 # Headless enrich with custom lookback
 pnpm --filter @archlens/cli exec tsx src/cli/archlens.ts --git-only --git-since=90
@@ -76,10 +76,10 @@ Forensics attach a typed `forensics` object onto component nodes (per-file metri
 Pin architecture risk in CI without re-scanning source. Default `validate` reports **what to fix in the codebase** - actionable module `direct-call` cycles (not external-proxy / inter-container loops) and TraceLens forensics (hotspots, knowledge silos, heating churn) - with remediation text. Other coupling cycles are listed as informational and do not fail the gate. Scan with git forensics enabled first so hotspot/silo/heating signals are attached.
 
 ```bash
-archlens validate blueprints/
-archlens validate blueprints/ --since-commit=HEAD~1
-archlens validate blueprints/ --baseline=.archlens/base-blueprints --format=json
-archlens validate blueprints/ --contract   # optional BlueprintSpec wiring/schema gate
+archlens validate .archlens/blueprints/
+archlens validate .archlens/blueprints/ --since-commit=HEAD~1
+archlens validate .archlens/blueprints/ --baseline=.archlens/base-blueprints --format=json
+archlens validate .archlens/blueprints/ --contract   # optional BlueprintSpec wiring/schema gate
 
 archlens diff base-blueprints/ head-blueprints/
 archlens diff --baseline=main-tree --current=pr-tree --format=json
@@ -95,12 +95,12 @@ GitHub Action template: [`.github/actions/validate-blueprints`](../../../.github
 
 ## What gets generated
 
-| Artifact                                | Content                                                                                                                   |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `blueprints/[<ctx>/]context.yaml`       | System context (personas, systems, third-parties). Ctx folder optional; scan hydrates into a declared seed or creates one |
-| `blueprints/<system>/containers.yaml`   | Containers for that system                                                                                                |
-| `blueprints/<tf-root>/containers.yaml`  | Meaningful IaC **products** per provider pack (e.g. Pages, Lambda) under the infra spoke; noise filtered                  |
-| `blueprints/<system>/*-components.yaml` | Component graphs per container                                                                                            |
+| Artifact                                          | Content                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `.archlens/blueprints/[<ctx>/]context.yaml`       | System context (personas, systems, third-parties). Ctx folder optional; scan hydrates into a declared seed or creates one |
+| `.archlens/blueprints/<system>/containers.yaml`   | Containers for that system                                                                                                |
+| `.archlens/blueprints/<tf-root>/containers.yaml`  | Meaningful IaC **products** per provider pack (e.g. Pages, Lambda) under the infra spoke; noise filtered                  |
+| `.archlens/blueprints/<system>/*-components.yaml` | Component graphs per container                                                                                            |
 
 After all writers complete, an **externals pass** walks every schema in the output tree, rolls component-level cross-container dependencies up onto container diagrams where needed, adds **service-level coupling edges** on container diagrams when component evidence exists (for example `api → auth-service` rather than only container-to-container rollup) and materializes unresolved dependency endpoints as `external: true` proxy nodes on component and container diagrams.
 
@@ -116,11 +116,11 @@ By default the analyzer finds systems from:
 
 A **product hub** node is added when multiple subsystems share a product, so Blueprint vs Backstage (different `productId`s) stay disconnected.
 
-For **multi-repo products** (several git repos, one landscape), scan each repo with the same `--context` and a distinct `--system-name` (or `systemName` in config). Re-runs hydrate into the same context seed (`blueprints/<ctx>/context.yaml` or root `blueprints/context.yaml` when the folder is omitted).
+For **multi-repo products** (several git repos, one landscape), scan each repo with the same `--context` and a distinct `--system-name` (or `systemName` in config). Re-runs hydrate into the same context seed (`.archlens/blueprints/<ctx>/context.yaml` or root `.archlens/blueprints/context.yaml` when the folder is omitted).
 
 **Declared context:** commit a sparse `level: context` BlueprintSpec with stable software-system anchors (`entityRef`, optional `name`), optional `product-persona` persons and optional `external: true` third-parties. Omit `name` to derive a label from the `entityRef` leaf; merges prefer an explicit name over a derived one. Scan upserts discoveries onto those anchors, preserves author-owned personas/externals/edges, skips the fallback `User` actor when personas exist and prunes only scan-owned systems whose `rootPath` is in the current scan’s scope.
 
-This repository commits its ArchLens seed at `blueprints/archlens/context.yaml`. Demo catalog jobs assemble seeds for external sample repos from `contextDeclaration` entries in `scripts/blueprint-sample-repos.json` via `scripts/assemble-context-seed.mjs`.
+This repository commits its ArchLens seed at `.archlens/blueprints/archlens/context.yaml`. Demo catalog jobs assemble seeds for external sample repos from `contextDeclaration` entries in `scripts/blueprint-sample-repos.json` via `scripts/assemble-context-seed.mjs`.
 
 ### Filtering
 

@@ -7,6 +7,8 @@ import {
   GENERATE_OFF_COPY,
   GENERATE_TITLE,
   KEEP_FILES_COPY,
+  NEW_DIAGRAM_PROMPT,
+  NEW_DIAGRAM_TITLE,
   REVIEW_NOTE,
   REVIEW_TITLE,
   TELL_US_COPY,
@@ -123,6 +125,16 @@ export async function showReview<Uri extends FileUri>(
   if (choice === WRITE_BLUEPRINT_COPY) return 'write';
   if (choice === KEEP_FILES_COPY) return 'keep';
   return 'escape';
+}
+
+export async function askDiagramName<Uri extends FileUri>(
+  api: VsCodeLike<Uri>
+): Promise<string | undefined> {
+  return api.window.showInputBox({
+    title: NEW_DIAGRAM_TITLE,
+    prompt: NEW_DIAGRAM_PROMPT,
+    value: '',
+  });
 }
 
 export async function askGenerateInterest<Uri extends FileUri>(

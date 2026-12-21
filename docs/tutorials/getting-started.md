@@ -33,18 +33,18 @@ cd /path/to/your/repository
 archlens scan
 ```
 
-`archlens scan` writes BlueprintSpec YAML under `blueprints/`. TraceLens git signals are on when the folder contains `.git`. Flag names, types, and defaults are in the [CLI reference](/reference/cli).
+`archlens scan` writes BlueprintSpec YAML under `.archlens/blueprints/`. TraceLens git signals are on when the folder contains `.git`. Flag names, types, and defaults are in the [CLI reference](/reference/cli).
 
 ## 4. Open the diagrams
 
-Return to [ArchLens Canvas](https://archlens.dev/workspace). Choose **Investigate**, then **Open existing blueprints folder**, and select `blueprints/`.
+Return to [ArchLens Canvas](https://archlens.dev/workspace). Choose **Investigate**, then **Open existing blueprints folder**, and select `.archlens/blueprints/`.
 
 Use the system switcher and C4 zoom to move from Context to Container to Component.
 
 ## Check the result
 
 - `archlens --version` prints a version.
-- `blueprints/` contains YAML files.
+- `.archlens/blueprints/` contains YAML files.
 - Canvas shows a context diagram for the repository.
 
 ## Next

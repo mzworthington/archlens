@@ -3,13 +3,20 @@ import path from 'node:path';
 import * as vscode from 'vscode';
 import {
   copyDiagram,
+  createChild,
+  deleteBlueprint,
   followActiveFile,
   generateFromWorkspace,
+  newDiagram,
   openArchitectureMap,
+  openBlueprintFile,
   revealNodeInMap,
 } from './features/editorPreview';
 import { watchBlueprintProblems } from './infrastructure/blueprintDiagnostics';
-import { revealScopedSystem, SystemsTreeProvider } from './infrastructure/blueprintsTree';
+import { findBlueprintUris, SystemsTreeProvider } from './infrastructure/blueprintsTree';
+import { FilesTreeProvider } from './infrastructure/filesTree';
+import { listSelectionResource } from './infrastructure/listSelection';
+import { snapEditorTrees } from './infrastructure/snapEditorTrees';
 import { clearGeneratedDiagrams } from './infrastructure/clearGeneratedDiagrams';
 import { currentMapScope, subscribeMapScope } from './infrastructure/mapScope';
 import { openArchLensSettings } from './infrastructure/openArchLensSettings';
@@ -187,14 +194,26 @@ export function activate(context: vscode.ExtensionContext): void {
   const systemsView = vscode.window.createTreeView('archlens.systems', {
     treeDataProvider: systemsTree,
   });
-  const snapSystemsTree = () => {
+  const filesTree = new FilesTreeProvider(storageUri);
+  const filesView = vscode.window.createTreeView('archlens.files', {
+    treeDataProvider: filesTree,
+  });
+  const snapTrees = () => {
     const scope = currentMapScope();
     if (!scope) return;
-    void revealScopedSystem(systemsView, systemsTree, scope);
+    void snapEditorTrees({
+      systemsView,
+      systemsTree,
+      filesView,
+      filesTree,
+      filesVisible: filesView.visible,
+      scope,
+    });
   };
   const refreshTrees = () => {
     systemsTree.refresh();
-    snapSystemsTree();
+    filesTree.refresh();
+    snapTrees();
   };
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   const scheduleTreeRefresh = () => {
@@ -240,6 +259,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     problems,
     systemsTree,
+    filesTree,
     yamlWatcher,
     refreshDisposable,
     configWatcher,
@@ -252,10 +272,14 @@ export function activate(context: vscode.ExtensionContext): void {
       },
     },
     systemsView,
+    filesView,
     systemsView.onDidChangeVisibility(event => {
-      if (event.visible) snapSystemsTree();
+      if (event.visible) snapTrees();
     }),
-    { dispose: subscribeMapScope(() => snapSystemsTree()) },
+    filesView.onDidChangeVisibility(event => {
+      if (event.visible) snapTrees();
+    }),
+    { dispose: subscribeMapScope(() => snapTrees()) },
     watchBlueprintProblems<vscode.Uri>({
       isTrusted: () => vscode.workspace.isTrusted,
       onDidOpenTextDocument: listener =>
@@ -302,6 +326,58 @@ export function activate(context: vscode.ExtensionContext): void {
         record
       );
     }),
+    vscode.commands.registerCommand('archlens.openFilesMap', () => {
+      record('editor_command', { command: 'openArchitectureMap' });
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => openArchitectureMap,
+        toResourceUri(filesView.selection[0]),
+        refreshTrees,
+        record
+      );
+    }),
+    vscode.commands.registerCommand('archlens.openSystemsMap', () => {
+      record('editor_command', { command: 'openArchitectureMap' });
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => openArchitectureMap,
+        toResourceUri(systemsView.selection[0]),
+        refreshTrees,
+        record
+      );
+    }),
+    vscode.commands.registerCommand('archlens.openBlueprintFile', (resource?: unknown) => {
+      record('editor_command', { command: 'openBlueprintFile' });
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => openBlueprintFile,
+        toResourceUri(resource),
+        refreshTrees,
+        record
+      );
+    }),
+    vscode.commands.registerCommand(
+      'archlens.newDiagram',
+      (resource?: unknown, selected?: unknown) => {
+        record('editor_command', { command: 'newDiagram' });
+        void run(
+          context.extensionUri,
+          storageUri,
+          () => newDiagram,
+          toResourceUri(
+            listSelectionResource(resource, selected, [
+              systemsView.selection[0],
+              filesView.selection[0],
+            ])
+          ),
+          refreshTrees,
+          record
+        );
+      }
+    ),
     vscode.commands.registerCommand('archlens.generateFromWorkspace', (resource?: unknown) => {
       record('editor_command', { command: 'generateFromWorkspace' });
       void run(
@@ -313,13 +389,13 @@ export function activate(context: vscode.ExtensionContext): void {
         record
       );
     }),
-    vscode.commands.registerCommand('archlens.copyDiagram', () => {
+    vscode.commands.registerCommand('archlens.copyDiagram', (resource?: unknown) => {
       record('editor_command', { command: 'copyDiagram' });
       void run(
         context.extensionUri,
         storageUri,
         () => copyDiagram,
-        undefined,
+        toResourceUri(resource),
         refreshTrees,
         record
       );
@@ -335,19 +411,38 @@ export function activate(context: vscode.ExtensionContext): void {
         record
       );
     }),
+    vscode.commands.registerCommand('archlens.createChild', (resource?: unknown) => {
+      record('editor_command', { command: 'createChild' });
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => createChild,
+        toResourceUri(resource),
+        refreshTrees,
+        record
+      );
+    }),
+    vscode.commands.registerCommand('archlens.deleteBlueprint', (resource?: unknown) => {
+      record('editor_command', { command: 'deleteBlueprint' });
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => deleteBlueprint,
+        toResourceUri(resource),
+        refreshTrees,
+        record
+      );
+    }),
     vscode.commands.registerCommand('archlens.openSettings', () => {
       record('editor_command', { command: 'openSettings' });
       void openArchLensSettings((command, query) => vscode.commands.executeCommand(command, query));
     }),
-    vscode.commands.registerCommand('archlens.clearGeneratedDiagrams', () => {
+    vscode.commands.registerCommand('archlens.clearGeneratedDiagrams', async () => {
       record('editor_command', { command: 'clearGeneratedDiagrams' });
       const storage = context.storageUri ?? context.globalStorageUri;
-      const folder = vscode.workspace
-        .getConfiguration('archlens')
-        .get<string>('blueprintsFolder', 'blueprints');
+      const files = (await findBlueprintUris()).map(uri => uri.fsPath);
       return clearGeneratedDiagrams({
-        storageRoot: storage.fsPath,
-        blueprintsFolder: folder,
+        files,
         confirm: async () => {
           const choice = await vscode.window.showWarningMessage(
             CLEAR_GENERATED_TITLE,
@@ -355,6 +450,9 @@ export function activate(context: vscode.ExtensionContext): void {
             CLEAR_GENERATED_CONFIRM
           );
           return choice === CLEAR_GENERATED_CONFIRM;
+        },
+        deleteFile: async filePath => {
+          await vscode.workspace.fs.delete(vscode.Uri.file(filePath));
         },
         forgetCatalog: () => {
           forgetBlueprintCatalog();

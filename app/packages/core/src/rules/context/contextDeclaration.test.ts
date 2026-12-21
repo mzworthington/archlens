@@ -114,7 +114,7 @@ describe('assembleContextDeclaration', () => {
   });
 
   it('hydrates the committed ArchLens blueprints context seed', () => {
-    const seedPath = path.join(repoRoot, 'blueprints/archlens/context.yaml');
+    const seedPath = path.join(repoRoot, '.archlens/blueprints/archlens/context.yaml');
     const seed = parseSchemaFromYaml(readFileSync(seedPath, 'utf8'));
     expect(seed.nodes.some(n => n.entityRef === 'archlens/architect')).toBe(true);
     expect(seed.nodes.some(n => n.entityRef === 'archlens/blueprint-catalog-r2')).toBe(true);

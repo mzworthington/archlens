@@ -6,4 +6,4 @@ export const CLI_INSTALL_COMMAND =
   'curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/main/scripts/install.sh | bash';
 
 /** Example headless scan command shown in onboarding UI. */
-export const CLI_SCAN_COMMAND = 'archlens --headless --output=blueprints';
+export const CLI_SCAN_COMMAND = 'archlens --headless --output=.archlens/blueprints';

@@ -1,3 +1,4 @@
+import { DEFAULT_BLUEPRINTS_DIR } from '@archlens/core';
 import {
   defaultEstateKeyPrefix,
   flagValue,
@@ -68,7 +69,7 @@ export function parseCatalogPublishFragmentArgv(argv: string[]): CatalogPublishF
 
   const systemId = flagValue(rest, '--system') ?? flagValue(rest, '--system-id');
   return {
-    targetPath: flagValue(rest, '--path') ?? positional[0] ?? 'blueprints',
+    targetPath: flagValue(rest, '--path') ?? positional[0] ?? DEFAULT_BLUEPRINTS_DIR,
     estateId: estateId.trim(),
     productId: productId.trim(),
     ...(systemId?.trim() ? { systemId: systemId.trim() } : {}),

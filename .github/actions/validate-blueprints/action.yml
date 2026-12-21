@@ -5,7 +5,7 @@ inputs:
   blueprints-path:
     description: Path to the blueprint tree (relative to repository root)
     required: false
-    default: blueprints
+    default: .archlens/blueprints
   archlens-version:
     description: ArchLens CLI version to install (release tag)
     required: false
@@ -48,7 +48,10 @@ runs:
         git fetch origin "${BASE_REF}" --depth=1
         mkdir -p .archlens/base-blueprints
         if git ls-tree -r --name-only "origin/${BASE_REF}" -- "${{ inputs.blueprints-path }}" | grep -q .; then
-          git archive "origin/${BASE_REF}" -- "${{ inputs.blueprints-path }}" | tar -x -C .archlens/base-blueprints --strip-components=1
+          BLUEPRINTS_PATH="${{ inputs.blueprints-path }}"
+          BLUEPRINTS_PATH="${BLUEPRINTS_PATH%/}"
+          STRIP_COMPONENTS="$(awk -F/ '{ print NF }' <<< "${BLUEPRINTS_PATH}")"
+          git archive "origin/${BASE_REF}" -- "${BLUEPRINTS_PATH}" | tar -x -C .archlens/base-blueprints --strip-components="${STRIP_COMPONENTS}"
           echo "has_baseline=true" >> "$GITHUB_ENV"
         else
           echo "has_baseline=false" >> "$GITHUB_ENV"

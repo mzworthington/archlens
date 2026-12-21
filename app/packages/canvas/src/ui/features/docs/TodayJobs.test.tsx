@@ -43,7 +43,7 @@ describe('TodayJobs', () => {
     const ciPanel = screen.getByRole('region', {
       name: /fail the pr when architecture regresses/i,
     });
-    expect(within(ciPanel).getByText(/archlens validate blueprints/i)).toBeTruthy();
+    expect(within(ciPanel).getByText(/archlens validate \.archlens\/blueprints/i)).toBeTruthy();
     expect(ci.compareDocumentPosition(ciPanel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     fireEvent.click(ci);

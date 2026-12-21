@@ -107,7 +107,7 @@ dependencies:
     type: direct-call
 ```
 
-In this repository, workspace settings map `blueprints/**/*.yaml` to the local BlueprintSpec for autocomplete. See [Setup, YAML format v4](../setup.md#yaml-format-v4).
+In this repository, workspace settings map `.archlens/blueprints/**/*.yaml` to the local BlueprintSpec for autocomplete. See [Setup, YAML format v4](../setup.md#yaml-format-v4).
 
 ## Live schema
 
@@ -185,7 +185,7 @@ When ArchLens scans Terraform or Pulumi, it classifies each resource with a prov
 
 See [ADR-0016](../ADRs/0016-iac-declaration-vs-provisioned-infrastructure.md). An author-declared third-party keeps its name and its ownership. A scan proposal hydrates through the same plan as a code discovery. See [ADR-0015](../ADRs/0015-declared-context-hydration.md). The full workflow is [Meaningful external dependencies](./cli.md#meaningful-external-dependencies).
 
-Seed files live under the scan output directory, at `blueprints/context.yaml` or `blueprints/<ctx>/context.yaml`. The context folder is optional. Commit them in the repo the same way this project does at [`blueprints/archlens/context.yaml`](../../blueprints/archlens/context.yaml). Read [Declare then scan](./cli.md#declare-then-scan) for how a scan merges into the seed.
+Seed files live under the scan output directory, at `.archlens/blueprints/context.yaml` or `.archlens/blueprints/<ctx>/context.yaml`. The context folder is optional. Commit them in the repo the same way this project does at [`.archlens/blueprints/archlens/context.yaml`](../../.archlens/blueprints/archlens/context.yaml). Read [Declare then scan](./cli.md#declare-then-scan) for how a scan merges into the seed.
 
 ## Catalog staging and BlueprintSpec
 

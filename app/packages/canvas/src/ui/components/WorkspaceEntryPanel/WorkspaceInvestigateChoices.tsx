@@ -219,7 +219,7 @@ export const WorkspaceInvestigateChoices: React.FC<WorkspaceInvestigateChoicesPr
         disabled={actionsDisabled}
         icon={<FolderOpen className="w-4 h-4 text-brand-400 shrink-0 mt-0.5" />}
         title="Open existing blueprints folder"
-        description="Pick a local folder of blueprints"
+        description="Pick a repo root or a .archlens/blueprints folder"
       />
     </WorkspaceIntentCard>
   );

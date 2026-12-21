@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_MAP_COPY,
@@ -13,9 +16,13 @@ import {
   compareWithScan,
   generateFromWorkspace,
   openArchitectureMap,
+  openBlueprintFile,
   followActiveFile,
+  newDiagram,
+  createChild,
   revealNodeInMap,
   showHotspots,
+  deleteBlueprint,
 } from '../features/editorPreview/handler';
 import { resetDiagramSession } from './diagramSession';
 import { forgetBlueprintCatalog, onBlueprintDiskChange } from './webviewPanelAdapter';
@@ -65,9 +72,11 @@ function editor(input: {
   scope?: 'workspace';
   cancelScan?: boolean;
   writeBlueprint?: boolean;
+  deleteBlueprint?: boolean;
   failWrite?: boolean;
   dirtyBlueprint?: boolean;
   dirtyText?: string;
+  diagramName?: string;
 }) {
   const calls: string[] = [];
   const html: string[] = [];
@@ -166,8 +175,8 @@ function editor(input: {
         ? [
             {
               uri: {
-                fsPath: '/repo/blueprints/context.yaml',
-                toString: () => '/repo/blueprints/context.yaml',
+                fsPath: '/repo/.archlens/blueprints/context.yaml',
+                toString: () => '/repo/.archlens/blueprints/context.yaml',
               },
               isDirty: true,
               getText: () => input.dirtyText ?? checkout,
@@ -190,6 +199,9 @@ function editor(input: {
         if (message === 'Review blueprint changes') {
           return input.writeBlueprint ? items[1] : items[0];
         }
+        if (message === 'Delete diagram?') {
+          return input.deleteBlueprint ? items[0] : undefined;
+        }
         if (input.choice === 'escape') return undefined;
         return input.choice ?? items[1];
       },
@@ -197,7 +209,7 @@ function editor(input: {
         if (input.scope === 'workspace') return items.find(item => item.path === 'workspace');
         return undefined;
       },
-      showInputBox: async () => undefined,
+      showInputBox: async () => input.diagramName,
       withProgress: async (_options, task) =>
         task({ isCancellationRequested: input.cancelScan ?? false }),
       showTextDocument: async (document, column) => {
@@ -240,6 +252,12 @@ function editor(input: {
           },
           onDidDispose: (listener: () => void) => {
             panel.onDispose = listener;
+          },
+          dispose: () => {
+            if (panel.disposed) return;
+            panel.disposed = true;
+            calls.push('dispose-panel');
+            panel.onDispose?.();
           },
           reveal: (viewColumn?: number) => {
             assertLive();
@@ -320,7 +338,7 @@ describe('editor host', () => {
   it('does not read the folder when Open architecture map runs untrusted', async () => {
     const fake = editor({
       trusted: false,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
 
@@ -328,6 +346,22 @@ describe('editor host', () => {
 
     expect(fake.calls).toEqual([`message:${TRUST_COPY}`]);
     expect(fake.html).toEqual([]);
+  });
+
+  it('opens the selected YAML for editing', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api, {
+      fsPath: '/repo/.archlens/blueprints/context.yaml',
+      toString: () => '/repo/.archlens/blueprints/context.yaml',
+    });
+
+    await openBlueprintFile(host);
+
+    expect(fake.calls).toContain('show:/repo/.archlens/blueprints/context.yaml');
+    expect(fake.html.at(-1)).toContain('Checkout API');
   });
 
   it('opens an empty map panel when the trusted folder has no blueprint', async () => {
@@ -341,6 +375,26 @@ describe('editor host', () => {
     expect(fake.html.at(-1)).toContain(EMPTY_MAP_COPY);
     expect(fake.html.at(-1)).not.toContain('<article');
     expect(fake.calls.some(call => call.startsWith('show:'))).toBe(false);
+
+    await openArchitectureMap(host);
+
+    expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:2']);
+  });
+
+  it('replaces the empty map with the diagram in the same panel slot', async () => {
+    const fake = editor({ trusted: true, files: [] });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+
+    fake.files.push({
+      path: '/repo/.archlens/blueprints/checkout/context.yaml',
+      content: checkout,
+    });
+    onBlueprintDiskChange(() => undefined);
+    await openArchitectureMap(host);
+
+    expect(fake.calls.filter(call => call === 'dispose-panel')).toHaveLength(1);
+    expect(fake.html.at(-1)).toContain('Checkout API');
   });
 
   it('focuses a node on the open diagram without reading the blueprints again', async () => {
@@ -359,9 +413,9 @@ dependencies: []
 `;
     const fake = editor({
       trusted: true,
-      activePath: '/repo/blueprints/api.yaml',
+      activePath: '/repo/.archlens/blueprints/api.yaml',
       files: [
-        { path: '/repo/blueprints/api.yaml', content: component },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: component },
         { path: '/repo/src/handler.ts', content: 'export {}' },
       ],
     });
@@ -391,7 +445,7 @@ dependencies: []
   it('reads blueprints again after a yaml file changes on disk', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -407,15 +461,17 @@ dependencies: []
   it('opens the diagram beside the blueprint in a trusted folder', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
 
     await openArchitectureMap(host);
 
     expect(fake.calls).toContain('findFiles');
-    expect(fake.patterns).toEqual([{ base: '/repo', pattern: 'blueprints/**/*.{yaml,yml}' }]);
-    expect(fake.calls).toContain('read:/repo/blueprints/context.yaml');
+    expect(fake.patterns).toEqual([
+      { base: '/repo', pattern: '.archlens/blueprints/**/*.{yaml,yml}' },
+    ]);
+    expect(fake.calls).toContain('read:/repo/.archlens/blueprints/context.yaml');
     expect(fake.calls.some(call => call.startsWith('text:'))).toBe(false);
     expect(fake.calls).toContain('panel:2');
     expect(fake.html[0]).toContain('Checkout API');
@@ -433,7 +489,7 @@ dependencies: []
   it('opens a new map after the architecture panel is disposed', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -448,7 +504,7 @@ dependencies: []
   it('closes the architecture map without reading a disposed webview', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -478,7 +534,7 @@ dependencies: []
     });
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -506,11 +562,11 @@ dependencies: []
   });
 
   it('reads blueprints in the folder that was right-clicked', async () => {
-    const folder = '/repo/blueprints';
+    const folder = '/repo/.archlens/blueprints';
     const fake = editor({
       trusted: true,
       directory: folder,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api, { fsPath: folder, toString: () => folder });
 
@@ -518,31 +574,33 @@ dependencies: []
 
     expect(fake.patterns).toEqual([
       { base: folder, pattern: '**/*.{yaml,yml}' },
-      { base: '/repo', pattern: 'blueprints/**/*.{yaml,yml}' },
+      { base: '/repo', pattern: '.archlens/blueprints/**/*.{yaml,yml}' },
     ]);
-    expect(fake.calls).toContain('read:/repo/blueprints/context.yaml');
+    expect(fake.calls).toContain('read:/repo/.archlens/blueprints/context.yaml');
     expect(fake.html[0]).toContain('Checkout API');
   });
 
   it('opens the YAML file that is already focused', async () => {
     const fake = editor({
       trusted: true,
-      activePath: '/repo/blueprints/context.yaml',
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      activePath: '/repo/.archlens/blueprints/context.yaml',
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
 
     await openArchitectureMap(host);
 
-    expect(fake.calls).toContain('read:/repo/blueprints/context.yaml');
-    expect(fake.patterns).toEqual([{ base: '/repo', pattern: 'blueprints/**/*.{yaml,yml}' }]);
+    expect(fake.calls).toContain('read:/repo/.archlens/blueprints/context.yaml');
+    expect(fake.patterns).toEqual([
+      { base: '/repo', pattern: '.archlens/blueprints/**/*.{yaml,yml}' },
+    ]);
     expect(fake.html[0]).toContain('Checkout API');
   });
 
   it('ignores a blueprint path outside the chosen folder', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
       leaked: [{ path: '/other/secret.yaml', content: checkout.replace('Checkout API', 'Secret') }],
     });
     const host = await createEditorHost(fake.api);
@@ -557,7 +615,7 @@ dependencies: []
   it('tells the open map to use a progress cursor while host work is in progress', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -582,7 +640,7 @@ dependencies: []
   it('keeps the booting map page and sends the latest diagram once it is ready', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -600,7 +658,7 @@ dependencies: []
   it('does not resend unchanged blueprints when the open map shows another diagram', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -616,7 +674,7 @@ dependencies: []
   it('marks the open map busy before it reads the next diagram', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -634,14 +692,14 @@ dependencies: []
   it('refreshes the diagram when the save path uses backslashes', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
     fake.save(
-      '\\repo\\blueprints\\context.yaml',
+      '\\repo\\.archlens\\blueprints\\context.yaml',
       checkout.replace('name: Billing', 'name: Payments')
     );
 
@@ -651,13 +709,13 @@ dependencies: []
   it('keeps the diagram when a save is no longer a blueprint', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     const before = fake.html.length;
 
-    fake.save('/repo/blueprints/context.yaml', 'title: notes\n');
+    fake.save('/repo/.archlens/blueprints/context.yaml', 'title: notes\n');
 
     expect(fake.html).toHaveLength(before);
     expect(fake.html.at(-1)).toContain('Checkout API');
@@ -666,7 +724,7 @@ dependencies: []
   it('writes a diagram edit into the open blueprint without reloading the map', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -675,24 +733,45 @@ dependencies: []
 
     await fake.send({ type: 'sync', yaml: next });
 
-    expect(fake.files.find(file => file.path === '/repo/blueprints/context.yaml')?.content).toBe(
-      next
-    );
+    expect(
+      fake.files.find(file => file.path === '/repo/.archlens/blueprints/context.yaml')?.content
+    ).toBe(next);
     expect(fake.html).toHaveLength(panels);
-    expect(fake.calls).toContain('edit:/repo/blueprints/context.yaml');
-    expect(fake.calls).toContain('save:/repo/blueprints/context.yaml');
+    expect(fake.calls).toContain('edit:/repo/.archlens/blueprints/context.yaml');
+    expect(fake.calls).toContain('save:/repo/.archlens/blueprints/context.yaml');
+  });
+
+  it('redraws the synced diagram when the map page loads again', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
+    const next = checkout.replace('name: Billing', 'name: Payments');
+    await fake.send({ type: 'sync', yaml: next });
+    fake.posted.length = 0;
+
+    await fake.send({ type: 'ready' });
+
+    expect(fake.lastShow()?.yaml).toContain('Payments');
+    expect(fake.lastShow()?.yaml).not.toContain('name: Billing');
   });
 
   it('refreshes the diagram when the blueprint is saved', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
-    fake.save('/repo/blueprints/context.yaml', checkout.replace('name: Billing', 'name: Payments'));
+    fake.save(
+      '/repo/.archlens/blueprints/context.yaml',
+      checkout.replace('name: Billing', 'name: Payments')
+    );
 
     expect(fake.lastShow()?.yaml).toContain('Payments');
     expect(fake.lastShow()?.yaml).not.toContain('name: Billing');
@@ -701,14 +780,17 @@ dependencies: []
   it('keeps the canvas page and posts the next diagram once the map is ready', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
     const pages = fake.html.length;
 
-    fake.save('/repo/blueprints/context.yaml', checkout.replace('name: Billing', 'name: Payments'));
+    fake.save(
+      '/repo/.archlens/blueprints/context.yaml',
+      checkout.replace('name: Billing', 'name: Payments')
+    );
 
     expect(fake.html).toHaveLength(pages);
     expect(fake.posted.at(-1)).toMatchObject({ type: 'show', hotspots: false });
@@ -719,8 +801,8 @@ dependencies: []
     const fake = editor({
       trusted: true,
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
-        { path: '/repo/blueprints/api.yaml', content: container },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: container },
       ],
     });
     const host = await createEditorHost(fake.api);
@@ -748,34 +830,34 @@ dependencies: []
     const fake = editor({
       trusted: true,
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
-        { path: '/repo/blueprints/api.yaml', content: container },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: container },
       ],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
-    expect(scopes.at(-1)).toEqual({ path: '/repo/blueprints/context.yaml' });
+    expect(scopes.at(-1)).toEqual({ path: '/repo/.archlens/blueprints/context.yaml' });
 
     await fake.send({ type: 'selection', entityRef: 'checkout/api' });
     expect(scopes.at(-1)).toEqual({
-      path: '/repo/blueprints/context.yaml',
+      path: '/repo/.archlens/blueprints/context.yaml',
       entityRef: 'checkout/api',
     });
 
     await fake.send({ type: 'selection' });
-    expect(scopes.at(-1)).toEqual({ path: '/repo/blueprints/context.yaml' });
+    expect(scopes.at(-1)).toEqual({ path: '/repo/.archlens/blueprints/context.yaml' });
 
     await fake.send({ type: 'drill', entityRef: 'checkout/api' });
-    expect(scopes.at(-1)).toEqual({ path: '/repo/blueprints/api.yaml' });
+    expect(scopes.at(-1)).toEqual({ path: '/repo/.archlens/blueprints/api.yaml' });
     stop();
   });
 
   it('stays on the diagram when Enter has no child', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -791,7 +873,7 @@ dependencies: []
     const fake = editor({
       trusted: true,
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/infra/envResolve.ts', content: 'export const x = 1;' },
       ],
     });
@@ -825,7 +907,7 @@ dependencies: []
   it('copies the open diagram as Mermaid without writing the YAML', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -854,7 +936,7 @@ dependencies: []
     const fake = editor({
       trusted: true,
       git: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: withHotspot }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: withHotspot }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -882,17 +964,17 @@ dependencies: []
     const fake = editor({
       trusted: true,
       git: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: withHotspot }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: withHotspot }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
-    fake.save('/repo/blueprints/context.yaml', 'notes: not a blueprint');
+    fake.save('/repo/.archlens/blueprints/context.yaml', 'notes: not a blueprint');
     expect(fake.html.at(-1)).toContain('Checkout API');
     expect(fake.html.at(-1)).not.toContain(EMPTY_MAP_COPY);
 
-    fake.save('/repo/blueprints/context.yaml', withHotspot);
+    fake.save('/repo/.archlens/blueprints/context.yaml', withHotspot);
     expect(fake.lastShow()?.yaml).toContain('Checkout API');
 
     await showHotspots(host);
@@ -904,7 +986,7 @@ dependencies: []
   it('leaves the diagram unchanged when the folder has no git history', async () => {
     const fake = editor({
       trusted: true,
-      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
@@ -923,7 +1005,7 @@ dependencies: []
       enabled: false,
       scope: 'workspace',
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/src/catalog.ts', content: 'export {}' },
       ],
     });
@@ -943,7 +1025,7 @@ dependencies: []
       enabled: true,
       scope: 'workspace',
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/src/catalog.ts', content: 'export {}' },
       ],
     });
@@ -964,7 +1046,7 @@ dependencies: []
       scope: 'workspace',
       writeBlueprint: true,
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/src/catalog.ts', content: 'export {}' },
       ],
     });
@@ -972,7 +1054,7 @@ dependencies: []
 
     await generateFromWorkspace(host);
 
-    expect(fake.calls).toContain('blueprint:/repo/blueprints/context.yaml');
+    expect(fake.calls).toContain('blueprint:/repo/.archlens/blueprints/context.yaml');
     expect(fake.html.at(-1)).toContain('name: core');
     expect(fake.html.at(-1)).not.toContain('Billing');
   });
@@ -984,7 +1066,7 @@ dependencies: []
       scope: 'workspace',
       writeBlueprint: true,
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/src/catalog.ts', content: 'export {}' },
       ],
     });
@@ -1007,7 +1089,7 @@ dependencies: []
       writeBlueprint: true,
       failWrite: true,
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/src/catalog.ts', content: 'export {}' },
       ],
     });
@@ -1016,9 +1098,9 @@ dependencies: []
     await generateFromWorkspace(host);
 
     expect(fake.calls.some(call => call.startsWith('message:Could not write'))).toBe(true);
-    expect(fake.files.find(file => file.path === '/repo/blueprints/context.yaml')?.content).toBe(
-      checkout
-    );
+    expect(
+      fake.files.find(file => file.path === '/repo/.archlens/blueprints/context.yaml')?.content
+    ).toBe(checkout);
     expect(fake.html).toEqual([]);
   });
 
@@ -1054,7 +1136,7 @@ dependencies: []
       dirtyBlueprint: true,
       dirtyText: 'name: Checkout\n',
       files: [
-        { path: '/repo/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/src/catalog.ts', content: 'export {}' },
       ],
     });
@@ -1084,7 +1166,7 @@ dependencies: []
       enabled: true,
       scope: 'workspace',
       files: [
-        { path: '/repo/blueprints/context.yaml', content: matching },
+        { path: '/repo/.archlens/blueprints/context.yaml', content: matching },
         { path: '/repo/checkout/api.ts', content: 'export {}' },
       ],
     });
@@ -1156,7 +1238,7 @@ dependencies: []
     expect(fake.opened).toEqual([]);
   });
 
-  it('writes generated blueprints into extension storage instead of the workspace when storageUri is set', async () => {
+  it('writes generated blueprints into the workspace blueprints folder', async () => {
     const fake = editor({
       trusted: true,
       enabled: true,
@@ -1180,10 +1262,10 @@ dependencies: []
     expect(fake.calls).not.toContain('message:Generate diagram');
     expect(fake.calls).not.toContain('message:Review blueprint changes');
     const writtenCalls = fake.calls.filter(call => call.startsWith('blueprint:'));
-    expect(writtenCalls.some(call => call.startsWith('blueprint:/ext-storage/blueprints/'))).toBe(
-      true
-    );
-    expect(writtenCalls.some(call => call.startsWith('blueprint:/repo/blueprints/'))).toBe(false);
+    expect(
+      writtenCalls.some(call => call.startsWith('blueprint:/repo/.archlens/blueprints/'))
+    ).toBe(true);
+    expect(writtenCalls.some(call => call.startsWith('blueprint:/ext-storage/'))).toBe(false);
     expect(refreshedCount).toBe(1);
   });
 
@@ -1204,7 +1286,7 @@ dependencies: []
     const fake = editor({
       trusted: true,
       files: [
-        { path: '/repo/blueprints/api.yaml', content: componentBlueprint },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: componentBlueprint },
         { path: '/repo/src/handler.ts', content: 'export const ok = true;' },
       ],
     });
@@ -1225,5 +1307,282 @@ dependencies: []
       type: 'focusNode',
       entityRef: 'checkout/api/handler',
     });
+  });
+
+  it('deletes the selected blueprint file from the workspace when confirmed', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+      deleteBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api, {
+      fsPath: '/repo/.archlens/blueprints/context.yaml',
+    });
+
+    await deleteBlueprint(host);
+
+    expect(
+      fake.files.find(file => file.path === '/repo/.archlens/blueprints/context.yaml')
+    ).toBeUndefined();
+    expect(fake.calls).toContain('delete:/repo/.archlens/blueprints/context.yaml');
+  });
+
+  it('writes a container child under the selected system diagram', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Billing',
+      files: [{ path: '/repo/.archlens/blueprints/orders/context.yaml', content: parent }],
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api, {
+      fsPath: '/repo/.archlens/blueprints/orders/context.yaml',
+    });
+
+    await createChild(host);
+
+    expect(
+      fake.files.find(
+        file => file.path === '/repo/.archlens/blueprints/orders/billing/containers.yaml'
+      )?.content
+    ).toContain('name: Billing');
+    expect(fake.html.at(-1)).toContain('/repo/.archlens/blueprints/orders/billing/containers.yaml');
+  });
+
+  it('reuses the open architecture map when a child diagram is created', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Billing',
+      files: [{ path: '/repo/.archlens/blueprints/orders/context.yaml', content: parent }],
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api, {
+      fsPath: '/repo/.archlens/blueprints/orders/context.yaml',
+    });
+
+    await openArchitectureMap(host);
+    await createChild(host);
+
+    expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:2']);
+  });
+
+  it('creates a child from the plus button when a list diagram is selected', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Billing',
+      files: [{ path: '/repo/.archlens/blueprints/orders/context.yaml', content: parent }],
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api, {
+      fsPath: '/repo/.archlens/blueprints/orders/context.yaml',
+    });
+
+    await newDiagram(host);
+
+    expect(
+      fake.files.find(
+        file => file.path === '/repo/.archlens/blueprints/orders/billing/containers.yaml'
+      )?.content
+    ).toContain('level: container');
+  });
+
+  it('starts a new system from the plus button when the list has no selection', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Billing',
+      activePath: '/repo/.archlens/blueprints/orders.yaml',
+      files: [{ path: '/repo/.archlens/blueprints/orders.yaml', content: parent }],
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api);
+
+    await newDiagram(host);
+
+    expect(
+      fake.files.find(file => file.path === '/repo/.archlens/blueprints/billing/context.yaml')
+        ?.content
+    ).toContain('level: context');
+  });
+
+  it('writes a new diagram into the workspace blueprints folder', async () => {
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Orders',
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost({
+      ...fake.api,
+      storageUri: { fsPath: '/ext-storage', toString: () => '/ext-storage' },
+    });
+
+    await newDiagram(host);
+
+    expect(
+      fake.files.find(file => file.path === '/repo/.archlens/blueprints/orders/context.yaml')
+        ?.content
+    ).toContain('name: Orders');
+    expect(fake.calls).toContain('blueprint:/repo/.archlens/blueprints/orders/context.yaml');
+    expect(fake.calls.some(call => call.startsWith('blueprint:/ext-storage/'))).toBe(false);
+    expect(fake.calls).not.toContain('message:Review blueprint changes');
+  });
+
+  it('writes a Create zoom child into the workspace blueprints folder', async () => {
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Orders',
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api);
+    await newDiagram(host);
+
+    await fake.send({
+      type: 'writeBlueprint',
+      path: '/repo/.archlens/blueprints/orders-containers.yaml',
+      yaml: 'level: component\nmetadata:\n  name: Orders Containers\nnodes: []\ndependencies: []\n',
+    });
+
+    expect(
+      fake.files.find(file => file.path === '/repo/.archlens/blueprints/orders-containers.yaml')
+        ?.content
+    ).toContain('name: Orders Containers');
+    expect(fake.calls).not.toContain('message:Review blueprint changes');
+  });
+
+  it('opens a new diagram from the workspace file', async () => {
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Orders',
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api);
+
+    await newDiagram(host);
+
+    expect(fake.html.at(-1)).toContain('/repo/.archlens/blueprints/orders/context.yaml');
+    expect(fake.html.at(-1)).toContain('data-authoring="on"');
+  });
+
+  it('opens an existing architecture map for editing', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+
+    await openArchitectureMap(host);
+
+    expect(fake.html.at(-1)).toContain('Checkout API');
+    expect(fake.html.at(-1)).toContain('data-authoring="on"');
+  });
+
+  it('opens the blueprint YAML in the editor when Edit schema is requested', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+
+    await fake.send({ type: 'editSchema' });
+
+    expect(fake.calls).toContain('show:/repo/.archlens/blueprints/context.yaml');
+  });
+
+  it('writes nothing when a save is requested in an untrusted workspace', async () => {
+    const fake = editor({
+      trusted: false,
+      diagramName: 'Orders',
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api);
+
+    await newDiagram(host);
+    await fake.send({
+      type: 'saveBlueprint',
+      files: [
+        {
+          path: '/repo/.archlens/blueprints/orders.yaml',
+          yaml: 'level: container\nmetadata:\n  name: Orders\nnodes: []\ndependencies: []\n',
+        },
+      ],
+    });
+
+    expect(fake.files).toEqual([]);
+    expect(fake.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
+  });
+
+  it('does not open a stored copy that is missing from the workspace', async () => {
+    const storage = mkdtempSync(path.join(tmpdir(), 'archlens-storage-'));
+    mkdirSync(path.join(storage, 'blueprints'), { recursive: true });
+    writeFileSync(path.join(storage, 'blueprints', 'context.yaml'), checkout);
+    const fake = editor({ trusted: true, files: [] });
+    const host = await createEditorHost({
+      ...fake.api,
+      storageUri: { fsPath: storage, toString: () => storage },
+    });
+
+    try {
+      await openArchitectureMap(host);
+      expect(fake.html.at(-1)).toContain(EMPTY_MAP_COPY);
+      expect(fake.html.at(-1)).not.toContain('Checkout API');
+    } finally {
+      rmSync(storage, { recursive: true, force: true });
+    }
+  });
+
+  it('opens the workspace blueprint when the same path exists in extension storage', async () => {
+    const storage = mkdtempSync(path.join(tmpdir(), 'archlens-storage-'));
+    mkdirSync(path.join(storage, 'blueprints'), { recursive: true });
+    writeFileSync(
+      path.join(storage, 'blueprints', 'context.yaml'),
+      checkout.replace('name: Checkout', 'name: Stored Checkout')
+    );
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost({
+      ...fake.api,
+      storageUri: { fsPath: storage, toString: () => storage },
+    });
+
+    try {
+      await openArchitectureMap(host);
+      expect(fake.html.at(-1)).toContain('name: Checkout');
+      expect(fake.html.at(-1)).not.toContain('Stored Checkout');
+    } finally {
+      rmSync(storage, { recursive: true, force: true });
+    }
   });
 });

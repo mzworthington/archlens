@@ -75,7 +75,9 @@ describe('docs/today-jobs.md', () => {
     );
     expect(jobs[0]?.cmd).toBe('/workspace');
     expect(jobs.find(job => job.id === 'cli-scan')?.cmd).toMatch(/install\.sh/);
-    expect(jobs.find(job => job.id === 'ci-gate')?.cmd).toBe('archlens validate blueprints/');
+    expect(jobs.find(job => job.id === 'ci-gate')?.cmd).toBe(
+      'archlens validate .archlens/blueprints/'
+    );
     expect(jobs.find(job => job.id === 'mermaid')?.cmd).toBe('/workspace');
     expect(jobs.find(job => job.id === 'catalog')?.cmd).toBe('/workspace');
   });

@@ -5,7 +5,7 @@
   "pricing": "Free",
   "private": true,
   "version": "0.3.920",
-  "description": "Read the code and the git checkouts in the open folder, then show the architecture map. The repository stays unchanged.",
+  "description": "Show and edit the architecture map for the open folder. Generate from source when asked. New diagram writes .archlens/blueprints/.",
   "license": "MIT",
   "icon": "media/icon.png",
   "main": "./dist/extension.js",
@@ -38,11 +38,13 @@
   ],
   "activationEvents": [
     "onCommand:archlens.openArchitectureMap",
+    "onCommand:archlens.newDiagram",
     "onCommand:archlens.generateFromWorkspace",
     "onCommand:archlens.copyDiagram",
     "onCommand:archlens.revealNodeInMap",
     "onCommand:archlens.openSettings",
     "onCommand:archlens.clearGeneratedDiagrams",
+    "onCommand:archlens.deleteBlueprint",
     "onLanguage:yaml",
     "onStartupFinished"
   ],
@@ -53,6 +55,17 @@
         "title": "Open architecture map",
         "category": "ArchLens",
         "icon": "$(map)"
+      },
+      {
+        "command": "archlens.openBlueprintFile",
+        "title": "Open file",
+        "category": "ArchLens"
+      },
+      {
+        "command": "archlens.newDiagram",
+        "title": "New diagram",
+        "category": "ArchLens",
+        "icon": "$(add)"
       },
       {
         "command": "archlens.generateFromWorkspace",
@@ -79,9 +92,20 @@
       },
       {
         "command": "archlens.clearGeneratedDiagrams",
-        "title": "Clear generated diagrams",
+        "title": "Clear diagrams",
         "category": "ArchLens",
         "icon": "$(trash)"
+      },
+      {
+        "command": "archlens.deleteBlueprint",
+        "title": "Delete diagram",
+        "category": "ArchLens",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "archlens.createChild",
+        "title": "Create child",
+        "category": "ArchLens"
       }
     ],
     "viewsContainers": {
@@ -100,6 +124,11 @@
           "name": "Systems"
         },
         {
+          "id": "archlens.files",
+          "name": "Files",
+          "visibility": "collapsed"
+        },
+        {
           "type": "webview",
           "id": "archlens.workspaceDisplay",
           "name": "Workspace display"
@@ -114,7 +143,11 @@
     "viewsWelcome": [
       {
         "view": "archlens.systems",
-        "contents": "No blueprints found in this workspace yet.\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)"
+        "contents": "No blueprints found in this workspace yet.\n[New diagram](command:archlens.newDiagram)\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)"
+      },
+      {
+        "view": "archlens.files",
+        "contents": "No blueprint files in this workspace yet.\n[New diagram](command:archlens.newDiagram)\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)"
       }
     ],
     "menus": {
@@ -128,7 +161,7 @@
       "explorer/context": [
         {
           "command": "archlens.openArchitectureMap",
-          "when": "resourceExtname == .yaml || resourceExtname == .yml || resourcePath =~ /blueprints$/",
+          "when": "resourceExtname == .yaml || resourceExtname == .yml || resourcePath =~ /\\.archlens[\\\\/]blueprints$/",
           "group": "navigation@20"
         },
         {
@@ -144,7 +177,49 @@
           "group": "navigation@2"
         }
       ],
+      "view/item/context": [
+        {
+          "command": "archlens.openBlueprintFile",
+          "when": "view == archlens.files && viewItem == archlens.files.file",
+          "group": "navigation@0"
+        },
+        {
+          "command": "archlens.copyDiagram",
+          "when": "view == archlens.files && viewItem == archlens.files.file",
+          "group": "navigation@1"
+        },
+        {
+          "command": "archlens.deleteBlueprint",
+          "when": "view == archlens.files && viewItem == archlens.files.file",
+          "group": "1_modification"
+        },
+        {
+          "command": "archlens.deleteBlueprint",
+          "when": "view == archlens.systems",
+          "group": "1_modification"
+        },
+        {
+          "command": "archlens.createChild",
+          "when": "view == archlens.files && viewItem == archlens.files.file",
+          "group": "1_modification@1"
+        },
+        {
+          "command": "archlens.createChild",
+          "when": "view == archlens.systems",
+          "group": "1_modification@1"
+        }
+      ],
       "view/title": [
+        {
+          "command": "archlens.newDiagram",
+          "when": "view == archlens.systems",
+          "group": "navigation@1"
+        },
+        {
+          "command": "archlens.newDiagram",
+          "when": "view == archlens.files",
+          "group": "navigation@1"
+        },
         {
           "command": "archlens.generateFromWorkspace",
           "when": "view == archlens.systems",
@@ -167,8 +242,8 @@
       "properties": {
         "archlens.blueprintsFolder": {
           "type": "string",
-          "default": "blueprints",
-          "description": "Folder that holds BlueprintSpec files. The preview only reads this folder."
+          "default": ".archlens/blueprints",
+          "description": "Folder that holds BlueprintSpec files. The map reads and writes this folder."
         },
         "archlens.theme": {
           "type": "string",

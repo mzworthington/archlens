@@ -58,7 +58,7 @@ describe('marketplace pre-release', () => {
     expect(manifest.preview).toBeUndefined();
     expect(manifest.private).toBe(true);
     expect(manifest.description).toContain('architecture map');
-    expect(manifest.description).toContain('git checkouts');
+    expect(manifest.description).toContain('blueprints/');
     expect(manifest.description).not.toContain('BlueprintSpec');
     expect(manifest.description).not.toContain('turned off');
     expect(manifest.version).toBe('0.3.920');
@@ -72,19 +72,25 @@ describe('marketplace pre-release', () => {
     expect(manifest.scripts['vscode:prepublish']).not.toContain('compile');
     expect(manifest.contributes.commands.map(command => command.title)).toEqual([
       'Open architecture map',
+      'Open file',
+      'New diagram',
       'Generate diagram from workspace',
       'Copy diagram as Mermaid',
       'Reveal node in ArchLens',
       'Open Settings',
-      'Clear generated diagrams',
+      'Clear diagrams',
+      'Delete diagram',
+      'Create child',
     ]);
     expect(manifest.activationEvents).toEqual([
       'onCommand:archlens.openArchitectureMap',
+      'onCommand:archlens.newDiagram',
       'onCommand:archlens.generateFromWorkspace',
       'onCommand:archlens.copyDiagram',
       'onCommand:archlens.revealNodeInMap',
       'onCommand:archlens.openSettings',
       'onCommand:archlens.clearGeneratedDiagrams',
+      'onCommand:archlens.deleteBlueprint',
       'onLanguage:yaml',
       'onStartupFinished',
     ]);
@@ -104,9 +110,50 @@ describe('marketplace pre-release', () => {
       {
         view: 'archlens.systems',
         contents:
-          'No blueprints found in this workspace yet.\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)',
+          'No blueprints found in this workspace yet.\n[New diagram](command:archlens.newDiagram)\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)',
+      },
+      {
+        view: 'archlens.files',
+        contents:
+          'No blueprint files in this workspace yet.\n[New diagram](command:archlens.newDiagram)\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)',
       },
     ]);
+  });
+
+  it('offers New diagram beside generate when the folder has no map', () => {
+    expect(manifest.contributes.commands).toContainEqual({
+      command: 'archlens.newDiagram',
+      title: 'New diagram',
+      category: 'ArchLens',
+      icon: '$(add)',
+    });
+    expect(manifest.activationEvents).toContain('onCommand:archlens.newDiagram');
+    expect(manifest.contributes.viewsWelcome?.[0]?.contents).toContain(
+      '[New diagram](command:archlens.newDiagram)'
+    );
+  });
+
+  it('puts New diagram on the systems and files view titles as a plus', () => {
+    expect(manifest.contributes.commands).toContainEqual({
+      command: 'archlens.newDiagram',
+      title: 'New diagram',
+      category: 'ArchLens',
+      icon: '$(add)',
+    });
+    expect(manifest.contributes.menus?.['view/title']).toEqual(
+      expect.arrayContaining([
+        {
+          command: 'archlens.newDiagram',
+          when: 'view == archlens.systems',
+          group: 'navigation@1',
+        },
+        {
+          command: 'archlens.newDiagram',
+          when: 'view == archlens.files',
+          group: 'navigation@1',
+        },
+      ])
+    );
   });
 
   it('links the systems view title to ArchLens settings', () => {
@@ -117,6 +164,16 @@ describe('marketplace pre-release', () => {
       icon: '$(settings-gear)',
     });
     expect(manifest.contributes.menus?.['view/title']).toEqual([
+      {
+        command: 'archlens.newDiagram',
+        when: 'view == archlens.systems',
+        group: 'navigation@1',
+      },
+      {
+        command: 'archlens.newDiagram',
+        when: 'view == archlens.files',
+        group: 'navigation@1',
+      },
       {
         command: 'archlens.generateFromWorkspace',
         when: 'view == archlens.systems',
@@ -133,6 +190,38 @@ describe('marketplace pre-release', () => {
         group: 'navigation@4',
       },
     ]);
+    expect(manifest.contributes.menus?.['view/item/context']).toEqual([
+      {
+        command: 'archlens.openBlueprintFile',
+        when: 'view == archlens.files && viewItem == archlens.files.file',
+        group: 'navigation@0',
+      },
+      {
+        command: 'archlens.copyDiagram',
+        when: 'view == archlens.files && viewItem == archlens.files.file',
+        group: 'navigation@1',
+      },
+      {
+        command: 'archlens.deleteBlueprint',
+        when: 'view == archlens.files && viewItem == archlens.files.file',
+        group: '1_modification',
+      },
+      {
+        command: 'archlens.deleteBlueprint',
+        when: 'view == archlens.systems',
+        group: '1_modification',
+      },
+      {
+        command: 'archlens.createChild',
+        when: 'view == archlens.files && viewItem == archlens.files.file',
+        group: '1_modification@1',
+      },
+      {
+        command: 'archlens.createChild',
+        when: 'view == archlens.systems',
+        group: '1_modification@1',
+      },
+    ]);
   });
 
   it('registers an Activity Bar container with an SVG icon', () => {
@@ -142,12 +231,58 @@ describe('marketplace pre-release', () => {
     ]);
     expect(manifest.contributes.views?.archlens).toEqual([
       { id: 'archlens.systems', name: 'Systems' },
+      { id: 'archlens.files', name: 'Files', visibility: 'collapsed' },
       { id: 'archlens.workspaceDisplay', name: 'Workspace display', type: 'webview' },
       { id: 'archlens.traceLens', name: 'TraceLens', type: 'webview' },
     ]);
-    expect(JSON.stringify(manifest)).not.toContain('archlens.files');
+    expect(manifest.contributes.viewsWelcome).toEqual(
+      expect.arrayContaining([
+        {
+          view: 'archlens.files',
+          contents:
+            'No blueprint files in this workspace yet.\n[New diagram](command:archlens.newDiagram)\n[Generate diagram from workspace](command:archlens.generateFromWorkspace)',
+        },
+      ])
+    );
     const iconSvg = readFileSync(path.join(packageRoot, 'media/archlens-activity.svg'), 'utf8');
     expect(iconSvg).toContain('<svg');
+  });
+
+  it('opens the YAML file from the Files right-click menu', () => {
+    expect(manifest.contributes.commands).toContainEqual({
+      command: 'archlens.openBlueprintFile',
+      title: 'Open file',
+      category: 'ArchLens',
+    });
+    expect(manifest.contributes.menus?.['view/item/context']).toEqual(
+      expect.arrayContaining([
+        {
+          command: 'archlens.openBlueprintFile',
+          when: 'view == archlens.files && viewItem == archlens.files.file',
+          group: 'navigation@0',
+        },
+      ])
+    );
+  });
+
+  it('offers Open architecture map on the .archlens/blueprints folder', () => {
+    expect(manifest.contributes.menus?.['explorer/context']).toEqual(
+      expect.arrayContaining([
+        {
+          command: 'archlens.openArchitectureMap',
+          when: 'resourceExtname == .yaml || resourceExtname == .yml || resourcePath =~ /\\.archlens[\\\\/]blueprints$/',
+          group: 'navigation@20',
+        },
+      ])
+    );
+  });
+
+  it('reads BlueprintSpec files from .archlens/blueprints by default', () => {
+    expect(manifest.contributes.configuration.properties['archlens.blueprintsFolder']).toEqual({
+      type: 'string',
+      default: '.archlens/blueprints',
+      description: 'Folder that holds BlueprintSpec files. The map reads and writes this folder.',
+    });
   });
 
   it('ships no generate-from-workspace setting and refuses to read an untrusted folder', () => {
@@ -195,7 +330,11 @@ describe('marketplace pre-release', () => {
     const files = sourceFiles(path.join(packageRoot, 'src'));
     const writers = files.filter(file => readFileSync(file, 'utf8').includes('writeFile'));
 
-    expect(writers.map(file => path.basename(file))).toEqual(['vscodeHost.ts']);
+    expect(writers.map(file => path.basename(file)).sort()).toEqual([
+      'vscodeHost.ts',
+      'vscodeTypes.ts',
+      'webviewPanelAdapter.ts',
+    ]);
     expect(files.some(file => readFileSync(file, 'utf8').includes('writeFileSync'))).toBe(false);
   });
 });

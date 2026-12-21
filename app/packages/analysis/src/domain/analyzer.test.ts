@@ -224,6 +224,12 @@ describe('CodebaseAnalyzer Domain Service', () => {
     await expect(analyzer.runAnalysis('test-pkg', 'blueprints')).resolves.not.toThrow();
   });
 
+  it('writes to .archlens/blueprints when the output directory is omitted', async () => {
+    parser.files = [];
+    await analyzer.runAnalysis('test-pkg', '');
+    expect(fileSystem.createdDirs.has('/workspace/.archlens/blueprints')).toBe(true);
+  });
+
   it('attaches forensics onto component and container nodes when metrics are provided', async () => {
     parser.files = [
       {

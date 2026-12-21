@@ -3,7 +3,7 @@ import { ModelExtractor } from './modelExtractor';
 import { ContextLevelWriter } from '../writers/contextLevelWriter';
 import { ContainerLevelWriter } from '../writers/containerLevelWriter';
 import { ComponentLevelWriter } from '../writers/componentLevelWriter';
-import type { SystemNode, SourceProvenance } from '@archlens/core';
+import { DEFAULT_BLUEPRINTS_DIR, type SystemNode, type SourceProvenance } from '@archlens/core';
 import type { ParsedSourceFile } from './types';
 import { DEFAULT_ANALYSIS_OPTIONS, type AnalysisOptions } from './analysisOptions';
 import {
@@ -268,7 +268,7 @@ export class CodebaseAnalyzer {
       this.analysisOptions
     );
     const partitionedCsproj = partitionFilesBySystem(csprojFiles, systems);
-    const rootDir = this.deps.fileSystem.getAbsolutePath(outputDir || 'blueprints');
+    const rootDir = this.deps.fileSystem.getAbsolutePath(outputDir || DEFAULT_BLUEPRINTS_DIR);
     if (!this.deps.fileSystem.exists(rootDir)) this.deps.fileSystem.mkdir(rootDir);
 
     const contextWriter = new ContextLevelWriter(this.deps.fileSystem, this.deps.logger);

@@ -19,6 +19,7 @@ export const STANDALONE_DENYLIST = new Set([
   'cypress',
   'playwright',
   'blueprints',
+  '.archlens',
   'target',
   'tmp',
   'temp',

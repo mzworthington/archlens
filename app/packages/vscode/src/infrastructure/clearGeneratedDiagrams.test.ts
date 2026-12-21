@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,20 +12,23 @@ describe('clearGeneratedDiagrams', () => {
     roots.length = 0;
   });
 
-  it('deletes stored diagrams and leaves repository files when confirmed', async () => {
-    const storage = mkdtempSync(path.join(tmpdir(), 'archlens-storage-'));
+  it('deletes generated system folder blueprints when confirmed', async () => {
     const workspace = mkdtempSync(path.join(tmpdir(), 'archlens-workspace-'));
-    roots.push(storage, workspace);
-    mkdirSync(path.join(storage, 'blueprints'), { recursive: true });
-    mkdirSync(path.join(workspace, 'blueprints'), { recursive: true });
-    writeFileSync(path.join(storage, 'blueprints', 'context.yaml'), 'stored: true\n');
-    writeFileSync(path.join(workspace, 'blueprints', 'context.yaml'), 'repo: true\n');
+    roots.push(workspace);
+    mkdirSync(path.join(workspace, 'blueprints', 'archlens'), { recursive: true });
+    mkdirSync(path.join(workspace, 'blueprints', 'orders'), { recursive: true });
+    const contextPath = path.join(workspace, 'blueprints', 'archlens', 'context.yaml');
+    const ordersPath = path.join(workspace, 'blueprints', 'orders', 'context.yaml');
+    writeFileSync(contextPath, 'repo: context\n');
+    writeFileSync(ordersPath, 'repo: orders\n');
     const calls: string[] = [];
 
     const result = await clearGeneratedDiagrams({
-      storageRoot: storage,
-      blueprintsFolder: 'blueprints',
+      files: [contextPath, ordersPath],
       confirm: async () => true,
+      deleteFile: async filePath => {
+        unlinkSync(filePath);
+      },
       forgetCatalog: () => {
         calls.push('forget');
       },
@@ -38,10 +41,33 @@ describe('clearGeneratedDiagrams', () => {
     });
 
     expect(result).toBe('cleared');
-    expect(existsSync(path.join(storage, 'blueprints', 'context.yaml'))).toBe(false);
-    expect(readFileSync(path.join(workspace, 'blueprints', 'context.yaml'), 'utf8')).toBe(
-      'repo: true\n'
-    );
+    expect(existsSync(contextPath)).toBe(false);
+    expect(existsSync(ordersPath)).toBe(false);
     expect(calls).toEqual(['forget', 'problems', 'reload']);
+  });
+
+  it('keeps a hand-authored blueprint when clear removes generated system folders', async () => {
+    const workspace = mkdtempSync(path.join(tmpdir(), 'archlens-workspace-'));
+    roots.push(workspace);
+    mkdirSync(path.join(workspace, 'blueprints', 'archlens'), { recursive: true });
+    const authoredPath = path.join(workspace, 'blueprints', 'superamazingtest.yaml');
+    const generatedPath = path.join(workspace, 'blueprints', 'archlens', 'context.yaml');
+    writeFileSync(authoredPath, 'repo: authored\n');
+    writeFileSync(generatedPath, 'repo: generated\n');
+
+    const result = await clearGeneratedDiagrams({
+      files: [authoredPath, generatedPath],
+      confirm: async () => true,
+      deleteFile: async filePath => {
+        unlinkSync(filePath);
+      },
+      forgetCatalog: () => undefined,
+      clearProblems: () => undefined,
+      reloadMap: () => undefined,
+    });
+
+    expect(result).toBe('cleared');
+    expect(existsSync(authoredPath)).toBe(true);
+    expect(existsSync(generatedPath)).toBe(false);
   });
 });

@@ -1,8 +1,8 @@
 # Editor parity roadmap
 
-The ArchLens editor in VS Code and in editors that install from Open VSX is a read-only BlueprintSpec map beside the source. This plan iterates that extension until a developer can complete the Canvas jobs that belong next to the code, and it adds opt-in tracking so each slice is judged from use.
+The ArchLens editor in VS Code and in editors that install from Open VSX shows an editable BlueprintSpec map beside the source. Authoring writes `.archlens/blueprints/`. This plan iterates that extension until a developer can complete the Canvas jobs that belong next to the code, and it adds opt-in tracking so each slice is judged from use.
 
-**Status:** Draft · **Last updated:** 2026-12-20 · **Package:** `app/packages/vscode` (`archlens-ide-companion`)
+**Status:** Draft · **Last updated:** 2026-12-21 · **Package:** `app/packages/vscode` (`archlens-ide-companion`)
 
 What the extension includes today: [Editor](../guide/vscode.md). How to compile and publish it: [Package the editor extension](../how-to/vscode-extension.md). Canvas analytics and the privacy notice: [Privacy policy](../privacy.md).
 
@@ -10,18 +10,18 @@ One package serves VS Code from the Visual Studio Marketplace and the editors th
 
 ## Next
 
-Tracking shipped. `archlens.telemetry.enabled` stays off by default. The host telemetry switch must also be on. The payload excludes user data. The next unshipped slice is workspace blueprints.
+Tracking shipped. `archlens.telemetry.enabled` stays off by default. The host telemetry switch must also be on. The payload excludes user data. Workspace blueprints and editor authoring have shipped. The next unshipped slice is scan parity.
 
 1. **Tracking.** Shipped. No collection until `archlens.telemetry.enabled` is on. That setting ships off. The host telemetry switch must also be on. The payload excludes user data.
-2. **Workspace blueprints.** Open the YAML already in the repo. Generate only when that folder is empty, or when someone asks to replace the map.
-3. **Scan when asked.** Rust, git forensics on by default, and a reviewed write into `blueprints/`.
-4. **Author in the editor.** Edit, import Mermaid, and commit.
+2. **Workspace blueprints.** Shipped. Open the YAML already in `.archlens/blueprints/`. Generate only when that folder is empty, or when someone asks to replace the map.
+3. **Scan when asked.** Rust, git forensics on by default, and generate into `.archlens/blueprints/`.
+4. **Author in the editor.** Shipped. New diagram, Create child, Catalog, and map edits write `.archlens/blueprints/`. Mermaid import stays later.
 5. **ChaosLens and AdviceLens.** Simulate and read the ranking on the open map.
 6. **Collaboration.** Start or join a live share room from the editor.
 
 ## Parity
 
-Feature parity means the editor covers the Canvas jobs that start from an open folder: open the blueprints already in the repo, then generate only when asked, then inspect, author, simulate, and collaborate. YAML BlueprintSpec stays the canonical format. Mermaid stays a derived export. Disk writes stay user-gated.
+Feature parity means the editor covers the Canvas jobs that start from an open folder: open the blueprints already in the repo, then generate only when asked, then inspect, author, simulate, and collaborate. YAML BlueprintSpec stays the canonical format. Mermaid stays a derived export. Map edits, **New diagram**, **Create child**, and generate write `.archlens/blueprints/`.
 
 The editor keeps the jobs Canvas does not have: follow the open file, and put blueprint cycles in Problems.
 
@@ -29,28 +29,28 @@ Jobs that need a pipeline stay on the CLI: catalog publish, estate compose, `val
 
 ## Current baseline
 
-**Canvas** is `/workspace`. **Editor** is this extension. The map reuses Canvas preview and hides edit, share, ChaosLens, Mermaid import, and browser scan.
+**Canvas** is `/workspace`. **Editor** is this extension. The map reuses Canvas. The map is editable. Share, ChaosLens, Mermaid import, and browser scan stay hidden.
 
-| Capability           | Canvas | Editor today                                                                                             |
-| -------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| Read the map         | Yes    | Yes                                                                                                      |
-| Open existing YAML   | Yes    | Partial. A focused file or `blueprints/` opens. Extension storage wins when the same path exists in both |
-| Generate from source | Scan   | Yes, into extension storage, even when the repo already has blueprints                                   |
-| TraceLens complexity | Yes    | Yes                                                                                                      |
-| Git hotspots         | CLI    | Opt-in (`archlens.forensics.enabled`)                                                                    |
-| Write `blueprints/`  | Commit | Storage only                                                                                             |
-| Edit the diagram     | Yes    | Read-only preview                                                                                        |
-| Mermaid import       | Yes    | Hidden                                                                                                   |
-| ChaosLens            | Yes    | Hidden                                                                                                   |
-| AdviceLens           | Yes    | Hidden                                                                                                   |
-| Live share           | Yes    | Hidden. Required later in this plan                                                                      |
-| Open the source file | Yes    | Yes                                                                                                      |
-| Follow the open file | No     | Yes                                                                                                      |
-| Problems list        | No     | Yes                                                                                                      |
-| Rust                 | Scan   | Source glob lists `.rs`; the scan skips Rust                                                             |
-| Watch / regenerate   | No     | No                                                                                                       |
-| Product analytics    | Opt-in | Opt-in (`archlens.telemetry.enabled`, default off)                                                       |
-| Open VSX listing     | —      | Published. CI publishes the approved stable VSIX                                                         |
+| Capability           | Canvas | Editor today                                                                                     |
+| -------------------- | ------ | ------------------------------------------------------------------------------------------------ |
+| Read the map         | Yes    | Yes                                                                                              |
+| Open existing YAML   | Yes    | A focused file or `.archlens/blueprints/` opens                                                  |
+| Generate from source | Scan   | When asked. Writes `.archlens/blueprints/` in the open repository. Opening the map does not scan |
+| TraceLens complexity | Yes    | Yes                                                                                              |
+| Git hotspots         | CLI    | Opt-in (`archlens.forensics.enabled`)                                                            |
+| Write blueprints     | Commit | Generate, **New diagram**, **Create child**, and map edits write `.archlens/blueprints/`         |
+| Edit the diagram     | Yes    | Map edits, **Catalog**, and YAML. Mermaid import stays later                                     |
+| Mermaid import       | Yes    | Hidden                                                                                           |
+| ChaosLens            | Yes    | Hidden                                                                                           |
+| AdviceLens           | Yes    | Hidden                                                                                           |
+| Live share           | Yes    | Hidden. Required later in this plan                                                              |
+| Open the source file | Yes    | Yes                                                                                              |
+| Follow the open file | No     | Yes                                                                                              |
+| Problems list        | No     | Yes                                                                                              |
+| Rust                 | Scan   | Source glob lists `.rs`; the scan skips Rust                                                     |
+| Watch / regenerate   | No     | No                                                                                               |
+| Product analytics    | Opt-in | Opt-in (`archlens.telemetry.enabled`, default off)                                               |
+| Open VSX listing     | —      | Published. CI publishes the approved stable VSIX                                                 |
 
 The Marketplace bet currently counts pre-release installs and GitHub Discussion opens. A click in the development host stays local. On 2027-02-06, stop generate-from-code if fewer than 30 people have installed the pre-release, or if 30 or more have installed it and under 10% have opened the discussion.
 
@@ -58,7 +58,7 @@ The Marketplace bet currently counts pre-release installs and GitHub Discussion 
 
 ```mermaid
 flowchart LR
-  Now[Read-only map]
+  Now[Editable map]
   Track[Opt-in tracking]
   Files[Workspace blueprints]
   Scan[Scan when asked]
@@ -72,9 +72,9 @@ Each slice ships on both hosts. Tracking lands first so later slices have usage,
 
 ### Slice 0 — shipped
 
-Read-only map, generate into extension storage, TraceLens, opt-in git forensics, C4 drill, **Code**, follow the open file, Problems, Mermaid copy, PNG and SVG export, workspace display, Restricted Mode.
+Map, generate into `.archlens/blueprints/` in the open repository, TraceLens, opt-in git forensics, C4 drill, **Code**, follow the open file, Problems, Mermaid copy, PNG and SVG export, workspace display, Restricted Mode.
 
-**Open architecture map** already reads `blueprints/` and a focused YAML file. When the same relative path exists in extension storage and in the repo, the map shows the stored file. Generated YAML stays in extension storage, outside the workspace files.
+**Open architecture map** reads `.archlens/blueprints/` and a focused YAML file. Generate and **New diagram** write that folder.
 
 ### Slice 1 — tracking and listing
 
@@ -93,11 +93,11 @@ Exit: with the setting off, or with host telemetry off, a generate sends nothing
 The default job is the BlueprintSpec already in the folder. Generate from source is the fallback.
 
 - When `archlens.blueprintsFolder` holds BlueprintSpec, open that map. Do not scan source.
-- The workspace file wins over extension storage for the same relative path.
-- The Systems view and the map name the workspace file. **Open blueprint** opens that YAML beside the map.
+- The map reads workspace `.archlens/blueprints/` only.
+- The Systems view and the map name the workspace file. The Files view lists that YAML. Click a file to open its map. Right-click **Open file** to edit that YAML.
 - **Generate diagram from workspace** stays available when the folder has no blueprint, and when the person asks to replace the map. It still asks before it writes.
 
-Exit: a repo that already has `blueprints/` opens that map with no generate step. The YAML is a file the person can open. A folder with no blueprint still offers generate.
+Exit: a repo that already has `.archlens/blueprints/` opens that map with no generate step. The YAML is a file the person can open. A folder with no blueprint still offers generate.
 
 ### Slice 3 — scan and TraceLens parity
 
@@ -105,16 +105,16 @@ Match the CLI and browser scan when the person asks to generate:
 
 - Read Rust with the tree-sitter grammar core already maps.
 - Turn git forensics on by default, with a setting to turn it off, matching the CLI.
-- Offer a user-gated write of generated BlueprintSpec into the workspace `blueprints/` folder, after the same review the generate flow already shows.
+- Write generated BlueprintSpec into the workspace `.archlens/blueprints/` folder after the person picks a scan scope.
 - Regenerate, or mark the map stale, when source in scope is saved.
 
-Exit: a trusted Rust checkout generates a map. Git hotspot cards fill without a hidden setting. The repository changes only after **Write blueprint**.
+Exit: a trusted Rust checkout generates a map. Git hotspot cards fill without a hidden setting. Generate writes `.archlens/blueprints/` after the person picks a scan scope.
 
 ### Slice 4 — author in the editor
 
-Lift the read-only preview lock for a trusted folder workspace. Reuse Canvas edit, Properties, Schema, layout, undo, and Mermaid import with conflict preview. Keep DiffMenu-style commit as the only disk write. Keep **Open ArchLens App** for docs, catalogs, and jobs the editor still hides.
+**New diagram** writes `.archlens/blueprints/<name>/context.yaml`. **Create child** writes the next C4 level in the generate folder layout. Map edits write the open YAML. **Edit schema** opens that YAML in the editor. Type BlueprintSpec, watch the map, and add a component from **Catalog**. Saving the YAML redraws the map. Mermaid import with conflict preview stays later in this slice. Keep **Open ArchLens App** for docs, catalogs, and jobs the editor still hides.
 
-Exit: move a node, edit a property, import Mermaid, and commit YAML without leaving the editor. An untrusted folder still refuses to read the tree.
+Exit for the shipped authoring slice: create a diagram, edit the map or the YAML, add a component, and keep YAML in `.archlens/blueprints/` without leaving the editor. An untrusted folder still refuses to read the tree. The remaining exit is import Mermaid.
 
 ### Slice 5 — ChaosLens and AdviceLens
 
@@ -191,10 +191,10 @@ A later collaboration slice sends a display name to the room. That name is perso
 
 The editor reaches Canvas parity for folder work when a trusted workspace can:
 
-1. Open BlueprintSpec that is already in `blueprints/`, and open that YAML as a file.
+1. Open BlueprintSpec that is already in `.archlens/blueprints/`, and open that YAML as a file.
 2. Generate BlueprintSpec, including Rust and git forensics, only when asked or when the folder has no blueprint.
-3. Write that YAML into `blueprints/` after review.
-4. Edit the diagram and commit through the same user-gated flow as Canvas.
+3. Write that YAML into `.archlens/blueprints/`.
+4. Edit the diagram on the map or in the YAML.
 5. Run TraceLens, ChaosLens, and AdviceLens on the open map.
 6. Start or join a live share room from the editor, including a guest who joins from Canvas.
 7. Leave `archlens.telemetry.enabled` off and send no usage or personal data, or turn it on only while host telemetry is also on.

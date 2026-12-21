@@ -197,4 +197,13 @@ describe('architecture map panel', () => {
     expect(html).toContain(EMPTY_MAP_COPY);
     expect(html).not.toContain('<article');
   });
+
+  it('offers New diagram beside generate on an empty map', () => {
+    const html = renderEmptyMap();
+
+    expect(html).toContain('New diagram');
+    expect(html).toContain('Generate from workspace');
+    expect(html).toContain('command:archlens.newDiagram');
+    expect(html).toContain('command:archlens.generateFromWorkspace');
+  });
 });

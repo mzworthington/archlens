@@ -85,7 +85,7 @@ jobs:
           bin/catalog-credentials.sh
           if [ "${SCAN}" = "true" ]; then
             archlens scan --headless \
-              --output=blueprints \
+              --output=.archlens/blueprints \
               --context="${SCAN_CONTEXT}"
           fi
           if [ "${OPERATION}" = "publish-compose" ]; then

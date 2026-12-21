@@ -98,6 +98,25 @@ describe('systemDiscovery', () => {
     expect(systems.find(s => s.id === 'docs')).toBeUndefined();
   });
 
+  it('does not promote .archlens or leftover blueprints to discovered systems', () => {
+    const fs = memoryFs({
+      texts: {
+        '/repo/package.json': JSON.stringify({ name: 'acme' }),
+        '/repo/api/package.json': JSON.stringify({ name: 'api' }),
+        '/repo/.archlens/package.json': JSON.stringify({ name: 'archlens-home' }),
+        '/repo/blueprints/package.json': JSON.stringify({ name: 'blueprints' }),
+      },
+      dirs: {
+        '/repo': ['.archlens', 'blueprints', 'api'],
+      },
+    });
+
+    const systems = discoverSystems('/repo', fs, { fallbackId: 'acme' });
+    expect(systems.map(s => s.id).sort()).toEqual(['acme', 'api']);
+    expect(systems.find(s => s.id === 'archlens')).toBeUndefined();
+    expect(systems.find(s => s.id === 'blueprints')).toBeUndefined();
+  });
+
   it('withProductHub does not link different products together', () => {
     const backstage = withProductHub(
       [

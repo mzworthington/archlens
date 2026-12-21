@@ -27,7 +27,7 @@ OBJECT_STORAGE_BUCKET=archlens-blueprint-catalog \
 R2_ACCOUNT_ID=... \
 R2_ACCESS_KEY_ID=... \
 R2_SECRET_ACCESS_KEY=... \
-archlens publish blueprints/ --no-dry-run
+archlens publish .archlens/blueprints/ --no-dry-run
 ```
 
 ## Canvas

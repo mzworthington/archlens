@@ -65,10 +65,10 @@ Signal badges still show **ChaosLens** or **TraceLens**, which is where the unde
 From a directory of BlueprintSpec files:
 
 ```bash
-archlens resilience ./blueprints
-archlens resilience ./blueprints --format=json --output=.archlens/advicelens-report.json --min-sla=95
-archlens resilience ./blueprints --format=yaml --output=advicelens-report.yaml
-archlens resilience ./blueprints --chaos-specs=./chaos-specs
+archlens resilience ./.archlens/blueprints
+archlens resilience ./.archlens/blueprints --format=json --output=.archlens/advicelens-report.json --min-sla=95
+archlens resilience ./.archlens/blueprints --format=yaml --output=advicelens-report.yaml
+archlens resilience ./.archlens/blueprints --chaos-specs=./chaos-specs
 ```
 
 The output header is **AdviceLens estate report**. It includes the diagram count, the worst SLA, single point of failure totals, and the top ranked recommendations with evidence.

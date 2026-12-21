@@ -4,12 +4,12 @@ export interface WorkspaceSurfacePolicy {
   readonly host: WorkspaceHostKind;
   readonly readOnly: boolean;
   readonly showSiteHeader: boolean;
-  readonly showReadOnlyBanner: boolean;
   readonly showPropertiesPanel: boolean;
   readonly showCollabFeatures: boolean;
   readonly showChaosLens: boolean;
   readonly showResilienceLens: boolean;
   readonly showDiagramEditing: boolean;
+  readonly showCreateZoom: boolean;
   readonly nodesDraggable: boolean;
   readonly showLocalFileActions: boolean;
   readonly showFullExplorer: boolean;
@@ -22,12 +22,12 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
     host: 'app',
     readOnly: false,
     showSiteHeader: true,
-    showReadOnlyBanner: false,
     showPropertiesPanel: true,
     showCollabFeatures: true,
     showChaosLens: true,
     showResilienceLens: true,
     showDiagramEditing: true,
+    showCreateZoom: true,
     nodesDraggable: true,
     showLocalFileActions: true,
     showFullExplorer: true,
@@ -36,16 +36,16 @@ const POLICIES: Record<WorkspaceHostKind, WorkspaceSurfacePolicy> = {
   },
   extension: {
     host: 'extension',
-    readOnly: true,
+    readOnly: false,
     showSiteHeader: false,
-    showReadOnlyBanner: true,
-    showPropertiesPanel: false,
+    showPropertiesPanel: true,
     showCollabFeatures: false,
     showChaosLens: false,
     showResilienceLens: false,
-    showDiagramEditing: false,
+    showDiagramEditing: true,
+    showCreateZoom: true,
     nodesDraggable: true,
-    showLocalFileActions: false,
+    showLocalFileActions: true,
     showFullExplorer: false,
     showTraceLensPanel: false,
     layoutEveryLoad: false,

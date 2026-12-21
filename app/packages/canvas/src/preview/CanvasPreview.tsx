@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Router } from 'wouter';
 import { buildWorkspaceCatalog, parseSchemaFromYaml } from '@archlens/core';
 import { workspaceEntityRefFromPath } from '../application/navigation/workspaceUrl';
@@ -130,12 +130,15 @@ export function CanvasPreview({
   hotspots: initialHotspots = false,
   blueprints: initialBlueprints = [],
   surface = 'map',
+  authoring: initialAuthoring = false,
 }: {
   yaml: string;
   hotspots?: boolean;
   blueprints?: readonly PreviewBlueprint[];
   surface?: 'map' | 'tracelens' | 'display';
+  authoring?: boolean;
 }) {
+  const [authoring, setAuthoring] = useState(initialAuthoring);
   const [hostBusy, setHostBusy] = useState(false);
   useMapBusyCursor(hostBusy);
   useEffect(() => {
@@ -150,6 +153,7 @@ export function CanvasPreview({
   const seenRef = useRef<string | null>(null);
   const lastBlueprintsRef = useRef<readonly PreviewBlueprint[] | null>(null);
   const lastCatalogYaml = useRef<string | null>(null);
+  const lastAuthoringRef = useRef<boolean | null>(null);
   const appliedExtensionDisplayDefaults = useRef(false);
 
   if (!appliedExtensionDisplayDefaults.current) {
@@ -163,7 +167,18 @@ export function CanvasPreview({
   if (seenRef.current !== yaml) {
     seenRef.current = yaml;
     useBlueprintStore.getState().importYaml(yaml);
-    useBlueprintStore.setState({ isStartupOpen: false, isWorkspaceOpen: true });
+    useBlueprintStore.setState({
+      isStartupOpen: false,
+      isWorkspaceOpen: true,
+      ...(authoring
+        ? {
+            leftCollapsed: false,
+            activeLeftPanel: 'codeViewer' as const,
+            rightCollapsed: false,
+            rightPanelTab: 'catalog' as const,
+          }
+        : {}),
+    });
     if (pendingFocusEntityRef.current) {
       const target = pendingFocusEntityRef.current;
       pendingFocusEntityRef.current = null;
@@ -171,6 +186,34 @@ export function CanvasPreview({
       useBlueprintStore.getState().requestFocusNode(target);
     }
   }
+
+  useEffect(() => {
+    if (!authoring) return;
+    const previous = useBlueprintStore.getState().workspacePort;
+    useBlueprintStore.setState({
+      workspacePort: {
+        ...previous,
+        writeFile: async (filePath, content) => {
+          extensionHost()?.postMessage({ type: 'writeBlueprint', path: filePath, yaml: content });
+          return true;
+        },
+      },
+    });
+    return () => {
+      useBlueprintStore.setState({ workspacePort: previous });
+    };
+  }, [authoring]);
+
+  useEffect(() => {
+    if (!authoring || surface !== 'map') return;
+    let previous = useBlueprintStore.getState().yamlCode;
+    return useBlueprintStore.subscribe(state => {
+      if (state.yamlCode === previous) return;
+      previous = state.yamlCode;
+      if (state.yamlCode.trim().length === 0) return;
+      extensionHost()?.postMessage({ type: 'sync', yaml: state.yamlCode });
+    });
+  }, [authoring, surface]);
 
   const openWorkspaceSource = useCallback((filepath: string): Promise<boolean> => {
     const host = extensionHost();
@@ -338,19 +381,33 @@ export function CanvasPreview({
       pending.clear();
     };
   }, [surface]);
-  if (lastBlueprintsRef.current !== blueprints || lastCatalogYaml.current !== yaml) {
+  if (
+    lastBlueprintsRef.current !== blueprints ||
+    lastCatalogYaml.current !== yaml ||
+    lastAuthoringRef.current !== authoring
+  ) {
     lastBlueprintsRef.current = blueprints;
     lastCatalogYaml.current = yaml;
+    lastAuthoringRef.current = authoring;
     const catalogSources = blueprints.flatMap(file => {
       try {
         const schema = parseSchemaFromYaml(file.content);
-        return [{ path: file.name, name: schema.name || file.name, schema }];
+        return [
+          {
+            path: file.name,
+            name: schema.name || file.name,
+            schema,
+          },
+        ];
       } catch {
         return [];
       }
     });
-    let active: { path: string; name: string; schema: ReturnType<typeof parseSchemaFromYaml> }[] =
-      [];
+    let active: {
+      path: string;
+      name: string;
+      schema: ReturnType<typeof parseSchemaFromYaml>;
+    }[] = [];
     try {
       const schema = parseSchemaFromYaml(yaml);
       const match = catalogSources.find(
@@ -369,11 +426,19 @@ export function CanvasPreview({
       )
         ? [...catalogSources, active[0]]
         : catalogSources;
+    const catalogPath = active[0]?.path;
     useBlueprintStore.setState({
-      loadedSystems: active,
+      loadedSystems: authoring
+        ? catalogFiles.map(file => ({
+            path: file.path,
+            name: file.name,
+            schema: file.schema,
+          }))
+        : active,
       workspaceCatalog: buildWorkspaceCatalog(
         catalogFiles.map(file => ({ path: file.path, schema: file.schema }))
       ),
+      ...(authoring && catalogPath ? { currentFilePath: catalogPath } : {}),
     });
   }
   const seenHotspots = useRef<boolean | null>(null);
@@ -389,16 +454,38 @@ export function CanvasPreview({
   return (
     <div className="h-screen w-screen">
       <Router hook={previewLocation}>
-        <ExtensionPreviewProvider onOpenSource={openWorkspaceSource}>
-          {surface === 'map' ? (
-            <WorkspacePage />
-          ) : (
-            <div className="h-full overflow-auto bg-slate-950 text-slate-100">
-              <TraceLensSidePanelContent panel={surface === 'display' ? 'display' : 'metrics'} />
-            </div>
-          )}
+        <ExtensionPreviewProvider
+          onOpenSource={openWorkspaceSource}
+          onEditSchema={() => {
+            setAuthoring(true);
+            extensionHost()?.postMessage({ type: 'editSchema' });
+            useBlueprintStore.setState({
+              rightCollapsed: false,
+              rightPanelTab: 'catalog',
+            });
+          }}
+        >
+          {previewSurface(surface)}
         </ExtensionPreviewProvider>
       </Router>
     </div>
   );
+}
+
+function previewSurface(surface: 'map' | 'tracelens' | 'display'): ReactNode {
+  switch (surface) {
+    case 'map':
+      return <WorkspacePage />;
+    case 'tracelens':
+    case 'display':
+      return (
+        <div className="h-full overflow-auto bg-slate-950 text-slate-100">
+          <TraceLensSidePanelContent panel={surface === 'display' ? 'display' : 'metrics'} />
+        </div>
+      );
+    default: {
+      const unknown: never = surface;
+      return unknown;
+    }
+  }
 }

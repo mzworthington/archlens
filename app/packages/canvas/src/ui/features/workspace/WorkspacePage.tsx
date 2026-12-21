@@ -5,7 +5,6 @@ import { Canvas } from './components/Canvas/Canvas';
 import { TraceLensPanel } from '../tracelens/TraceLensPanel';
 import { PropertyPanel } from './components/PropertyPanel/PropertyPanel';
 import { Header } from './components/Header/Header';
-import { ExtensionReadOnlyBanner } from './components/Canvas/ExtensionReadOnlyBanner';
 import { CatalogRefreshOffer } from './components/CatalogRefreshOffer/CatalogRefreshOffer';
 import { useWorkspaceDialogs } from './hooks/useWorkspaceDialogs';
 import { useBundledWorkspaceBootstrap } from './hooks/useBundledWorkspaceBootstrap';
@@ -20,12 +19,13 @@ import { useBlueprintStore } from '../../../application/store/store';
 import { WorkspacePanelRail } from './layout/WorkspacePanelRail';
 import { useWorkspacePanelLayout } from './layout/useWorkspacePanelLayout';
 import { WORKSPACE_PANEL_WIDTH } from './layout/workspacePanelLayout';
-import { useWorkspaceSurfacePolicy } from './extensionPreview';
+import { useExtensionEditSchema, useWorkspaceSurfacePolicy } from './extensionPreview';
 export const WorkspacePage: React.FC = () => {
   const setIsShortcutsOpen = useBlueprintStore(s => s.setIsShortcutsOpen);
   const layout = useWorkspacePanelLayout();
   const workspaceDialogs = useWorkspaceDialogs();
   const policy = useWorkspaceSurfacePolicy();
+  const editSchema = useExtensionEditSchema();
 
   useBundledWorkspaceBootstrap();
   useBlankCanvasUnloadGuard();
@@ -45,7 +45,17 @@ export const WorkspacePage: React.FC = () => {
     <ReactFlowProvider>
       <div className="flex flex-col h-dvh w-full bg-bp-canvas overflow-hidden text-slate-100">
         {policy.showSiteHeader ? <Header /> : null}
-        {policy.showReadOnlyBanner ? <ExtensionReadOnlyBanner /> : null}
+        {editSchema ? (
+          <div className="shrink-0 flex justify-end border-b border-slate-800/80 bg-slate-950/95 px-3.5 py-1.5">
+            <button
+              type="button"
+              onClick={editSchema}
+              className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-mono font-semibold text-sky-300 hover:bg-sky-500/20 hover:text-sky-200 transition cursor-pointer"
+            >
+              Edit schema
+            </button>
+          </div>
+        ) : null}
         <CatalogRefreshOffer />
         <div className="flex-1 flex overflow-hidden relative min-h-0">
           {showLeftPanel && showLeftChrome ? <LeftWorkspacePanel /> : null}

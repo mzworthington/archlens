@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { C4Level } from '@archlens/core';
 import * as vscode from 'vscode';
 import {
-  blueprintRelativeKey,
+  DEFAULT_BLUEPRINTS_FOLDER,
   safeBlueprintsFolder,
 } from '../features/editorPreview/copyConstants';
 import type { BlueprintFile } from '../features/editorPreview/ports';
@@ -13,29 +13,16 @@ import {
   type SystemTreeNode,
   type SystemTreeScope,
 } from '../features/editorPreview/systemsTree';
-import { listStoredBlueprintPaths } from './extensionStorage';
-
-async function findBlueprintUris(storageUri?: vscode.Uri): Promise<vscode.Uri[]> {
+export async function findBlueprintUris(_storageUri?: vscode.Uri): Promise<vscode.Uri[]> {
   if (!vscode.workspace.isTrusted) {
     return [];
   }
   const configured = vscode.workspace
     .getConfiguration('archlens')
-    .get('blueprintsFolder', 'blueprints');
+    .get('blueprintsFolder', DEFAULT_BLUEPRINTS_FOLDER);
   const folder = safeBlueprintsFolder(configured);
   const workspaceUris = await vscode.workspace.findFiles(`${folder}/**/*.{yaml,yml}`);
-  const storedUris = storageUri?.fsPath
-    ? listStoredBlueprintPaths(storageUri.fsPath, folder).map(filePath => vscode.Uri.file(filePath))
-    : [];
-  const seen = new Set<string>();
-  const combined: vscode.Uri[] = [];
-  for (const uri of [...storedUris, ...workspaceUris]) {
-    const key = blueprintRelativeKey(uri.fsPath, folder, storageUri?.fsPath);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    combined.push(uri);
-  }
-  return combined.sort((a, b) => a.fsPath.localeCompare(b.fsPath));
+  return [...workspaceUris].sort((a, b) => a.fsPath.localeCompare(b.fsPath));
 }
 
 function traceLensDescription(node: SystemTreeNode): string | undefined {
@@ -97,9 +84,8 @@ export class SystemsTreeProvider implements vscode.TreeDataProvider<SystemTreeNo
     item.iconPath = new vscode.ThemeIcon(levelIcon(node.level));
     item.tooltip = `${node.name} (${node.level}) — ${relativePath}`;
     item.command = {
-      command: 'archlens.openArchitectureMap',
+      command: 'archlens.openSystemsMap',
       title: 'Open architecture map',
-      arguments: [uri],
     };
     return item;
   }

@@ -9,7 +9,7 @@ describe('resolveLocalSchemaUrl', () => {
       path.dirname(fileURLToPath(import.meta.url)),
       '../../../../../..'
     );
-    const yamlPath = path.join(repoRoot, 'blueprints/cli/containers.yaml');
-    expect(resolveLocalSchemaUrl(yamlPath)).toBe('../../schemas/v4/blueprint.schema.json');
+    const yamlPath = path.join(repoRoot, '.archlens/blueprints/cli/containers.yaml');
+    expect(resolveLocalSchemaUrl(yamlPath)).toBe('../../../schemas/v4/blueprint.schema.json');
   });
 });

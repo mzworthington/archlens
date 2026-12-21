@@ -15,7 +15,7 @@ export interface TraceLensWebview {
   cspSource?: string;
   postMessage(message: unknown): void;
   asWebviewUri?(uri: { fsPath: string }): { toString(): string };
-  onDidReceiveMessage?(listener: (message: unknown) => void): void;
+  onDidReceiveMessage?(listener: (message: unknown) => void | Promise<void>): void;
   onDidDispose?(listener: () => void): void;
 }
 
@@ -88,17 +88,24 @@ function resourceUri(webview: TraceLensWebview, extensionFsPath: string, fileNam
   return webview.asWebviewUri({ fsPath }).toString();
 }
 
+function snapshotFor(snapshot: TraceLensSnapshot | undefined): TraceLensSnapshot | undefined {
+  if (!snapshot) return undefined;
+  const target = traceLensSectionTarget(snapshot);
+  return { ...snapshot, yaml: target.yaml, entityRef: target.entityRef };
+}
+
 function paint(view: BoundSidebarView, snapshot: TraceLensSnapshot | undefined): void {
+  const shown = snapshotFor(snapshot);
   try {
     view.webview.html = renderCanvasShell({
-      yaml: snapshot?.yaml ?? '',
-      hotspots: snapshot?.hotspots ?? false,
+      yaml: shown?.yaml ?? '',
+      hotspots: shown?.hotspots ?? false,
       theme: view.theme,
       nonce: view.nonce,
       scriptSrc: resourceUri(view.webview, view.extensionFsPath, 'canvas-preview.js'),
       styleSrc: resourceUri(view.webview, view.extensionFsPath, 'canvas-preview.css'),
       cspSource: view.webview.cspSource ?? '',
-      blueprints: snapshot?.blueprints ?? [],
+      blueprints: shown?.blueprints ?? [],
       surface: view.surface,
     });
   } catch (error) {
@@ -125,7 +132,8 @@ function showMessage(snapshot: TraceLensSnapshot): {
 
 function deliver(snapshot: TraceLensSnapshot): void {
   for (const view of [...boundViews.values()]) {
-    postToBoundView(view, showMessage(snapshot));
+    const shown = snapshotFor(snapshot);
+    if (shown) postToBoundView(view, showMessage(shown));
   }
 }
 
@@ -135,7 +143,7 @@ function bindSidebarView(input: BoundSidebarView): void {
     unbindView(input);
   });
   paint(input, latest);
-  input.webview.onDidReceiveMessage?.(message => {
+  input.webview.onDidReceiveMessage?.(async message => {
     if (
       input.surface === 'display' &&
       message !== null &&
@@ -153,10 +161,12 @@ function bindSidebarView(input: BoundSidebarView): void {
       (message as { type?: unknown }).type === 'ready' &&
       latest
     ) {
-      postToBoundView(input, showMessage(latest));
+      const shown = snapshotFor(latest);
+      if (shown) postToBoundView(input, showMessage(shown));
     }
   });
-  if (latest) postToBoundView(input, showMessage(latest));
+  const shown = snapshotFor(latest);
+  if (shown) postToBoundView(input, showMessage(shown));
 }
 
 let onTraceLensOpen: (() => void) | undefined;
@@ -190,12 +200,11 @@ export function publishTraceLens(input: {
   blueprints: readonly TraceLensBlueprint[];
   entityRef?: string;
 }): void {
-  const target = traceLensSectionTarget(input);
   latest = {
-    yaml: target.yaml,
+    yaml: input.yaml,
     hotspots: input.hotspots,
     blueprints: input.blueprints,
-    entityRef: target.entityRef,
+    entityRef: input.entityRef,
   };
   deliver(latest);
 }

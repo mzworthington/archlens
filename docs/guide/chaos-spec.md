@@ -36,7 +36,7 @@ Each fault's `nodeId` is an **`entityRef`** that appears on that diagram as a no
 ### Practical guidance for integrators
 
 - Use one scenario file per named game-day or CI probe, and keep `faults` focused.
-- Prefer **stable BlueprintSpec refs** already committed in `blueprints/`. Don't invent parallel IDs.
+- Prefer **stable BlueprintSpec refs** already committed in `.archlens/blueprints/`. Don't invent parallel IDs.
 - Pin the **ChaosSpec URL** below in consumer pipelines so validation behaviour doesn't shift unexpectedly.
 - When AdviceLens or Canvas rejects a load, check `diagramRef` first, then whether each `nodeId` exists on that diagram.
 
@@ -129,7 +129,7 @@ chaos latest
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **ArchLens Canvas** | **Open, then Browse ChaosSpecs** for catalog navigate and load. **Load ChaosSpec** for paste or upload. Export, or use the ChaosLens panel **Browse** and **Paste YAML**. |
 | **ChaosLens**       | Load a scenario onto the active diagram. Export the current multi-fault setup as YAML.                                                                                    |
-| **AdviceLens CLI**  | `archlens resilience ./blueprints --chaos-specs=./chaos-specs`                                                                                                            |
+| **AdviceLens CLI**  | `archlens resilience ./.archlens/blueprints --chaos-specs=./chaos-specs`                                                                                                  |
 | **Library**         | `parseChaosSpecFromYaml`, then `chaosSpecDocumentToRuntime`, then `runResilienceSimulation` from `@archlens/core/resilience`                                              |
 
 Validation against the active diagram uses `validateChaosSpecForDiagram(doc, schema, diagramRef)`.

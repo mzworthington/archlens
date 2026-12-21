@@ -2,6 +2,7 @@ import path from 'node:path';
 import { NodeFileSystemAdapter } from '../analysis/adapters/nodeFileSystem';
 import { ConsoleLogger } from '../analysis/adapters/consoleLogger';
 import { applyExternalDependenciesPass } from '@archlens/analysis/writers';
+import { DEFAULT_BLUEPRINTS_DIR } from '@archlens/core';
 import type { ArchlensCliPlan } from './parseArchlensArgv';
 import { executeForensicsEnrichRun } from './enrichForensicsRun';
 
@@ -14,7 +15,8 @@ export async function executeEnrichRun(plan: ArchlensCliPlan): Promise<void> {
     await executeForensicsEnrichRun(plan);
   }
 
-  const outputDir = plan.architecture.outputDir || process.env.ARCHLENS_OUTPUT_DIR || 'blueprints';
+  const outputDir =
+    plan.architecture.outputDir || process.env.ARCHLENS_OUTPUT_DIR || DEFAULT_BLUEPRINTS_DIR;
   const rootDir = path.resolve(process.cwd(), outputDir);
   const logger = new ConsoleLogger();
   const fileSystem = new NodeFileSystemAdapter();

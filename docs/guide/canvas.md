@@ -12,7 +12,7 @@ On bare `/workspace`, ArchLens shows a **startup chooser**. It doesn't open the 
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Try the demo**        | Load the samples estate and open **ArchLens** with **TraceLens**. Resilience stays off until you toggle it. Golden-journey and other samples stay in Explorer |
 | **Full analysis (CLI)** | A collapsed strip under the demo: TraceLens git hotspots, watch mode, and CI catalog publish                                                                  |
-| **Investigate**         | Map real systems with a browser lite scan, a folder or a ZIP when the browser can't pick a folder, or a blueprints folder                                     |
+| **Investigate**         | Map real systems with a browser lite scan, a folder or a ZIP when the browser can't pick a folder, or a `.archlens/blueprints` folder                         |
 | **Collaborate**         | Share a live editing link, from a blank room or after you open a folder or file. See [Collaborate](./collaborate.md).                                         |
 | **Ideate**              | Start a solo blank Canvas, or import Mermaid. Share later from the toolbar                                                                                    |
 
@@ -29,7 +29,7 @@ TraceLens overlays and ChaosLens heat stay in each browser. You can't undo durin
 ## Layout
 
 - **Canvas** is the interactive diagram of systems, containers, and components.
-- **Explorer**, on the left, has **TraceLens** and **Schema** tabs: forensics lenses, the dependency view, and YAML, JSON, or Mermaid for the active schema.
+- **Explorer**, on the left, has **ChaosLens**, **TraceLens**, and **Schema** tabs: forensics lenses, the dependency view, and YAML or JSON beside the derived Mermaid for the active schema. A blank Canvas opens Explorer on **Schema**. The file list shows `blueprint.yaml` as unsaved until you save to a folder.
 - **Properties**, on the right, holds identity, metadata, connections, the catalog, and validation.
 - **Breadcrumbs** show where you are in the hierarchy.
 
@@ -51,7 +51,7 @@ The forensics metrics, the coupling lens, the dependency view, and the Canvas di
 
 - A single click selects a node and opens **Properties**. It doesn't zoom into a child diagram.
 - Double-click a node that has a child diagram, matched by `entityRef`, or use its **Zoom** button, to drill in.
-- A node with no child diagram shows **Create zoom**. That adds an empty diagram one C4 level down, with `metadata.entityRef` equal to the node, and opens it. In an opened folder, ArchLens writes the new YAML beside the current file.
+- A node with no child diagram shows **Create zoom**. That adds an empty diagram one C4 level down, with `metadata.entityRef` equal to the node, and opens it. In an opened folder, ArchLens writes the new YAML beside the current file. On a blank Canvas, the child stays unsaved in the Schema file list until you save.
 - Press `Esc`, or use the breadcrumbs or the zoom-out control, to go back up.
 
 ![Container level](../screenshots/3-container-level.png)
@@ -61,8 +61,9 @@ The forensics metrics, the coupling lens, the dependency view, and the Canvas di
 ## Canvas and schema stay in sync
 
 - Moving a node, wiring an edge, or editing a property updates the schema.
-- Editing YAML or JSON in Explorer, on the **Schema** tab, redraws the Canvas.
-- A workspace can load several systems from a `blueprints/` folder. Switch them with the Canvas system picker.
+- Editing YAML or JSON in Explorer, on the **Schema** tab, redraws the Canvas and the derived Mermaid after a short pause. An invalid draft keeps the last valid map and shows the parse error.
+- A workspace can load several systems from a `.archlens/blueprints/` folder. Switch them with the Canvas system picker or the Schema file list.
+- A blank Canvas with no folder uses **Save to folder**. An open folder uses **Review changes** and writes only after you commit.
 
 ## Import Mermaid
 
@@ -75,7 +76,7 @@ Bring an external flowchart or C4 Mermaid diagram into the active schema. ArchLe
 3. Review the preview, the additions, and any conflicts. Keep the existing node, rename the import, or overwrite.
 4. **Merge into diagram** stays a draft until you commit through **Pending Draft Changes**. The Eclipse Layout Kernel runs after a successful merge.
 
-Import drops forensics, rich properties, and styling from Mermaid. Don't edit the Code Viewer Mermaid tab and expect a round trip.
+Import drops forensics, rich properties, and styling from Mermaid. The Schema Mermaid pane is a derived picture of the last valid BlueprintSpec.
 
 ## Infrastructure from a scan
 

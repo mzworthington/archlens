@@ -1,7 +1,10 @@
 import {
   blueprintYamlLanguageServerDirective,
+  DEFAULT_BLUEPRINTS_DIR,
   getNodePosition,
   parseSchemaFromYaml,
+  isInsideBlueprintsDir,
+  safeBlueprintsFolder as safeCoreBlueprintsFolder,
   serializeSchemaToYaml,
   slugify,
   type SystemSchema,
@@ -10,6 +13,8 @@ import type { BlueprintFile, DiagramView } from './ports';
 
 export const TRUST_COPY = 'ArchLens does not read this folder until the workspace is trusted.';
 export const EMPTY_MAP_COPY = 'No map in this folder.';
+export const NEW_DIAGRAM_TITLE = 'New diagram';
+export const NEW_DIAGRAM_PROMPT = 'Name';
 export const GENERATE_TITLE = 'Generate diagram from workspace';
 export const GENERATE_OFF_COPY = 'Generating a diagram from code is turned off in this preview.';
 export const TELL_US_COPY = 'Tell us you want this';
@@ -29,10 +34,13 @@ export const KEEP_FILES_COPY = 'Keep current files';
 export const WRITE_BLUEPRINT_COPY = 'Write blueprint';
 export const WRITE_FAILED_COPY =
   'Could not write the blueprint. Your previous files are unchanged.';
-export const CLEAR_GENERATED_TITLE = 'Clear generated diagrams?';
+export const CLEAR_GENERATED_TITLE = 'Clear diagrams?';
 export const CLEAR_GENERATED_DETAIL =
-  'Deletes diagrams this extension generated for the open workspace. Blueprint files in the repository stay. Settings stay.';
-export const CLEAR_GENERATED_CONFIRM = 'Clear generated diagrams';
+  'Deletes generated system folders in the open workspace. Hand-authored files at the blueprints root stay. Settings stay.';
+export const CLEAR_GENERATED_CONFIRM = 'Clear diagrams';
+export const DELETE_DIAGRAM_TITLE = 'Delete diagram?';
+export const DELETE_DIAGRAM_DETAIL = 'Deletes this blueprint file from the open workspace.';
+export const DELETE_DIAGRAM_CONFIRM = 'Delete';
 export const WHOLE_WORKSPACE_COPY = 'Whole workspace';
 export const THIS_FOLDER_COPY = 'This folder';
 export const CUSTOM_FILES_COPY = 'Custom files';
@@ -43,7 +51,7 @@ export const UNSAVED_BLUEPRINT_COPY =
   'This blueprint has unsaved editor changes. Save or revert before a compare.';
 export const DEFAULT_SOURCE_GLOB = '**/*.{ts,tsx,js,jsx,mjs,cjs,cs,py,go,java,rs,tf,tfvars,hcl}';
 
-export const DEFAULT_BLUEPRINTS_FOLDER = 'blueprints';
+export const DEFAULT_BLUEPRINTS_FOLDER = DEFAULT_BLUEPRINTS_DIR;
 
 export function normalizeEditorPath(value: string): string {
   let path = value.replaceAll('\\', '/');
@@ -67,16 +75,10 @@ export function isYamlPath(file: string): boolean {
 }
 
 export function safeBlueprintsFolder(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed === '' || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..')) {
-    return DEFAULT_BLUEPRINTS_FOLDER;
-  }
-  return trimmed;
+  return safeCoreBlueprintsFolder(name);
 }
 
-export function pathHasSegment(filePath: string, segment: string): boolean {
-  return filePath.split(/[/\\]/).includes(segment);
-}
+export { isInsideBlueprintsDir };
 
 export function isContextFile(filePath: string): boolean {
   const name = filePath.split(/[/\\]/).pop();

@@ -48,6 +48,27 @@ describe('interactiveMainMenu', () => {
     ).toBe(false);
   });
 
+  it('defaults an empty interactive publish path to .archlens/blueprints', () => {
+    expect(
+      buildInteractivePublishPlan({
+        targetPath: '  ',
+        upload: false,
+      }).targetPath
+    ).toBe('.archlens/blueprints');
+  });
+
+  it('defaults an empty interactive fragment path to .archlens/blueprints', () => {
+    expect(
+      buildInteractivePublishFragmentPlan({
+        targetPath: '',
+        estateId: 'acme',
+        productId: 'payments',
+        sourceRef: 'repo@1',
+        upload: false,
+      }).targetPath
+    ).toBe('.archlens/blueprints');
+  });
+
   it('builds publish and fragment plans with dry-run defaults', () => {
     expect(
       buildInteractivePublishPlan({

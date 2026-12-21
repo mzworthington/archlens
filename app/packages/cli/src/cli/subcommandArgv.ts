@@ -1,3 +1,4 @@
+import { DEFAULT_BLUEPRINTS_DIR } from '@archlens/core';
 import {
   flagValue,
   parseOutputFormat,
@@ -21,7 +22,7 @@ export type { DiffCliPlan, PublishCliPlan, ResilienceCliPlan, ValidateCliPlan };
 export function parseValidateArgv(argv: string[]): ValidateCliPlan {
   const rest = argv[0] === 'validate' ? argv.slice(1) : argv;
   const positional = positionalArgs(rest);
-  const targetPath = flagValue(rest, '--path') ?? positional[0] ?? 'blueprints';
+  const targetPath = flagValue(rest, '--path') ?? positional[0] ?? DEFAULT_BLUEPRINTS_DIR;
   const sinceCommitFlag =
     rest.includes('--since-commit') || rest.some(arg => arg.startsWith('--since-commit='));
   const sinceCommitRaw = flagValue(rest, '--since-commit');
@@ -45,7 +46,7 @@ function parseDiffOutputFormat(argv: string[]): DiffOutputFormat {
 export function parseDiffArgv(argv: string[]): DiffCliPlan {
   const rest = argv[0] === 'diff' ? argv.slice(1) : argv;
   const positional = positionalArgs(rest);
-  const baselinePath = flagValue(rest, '--baseline') ?? positional[0] ?? 'blueprints';
+  const baselinePath = flagValue(rest, '--baseline') ?? positional[0] ?? DEFAULT_BLUEPRINTS_DIR;
   const currentPath = flagValue(rest, '--current') ?? positional[1] ?? baselinePath;
   return {
     baselinePath,
@@ -57,7 +58,7 @@ export function parseDiffArgv(argv: string[]): DiffCliPlan {
 export function parseResilienceArgv(argv: string[]): ResilienceCliPlan {
   const rest = argv[0] === 'resilience' ? argv.slice(1) : argv;
   const positional = positionalArgs(rest);
-  const targetPath = flagValue(rest, '--path') ?? positional[0] ?? 'blueprints';
+  const targetPath = flagValue(rest, '--path') ?? positional[0] ?? DEFAULT_BLUEPRINTS_DIR;
   return {
     targetPath,
     format: parseResilienceOutputFormat(rest),
@@ -73,7 +74,7 @@ export function parseResilienceArgv(argv: string[]): ResilienceCliPlan {
 export function parsePublishArgv(argv: string[]): PublishCliPlan {
   const rest = argv[0] === 'publish' ? argv.slice(1) : argv;
   const positional = positionalArgs(rest);
-  const targetPath = flagValue(rest, '--path') ?? positional[0] ?? 'blueprints';
+  const targetPath = flagValue(rest, '--path') ?? positional[0] ?? DEFAULT_BLUEPRINTS_DIR;
   const workspaceName = flagValue(rest, '--workspace-name');
   return {
     targetPath,

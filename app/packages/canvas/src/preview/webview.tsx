@@ -13,6 +13,7 @@ export function readBlueprintPayload(): {
   hotspots: boolean;
   blueprints: PreviewBlueprint[];
   surface: 'map' | 'tracelens' | 'display';
+  authoring: boolean;
 } {
   const blueprint = document.getElementById('blueprint');
   const yaml = blueprint?.textContent ? (JSON.parse(blueprint.textContent) as string) : '';
@@ -24,7 +25,13 @@ export function readBlueprintPayload(): {
     document.body.dataset.surface === 'tracelens' || document.body.dataset.surface === 'display'
       ? document.body.dataset.surface
       : 'map';
-  return { yaml, hotspots: document.body.dataset.hotspots === 'on', blueprints, surface };
+  return {
+    yaml,
+    hotspots: document.body.dataset.hotspots === 'on',
+    blueprints,
+    surface,
+    authoring: document.body.dataset.authoring === 'on',
+  };
 }
 
 const root = document.getElementById('root');
@@ -41,6 +48,7 @@ if (root) {
         hotspots={payload.hotspots}
         blueprints={payload.blueprints}
         surface={payload.surface}
+        authoring={payload.authoring}
       />
     </StrictMode>
   );

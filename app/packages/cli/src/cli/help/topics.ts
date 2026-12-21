@@ -53,14 +53,14 @@ export function printOverviewHelp(): void {
 
   heading('EXAMPLES');
   example('archlens');
-  example('archlens scan --output=blueprints');
-  example('archlens scan --headless --output=blueprints --publish');
+  example('archlens scan --output=.archlens/blueprints');
+  example('archlens scan --headless --output=.archlens/blueprints --publish');
   example('archlens scan --headless --no-git --glob="**/*.{ts,tsx}"');
   example('archlens enrich');
   example('archlens enrich --git --git-since=90');
-  example('archlens validate blueprints/ --since-commit=HEAD~1');
-  example('archlens publish blueprints/ --format=json');
-  example('archlens resilience blueprints/chaoslens-stress/');
+  example('archlens validate .archlens/blueprints/ --since-commit=HEAD~1');
+  example('archlens publish .archlens/blueprints/ --format=json');
+  example('archlens resilience .archlens/blueprints/chaoslens-stress/');
   example('archlens diff main-blueprints/ pr-blueprints/');
   example('archlens help scan');
 
@@ -87,11 +87,11 @@ export function printScanHelp(): void {
 
   heading('EXAMPLES');
   example('archlens scan');
-  example('archlens scan --output=blueprints --no-git');
-  example('archlens scan --output=blueprints --publish');
-  example('archlens scan --output=blueprints --publish --validate');
+  example('archlens scan --output=.archlens/blueprints --no-git');
+  example('archlens scan --output=.archlens/blueprints --publish');
+  example('archlens scan --output=.archlens/blueprints --publish --validate');
   example(
-    'archlens scan --output=blueprints --key-prefix=estates/samples --workspace-name=samples --publish'
+    'archlens scan --output=.archlens/blueprints --key-prefix=estates/samples --workspace-name=samples --publish'
   );
   example('archlens scan --glob="packages/**/*.ts" --context=my-app');
   example('archlens scan --context=acme --system-name=frontend-api');
@@ -108,7 +108,7 @@ export function printEnrichHelp(): void {
   example('archlens --enrich-only [options]');
 
   heading('OPTIONS');
-  flag('--output=<dir>', 'Blueprint folder (default: blueprints)');
+  flag('--output=<dir>', 'Blueprint folder (default: .archlens/blueprints)');
   flag('--git', 'Also refresh TraceLens git metrics on nodes');
   flag('--git-since=<days>', 'Forensics lookback when --git is set');
 
@@ -134,7 +134,7 @@ export function printValidateHelp(): void {
   example('archlens validate [path] [options]');
 
   heading('OPTIONS');
-  flag('--path=<dir>', 'Blueprint tree (default: blueprints)');
+  flag('--path=<dir>', 'Blueprint tree (default: .archlens/blueprints)');
   flag('--format=text|json', 'Output format (default: text)');
   flag('--contract', 'Also fail on BlueprintSpec wiring/schema issues');
   flag('--since-commit[=<ref>]', 'Compare health to blueprints at git ref (default HEAD~1)');
@@ -142,8 +142,8 @@ export function printValidateHelp(): void {
 
   heading('EXAMPLES');
   example('archlens validate');
-  example('archlens validate blueprints/ --since-commit=HEAD~1');
-  example('archlens validate blueprints/ --baseline=.archlens/base-blueprints');
+  example('archlens validate .archlens/blueprints/ --since-commit=HEAD~1');
+  example('archlens validate .archlens/blueprints/ --baseline=.archlens/base-blueprints');
   example('archlens validate custom-blueprints/ --contract --format=json');
 }
 
@@ -157,7 +157,7 @@ export function printDiffHelp(): void {
   example('archlens diff [baseline] [current] [options]');
 
   heading('OPTIONS');
-  flag('--baseline=<dir>', 'Baseline tree (default: blueprints)');
+  flag('--baseline=<dir>', 'Baseline tree (default: .archlens/blueprints)');
   flag('--current=<dir>', 'Current tree (default: same as baseline)');
   flag('--format=text|json', 'Output format (default: text)');
 
@@ -177,7 +177,7 @@ export function printResilienceHelp(): void {
   example('archlens resilience [path] [options]');
 
   heading('OPTIONS');
-  flag('--path=<dir>', 'Blueprint tree (default: blueprints)');
+  flag('--path=<dir>', 'Blueprint tree (default: .archlens/blueprints)');
   flag('--chaos-specs=<dir>', 'Optional ChaosSpec YAML directory (e.g. chaos-specs/)');
   flag('--min-sla=<percent>', 'Exit 1 when worst SLA falls below threshold (default: 100)');
   flag('--fail-on-recommendations', 'Exit 1 when any recommendation is emitted');
@@ -187,7 +187,7 @@ export function printResilienceHelp(): void {
   flag('--output=<file>', 'Write AdviceLens artifact to a file (.json or .yaml)');
 
   heading('EXAMPLES');
-  example('archlens resilience blueprints/chaoslens-stress/');
+  example('archlens resilience .archlens/blueprints/chaoslens-stress/');
   example('archlens resilience --chaos-specs=chaos-specs --min-sla=95');
   example('archlens resilience --format=json --output=.archlens/advicelens-report.json');
   example('archlens resilience --format=yaml --output=advicelens-report.yaml');
@@ -206,7 +206,7 @@ export function printPublishHelp(): void {
   example('archlens publish [path] [options]');
 
   heading('OPTIONS');
-  flag('--path=<dir>', 'Blueprint tree (default: blueprints)');
+  flag('--path=<dir>', 'Blueprint tree (default: .archlens/blueprints)');
   flag('--workspace-name=<name>', 'Workspace name for entityRef resolution (default: blueprints)');
   flag(
     '--provider=r2|s3|azure',
@@ -227,12 +227,12 @@ export function printPublishHelp(): void {
   flag('--validate', 'Fail publish when workspace validation fails');
 
   heading('EXAMPLES');
-  example('archlens publish blueprints/');
+  example('archlens publish .archlens/blueprints/');
   example('archlens publish custom-blueprints/ --format=json');
   example(
     'archlens publish samples/ --workspace-name=samples --key-prefix=estates/samples --no-dry-run'
   );
-  example('archlens publish blueprints/ --validate --no-dry-run');
+  example('archlens publish .archlens/blueprints/ --validate --no-dry-run');
 }
 
 export function printCatalogHelp(): void {
@@ -258,7 +258,7 @@ export function printCatalogHelp(): void {
   flag('--fragment-key=<id>', 'Override fragment key (default: product[--system])');
   flag('--source-ref=<ref>', 'Repo@sha or CI run identity');
   flag('--run-id=<id>', 'Optional run id (default: UTC timestamp)');
-  flag('--path=<dir>', 'Blueprint tree (default: blueprints)');
+  flag('--path=<dir>', 'Blueprint tree (default: .archlens/blueprints)');
   flag('--key-prefix=<path>', 'Override object key prefix (default: estates/{estate}/)');
   flag('--no-dry-run', 'Upload fragment to object storage');
   flag(
@@ -299,7 +299,7 @@ export function printCatalogHelp(): void {
 
   heading('EXAMPLES');
   example(
-    'archlens catalog publish-fragment blueprints/ --estate=acme --product=payments --source-ref=repo@abc --no-dry-run'
+    'archlens catalog publish-fragment .archlens/blueprints/ --estate=acme --product=payments --source-ref=repo@abc --no-dry-run'
   );
   example(
     'archlens catalog accept-overlay --estate=acme --file=overlays/add-billing.yaml --no-dry-run'

@@ -246,7 +246,10 @@ const ARCHITECTURE_FLAGS: readonly ArchitectureFlag[] = [
   },
   {
     names: [FLAG.output],
-    overview: { label: '--output=<dir>', summary: 'Blueprint output folder (default: blueprints)' },
+    overview: {
+      label: '--output=<dir>',
+      summary: 'Blueprint output folder (default: .archlens/blueprints)',
+    },
     scan: { label: '--output=<dir>', summary: 'Write YAML under this folder' },
   },
   {

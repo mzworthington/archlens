@@ -12,12 +12,12 @@ describe('workspaceSurfacePolicy', () => {
       host: 'app',
       readOnly: false,
       showSiteHeader: true,
-      showReadOnlyBanner: false,
       showPropertiesPanel: true,
       showCollabFeatures: true,
       showChaosLens: true,
       showResilienceLens: true,
       showDiagramEditing: true,
+      showCreateZoom: true,
       nodesDraggable: true,
       showLocalFileActions: true,
       showFullExplorer: true,
@@ -26,22 +26,30 @@ describe('workspaceSurfacePolicy', () => {
     });
   });
 
-  it('enforces read-only preview and hides editing, properties, collab, ChaosLens, Resilience, and file pickers in the extension', () => {
-    expect(getWorkspaceSurfacePolicy('extension')).toEqual({
+  it('keeps the extension map editable and hides the read-only banner', () => {
+    expect(getWorkspaceSurfacePolicy('extension')).toMatchObject({
       host: 'extension',
-      readOnly: true,
-      showSiteHeader: false,
-      showReadOnlyBanner: true,
-      showPropertiesPanel: false,
-      showCollabFeatures: false,
-      showChaosLens: false,
-      showResilienceLens: false,
-      showDiagramEditing: false,
-      nodesDraggable: true,
-      showLocalFileActions: false,
+      readOnly: false,
+      showPropertiesPanel: true,
+      showDiagramEditing: true,
+      showCreateZoom: true,
+      showLocalFileActions: true,
+    });
+  });
+
+  it('shows Schema authoring in the extension with the properties panel and keeps ChaosLens hidden', () => {
+    expect(getWorkspaceSurfacePolicy('extension')).toMatchObject({
+      host: 'extension',
+      readOnly: false,
       showFullExplorer: false,
+      showLocalFileActions: true,
+      showChaosLens: false,
+      showCollabFeatures: false,
+      showPropertiesPanel: true,
+      showDiagramEditing: true,
+      showCreateZoom: true,
       showTraceLensPanel: false,
-      layoutEveryLoad: false,
+      nodesDraggable: true,
     });
   });
 });

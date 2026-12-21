@@ -116,8 +116,8 @@ Folder map: `src/cli/` (entry), `src/analysis/{domain,adapters}` (with `language
 
 ### Web-to-CLI filesystem bridge
 
-1. The **TypeScript CLI** writes YAML under `blueprints/`.
-2. **ArchLens Canvas** loads those files from an opened folder (File System Access API) or from **bundled demo YAML** baked into the production build at compile time (`defaultData.ts` imports `blueprints/context.yaml` and lazy-loads other files under `blueprints/`).
+1. The **TypeScript CLI** writes YAML under `.archlens/blueprints/`.
+2. **ArchLens Canvas** loads those files from an opened folder (File System Access API) or from **bundled demo YAML** mirrored from `samples/` into `/bundled-blueprints/` at compile time.
 3. **Load sandbox** in ArchLens Canvas clears IndexedDB working copies and session caches, then reloads the bundled demo - it does not auto-hydrate stale drafts on startup.
 
 > Experimental Rust sources under `/cli` are unmaintained and not part of the production pipeline.
@@ -194,4 +194,4 @@ Wire format: [YAML format (v4)](./setup.md#yaml-format-v4). Live render in the p
 
 ## Editor extension
 
-The editor extension is [app/packages/vscode](../app/packages/vscode). It shows a map whose systems can be dragged, and it writes a generated blueprint into extension storage. It does not change Canvas or the CLI. VS Code and the editors that install from Open VSX load the same package. A push to `main` publishes the Visual Studio Marketplace pre-release from one compiled build. Approving the `vscode-marketplace` environment publishes that build as the stable release to the Marketplace and to Open VSX in parallel. What it includes: [Editor](./guide/vscode.md). Local sandbox and publish steps: [Package the editor extension](./how-to/vscode-extension.md).
+The editor extension is [app/packages/vscode](../app/packages/vscode). It shows an editable map whose systems can be dragged and connected. Opening the map does not scan source. Generate writes BlueprintSpec into `.archlens/blueprints/` in the open repository when asked. **New diagram** asks for a name and writes `<name>/context.yaml` in that folder, matching generate. When a diagram is selected in **Systems** or **Files**, the plus writes a child of that diagram in the same layout. **Files** shows that folder as a tree and starts collapsed. Click a file to open its map. Right-click **Open file** to edit the YAML, or **Create child** to ask for a name and write the next diagram down. Map edits write the open YAML. **Edit schema** opens that YAML in the editor. It does not change Canvas or the CLI. VS Code and the editors that install from Open VSX load the same package. A push to `main` publishes the Visual Studio Marketplace pre-release from one compiled build. Approving the `vscode-marketplace` environment publishes that build as the stable release to the Marketplace and to Open VSX in parallel. What it includes: [Editor](./guide/vscode.md). Local sandbox and publish steps: [Package the editor extension](./how-to/vscode-extension.md).

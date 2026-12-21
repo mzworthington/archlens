@@ -1,4 +1,5 @@
 import {
+  DEFAULT_BLUEPRINTS_DIR,
   EntityRef,
   infrastructureServesOf,
   parseSchemaFromYaml,
@@ -171,7 +172,7 @@ export class IacAnalyzer {
       `🏗️  Found ${terraformCount} Terraform root(s) and ${pulumiCount} Pulumi project(s)`
     );
 
-    const rootDir = fileSystem.getAbsolutePath(outputDir || 'blueprints');
+    const rootDir = fileSystem.getAbsolutePath(outputDir || DEFAULT_BLUEPRINTS_DIR);
     if (!fileSystem.exists(rootDir)) fileSystem.mkdir(rootDir);
 
     const writer = new BaseWriter(fileSystem, logger);

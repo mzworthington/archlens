@@ -67,6 +67,7 @@ export interface EditorHost {
   /** Git hotspot forensics during generate. Off by default. */
   forensicsSettings(): ForensicsHostSettings;
   selectedPath(): string | undefined;
+  listPath(): string | undefined;
   selectedFolder(): string | undefined;
   /** Path of the focused editor when the command was not aimed at a file or folder. */
   hintPath(): string | undefined;
@@ -82,7 +83,9 @@ export interface EditorHost {
     diagram: DiagramView,
     options?: { focusEntityRef?: string; preserveFocus?: boolean }
   ): Promise<void>;
+  showBlueprintFile(path: string): Promise<void>;
   showEmptyMap(): void;
+  askDiagramName(): Promise<string | undefined>;
   askGenerateInterest(): Promise<GenerateChoice>;
   openDiscussion(url: string): Promise<void>;
   visibleSchema(): SystemSchema | undefined;
@@ -100,5 +103,6 @@ export interface EditorHost {
   showReview(rows: readonly ReviewRow[]): Promise<ReviewChoice>;
   withProgress?<T>(title: string, task: () => Promise<T>): Promise<T>;
   applyBlueprintWrite(documents: readonly BlueprintDocument[]): Promise<'written' | 'failed'>;
+  askDeleteBlueprint(): Promise<boolean>;
   recordTelemetry?(name: string, properties?: Record<string, unknown>): void;
 }

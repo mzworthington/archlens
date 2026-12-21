@@ -20,9 +20,13 @@ import {
   copyDiagram,
   generateFromWorkspace,
   openArchitectureMap,
+  openBlueprintFile,
   followActiveFile,
+  newDiagram,
+  createChild,
   revealNodeInMap,
   showHotspots,
+  deleteBlueprint,
 } from './handler';
 import type { BlueprintDocument } from './domain';
 import type {
@@ -90,6 +94,8 @@ function host(input: {
   unsaved?: boolean;
   sourceText?: Readonly<Record<string, string>>;
   blueprintsRoot?: string;
+  diagramName?: string;
+  deleteConfirmed?: boolean;
 }): RecordedHost {
   const calls: string[] = [];
   const messages: string[] = [];
@@ -119,6 +125,7 @@ function host(input: {
     },
     forensicsSettings: () => ({ enabled: false, sinceDays: 365 }),
     selectedPath: () => input.selectedPath,
+    listPath: () => input.selectedPath,
     selectedFolder: () => input.selectedFolder,
     hintPath: () => input.hintPath,
     workspaceFolders: () => input.folders ?? [{ name: 'repo', path: '/repo' }],
@@ -142,9 +149,17 @@ function host(input: {
     },
     showDiagram: async diagram => {
       diagrams.push(diagram.systems.map(system => system.name).join(', '));
+      calls.push(`diagram:${diagram.sourcePath}`);
+    },
+    showBlueprintFile: async filePath => {
+      calls.push(`show-file:${filePath}`);
     },
     showEmptyMap: () => {
       calls.push('empty-panel');
+    },
+    askDiagramName: async () => {
+      calls.push('ask-name');
+      return input.diagramName;
     },
     askGenerateInterest: async () => {
       calls.push('prompt');
@@ -202,6 +217,10 @@ function host(input: {
       calls.push(`blueprint:${documents.map(document => document.path).join(',')}`);
       return input.writeResult ?? 'written';
     },
+    askDeleteBlueprint: async () => {
+      calls.push('ask-delete');
+      return input.deleteConfirmed ?? false;
+    },
     readSource: async path => {
       calls.push(`read:${path}`);
       return input.sourceText?.[path] ?? null;
@@ -256,8 +275,23 @@ describe('open architecture map command', () => {
     await openArchitectureMap(editor);
 
     expect(editor.calls).toContain('empty-panel');
+    expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
     expect(editor.messages).toEqual([]);
     expect(editor.diagrams).toEqual([]);
+  });
+
+  it('does not scan source when the architecture map opens', async () => {
+    const editor = host({
+      trusted: true,
+      files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
+      sourceFiles: ['/repo/src/catalog.ts'],
+    });
+
+    await openArchitectureMap(editor);
+
+    expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
+    expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
+    expect(editor.diagrams).toEqual(['Checkout API, Billing']);
   });
 
   it('does not merge several workspace folders into one map', async () => {
@@ -276,6 +310,33 @@ describe('open architecture map command', () => {
     expect(editor.calls).toContain('pick-folder');
     expect(editor.calls).toContain('list:/web');
     expect(editor.calls).not.toContain('list:/api');
+  });
+});
+
+describe('open blueprint file command', () => {
+  it('opens the YAML file for editing', async () => {
+    const editor = host({
+      trusted: true,
+      selectedPath: '/repo/blueprints/checkout.yaml',
+      files: [{ path: '/repo/blueprints/checkout.yaml', content: checkout }],
+    });
+
+    await openBlueprintFile(editor);
+
+    expect(editor.calls).toContain('show-file:/repo/blueprints/checkout.yaml');
+  });
+
+  it('opens the map for that blueprint', async () => {
+    const editor = host({
+      trusted: true,
+      selectedPath: '/repo/blueprints/checkout.yaml',
+      files: [{ path: '/repo/blueprints/checkout.yaml', content: checkout }],
+    });
+
+    await openBlueprintFile(editor);
+
+    expect(editor.diagrams).toEqual(['Checkout API, Billing']);
+    expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
   });
 });
 
@@ -301,6 +362,40 @@ describe('copy diagram command', () => {
     expect(editor.clipboard[0]).toContain('Checkout API');
     expect(editor.clipboard[0]).toContain('Billing');
     expect(editor.calls).not.toContain('list:/repo');
+  });
+
+  it('copies the diagram on screen when a blueprint YAML is focused', async () => {
+    const editor = host({
+      trusted: true,
+      selectedPath: '/repo/blueprints/checkout.yaml',
+      files: [{ path: '/repo/blueprints/checkout.yaml', content: checkout }],
+      schema: {
+        name: 'Checkout containers',
+        version: 'v4',
+        level: 'container',
+        nodes: [{ entityRef: 'checkout/api', name: 'Child API', type: 'container' }],
+        dependencies: [],
+      },
+    });
+
+    await copyDiagram(editor);
+
+    expect(editor.clipboard[0]).toContain('Child API');
+    expect(editor.clipboard[0]).not.toContain('Billing');
+  });
+
+  it('copies Mermaid from the selected blueprint when the map is closed', async () => {
+    const editor = host({
+      trusted: true,
+      selectedPath: '/repo/blueprints/checkout.yaml',
+      files: [{ path: '/repo/blueprints/checkout.yaml', content: checkout }],
+    });
+
+    await copyDiagram(editor);
+
+    expect(editor.clipboard[0]).toContain('graph TD');
+    expect(editor.clipboard[0]).toContain('Checkout API');
+    expect(editor.clipboard[0]).toContain('Billing');
   });
 
   it('leaves the clipboard alone when the diagram has no systems', async () => {
@@ -483,7 +578,6 @@ describe('generate diagram command', () => {
       enabled: true,
       scope: 'workspace',
       review: 'keep',
-      blueprintsRoot: '/extension-storage',
       sourceFiles: ['/repo/src/catalog.ts'],
     });
 
@@ -491,7 +585,8 @@ describe('generate diagram command', () => {
 
     expect(editor.reviews).toEqual([]);
     expect(editor.calls).not.toContain(REVIEW_TITLE);
-    expect(editor.calls.some(call => call.startsWith('blueprint:/extension-storage/'))).toBe(true);
+    expect(editor.calls.some(call => call.startsWith('blueprint:/repo/blueprints/'))).toBe(true);
+    expect(editor.calls.some(call => call.startsWith('blueprint:/extension-storage/'))).toBe(false);
   });
 
   it('writes the review and shows those systems', async () => {
@@ -869,5 +964,213 @@ dependencies: []
     await followActiveFile(unmatched);
     expect(unmatched.diagrams).toEqual([]);
     expect(unmatched.messages).toEqual([]);
+  });
+});
+
+describe('new diagram command', () => {
+  it('writes a new diagram into the workspace blueprints folder', async () => {
+    const editor = host({
+      trusted: true,
+      diagramName: 'Orders',
+    });
+
+    await newDiagram(editor);
+
+    expect(editor.written).toEqual([
+      {
+        path: '/repo/blueprints/orders/context.yaml',
+        content: expect.stringContaining('name: Orders'),
+      },
+    ]);
+    expect(editor.calls).toContain('diagram:/repo/blueprints/orders/context.yaml');
+    expect(editor.written[0]?.content).toContain('entityRef: orders');
+    expect(editor.written[0]?.content).toContain('level: context');
+  });
+
+  it('creates a child when a diagram in the list is already selected', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const editor = host({
+      trusted: true,
+      diagramName: 'Billing',
+      selectedPath: '/repo/blueprints/orders/context.yaml',
+      files: [{ path: '/repo/blueprints/orders/context.yaml', content: parent }],
+    });
+
+    await newDiagram(editor);
+
+    expect(editor.calls).toContain('diagram:/repo/blueprints/orders/billing/containers.yaml');
+    expect(
+      editor.written.find(file => file.path === '/repo/blueprints/orders/billing/containers.yaml')
+        ?.content
+    ).toContain('name: Billing');
+  });
+
+  it('does not open a diagram while the workspace is untrusted', async () => {
+    const editor = host({
+      trusted: false,
+      diagramName: 'Orders',
+    });
+
+    await newDiagram(editor);
+
+    expect(editor.messages).toEqual([TRUST_COPY]);
+    expect(editor.written).toEqual([]);
+    expect(editor.calls).toEqual([]);
+  });
+});
+
+describe('create child command', () => {
+  it('writes a container diagram under a system', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const editor = host({
+      trusted: true,
+      diagramName: 'Billing',
+      selectedPath: '/repo/blueprints/orders/context.yaml',
+      files: [{ path: '/repo/blueprints/orders/context.yaml', content: parent }],
+    });
+
+    await createChild(editor);
+
+    expect(editor.calls).toContain('ask-name');
+    expect(editor.written).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/repo/blueprints/orders/billing/containers.yaml',
+          content: expect.stringContaining('name: Billing'),
+        }),
+      ])
+    );
+    expect(editor.calls).toContain('diagram:/repo/blueprints/orders/billing/containers.yaml');
+  });
+
+  it('names the parent map node after the child diagram', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const editor = host({
+      trusted: true,
+      diagramName: 'Billing',
+      selectedPath: '/repo/blueprints/orders/context.yaml',
+      files: [{ path: '/repo/blueprints/orders/context.yaml', content: parent }],
+    });
+
+    await createChild(editor);
+
+    expect(editor.written).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/repo/blueprints/orders/context.yaml',
+          content: expect.stringContaining('name: Billing'),
+        }),
+      ])
+    );
+  });
+
+  it('writes a component diagram under a container', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: container
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const editor = host({
+      trusted: true,
+      diagramName: 'API',
+      selectedPath: '/repo/blueprints/orders/billing/containers.yaml',
+      files: [{ path: '/repo/blueprints/orders/billing/containers.yaml', content: parent }],
+    });
+
+    await createChild(editor);
+
+    expect(editor.calls).toContain('diagram:/repo/blueprints/orders/billing/api-components.yaml');
+    expect(
+      editor.written.find(
+        file => file.path === '/repo/blueprints/orders/billing/api-components.yaml'
+      )?.content
+    ).toContain('name: API');
+    expect(
+      editor.written.find(
+        file => file.path === '/repo/blueprints/orders/billing/api-components.yaml'
+      )?.content
+    ).toContain('level: component');
+  });
+
+  it('writes a component diagram under a component', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: Orders API
+  entityRef: orders/api
+nodes: []
+dependencies: []
+`;
+    const editor = host({
+      trusted: true,
+      diagramName: 'Handler',
+      selectedPath: '/repo/blueprints/orders/billing/api-components.yaml',
+      files: [{ path: '/repo/blueprints/orders/billing/api-components.yaml', content: parent }],
+    });
+
+    await createChild(editor);
+
+    expect(editor.written).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/repo/blueprints/orders/billing/api/handler-components.yaml',
+          content: expect.stringContaining('name: Handler'),
+        }),
+      ])
+    );
+    expect(
+      editor.written.find(
+        file => file.path === '/repo/blueprints/orders/billing/api/handler-components.yaml'
+      )?.content
+    ).toContain('level: component');
+    expect(
+      editor.written.find(
+        file => file.path === '/repo/blueprints/orders/billing/api/handler-components.yaml'
+      )?.content
+    ).not.toContain('level: code');
+    expect(
+      editor.written.find(
+        file => file.path === '/repo/blueprints/orders/billing/api/handler-components.yaml'
+      )?.content
+    ).toContain('entityRef: orders/api/handler');
+  });
+});
+
+describe('delete blueprint command', () => {
+  it('deletes the selected blueprint file when confirmed', async () => {
+    const editor = host({
+      trusted: true,
+      selectedPath: '/repo/blueprints/checkout.yaml',
+      files: [{ path: '/repo/blueprints/checkout.yaml', content: checkout }],
+      deleteConfirmed: true,
+    });
+
+    await deleteBlueprint(editor);
+
+    expect(editor.written).toEqual([{ path: '/repo/blueprints/checkout.yaml' }]);
   });
 });

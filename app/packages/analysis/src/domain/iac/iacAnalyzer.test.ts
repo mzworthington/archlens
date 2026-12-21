@@ -524,6 +524,41 @@ k8s_cluster = Cluster(
     expect(fs.writtenFiles.size).toBe(0);
   });
 
+  it('writes IaC diagrams to .archlens/blueprints when the output directory is omitted', async () => {
+    const fs = new MockFileSystem();
+    const scan = path.resolve('/repo');
+    const infra = path.resolve('/repo/infra');
+
+    fs.existingFiles.add(scan);
+    fs.directories.set(scan, ['infra']);
+    fs.directories.set(infra, ['main.tf']);
+    fs.textFiles.set(
+      path.resolve('/repo/infra/main.tf'),
+      `
+resource "aws_lambda_function" "api" {
+  function_name = "api"
+  role          = aws_iam_role.lambda.arn
+}
+resource "aws_iam_role" "lambda" {
+  name = "lambda"
+}
+`
+    );
+    fs.existingFiles.add(path.resolve('/repo/infra/main.tf'));
+
+    const analyzer = new IacAnalyzer({
+      fileSystem: fs,
+      logger: new SilentLogger(),
+    });
+
+    await analyzer.run('Acme', '', {
+      scanRoot: scan,
+      discoveredSystems: fallbackRepo,
+    });
+
+    expect(fs.createdDirs.has('/workspace/.archlens/blueprints')).toBe(true);
+  });
+
   it('projects meaningful Cloudflare externals and hydrates context from seed serves', async () => {
     const fs = new MockFileSystem();
     const scan = path.resolve('/repo');

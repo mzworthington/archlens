@@ -1,4 +1,5 @@
 import * as p from '@clack/prompts';
+import { DEFAULT_BLUEPRINTS_DIR } from '@archlens/core';
 import {
   defaultEstateKeyPrefix,
   type CatalogAcceptOverlayCliPlan,
@@ -80,7 +81,7 @@ export function buildInteractivePublishPlan(input: {
   upload: boolean;
 }): PublishCliPlan {
   return {
-    targetPath: input.targetPath.trim() || 'blueprints',
+    targetPath: input.targetPath.trim() || DEFAULT_BLUEPRINTS_DIR,
     format: 'text',
     dryRun: !input.upload,
     skipValidation: true,
@@ -100,7 +101,7 @@ export function buildInteractivePublishFragmentPlan(input: {
 }): CatalogPublishFragmentCliPlan {
   const estateId = input.estateId.trim();
   return {
-    targetPath: input.targetPath.trim() || 'blueprints',
+    targetPath: input.targetPath.trim() || DEFAULT_BLUEPRINTS_DIR,
     estateId,
     productId: input.productId.trim(),
     ...(input.systemId?.trim() ? { systemId: input.systemId.trim() } : {}),
@@ -175,7 +176,7 @@ async function promptUploadConfirm(message: string): Promise<boolean> {
 
 export async function promptInteractivePublishPlan(askPath: AskPathFn): Promise<PublishCliPlan> {
   p.intro('Publish catalog snapshot');
-  const targetPath = await askPath('Blueprint tree path', 'blueprints');
+  const targetPath = await askPath('Blueprint tree path', DEFAULT_BLUEPRINTS_DIR);
   const workspaceName = await p.text({
     message: 'Workspace name (entityRef root)',
     placeholder: 'blueprints',
@@ -200,7 +201,7 @@ export async function promptInteractivePublishFragmentPlan(
   askPath: AskPathFn
 ): Promise<CatalogPublishFragmentCliPlan> {
   p.intro('Publish estate fragment');
-  const targetPath = await askPath('Blueprint tree path', 'blueprints');
+  const targetPath = await askPath('Blueprint tree path', DEFAULT_BLUEPRINTS_DIR);
   const estateId = await p.text({
     message: 'Estate id',
     placeholder: 'acme',

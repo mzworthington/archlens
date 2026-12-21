@@ -220,25 +220,21 @@ describe('canvas preview', () => {
     expect(screen.queryByTestId('toolbar-resilience-simulate')).not.toBeInTheDocument();
   });
 
-  it('hides edit actions, file/folder pickers, compare, share, chaos specs, and browser scan in extension preview', async () => {
+  it('hides share, chaos specs, and browser scan on the extension map', async () => {
     render(<CanvasPreview yaml={blueprint} />);
 
     expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
     expect(screen.queryByTestId('toolbar-share-collab')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Redo' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'More actions' })).toBeEnabled();
     });
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
 
-    expect(screen.queryByRole('menuitem', { name: 'Import Mermaid' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Clear Canvas' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Open Folder' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Open File' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Compare Systems' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Browser lite scan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Import Mermaid' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Clear Canvas' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Browse ChaosSpecs' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Load ChaosSpec' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Export ChaosSpec' })).not.toBeInTheDocument();
@@ -306,39 +302,13 @@ dependencies: []
     ).toEqual([]);
   });
 
-  it('hides the properties panel and shows the web app notification banner', async () => {
+  it('opens the extension map for editing without a read-only banner', async () => {
     installPreviewHost();
-    render(<CanvasPreview yaml={blueprint} />);
+    render(<CanvasPreview yaml={blueprint} authoring />);
 
     expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
-    useBlueprintStore.setState({ rightCollapsed: false, rightPanelTab: 'properties' });
-
-    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show properties' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Hide properties' })).not.toBeInTheDocument();
-
-    const banner = screen.getByTestId('extension-readonly-banner');
-    expect(banner).toHaveTextContent('Read-only preview');
-    expect(screen.getByRole('link', { name: /Open ArchLens App/i })).toHaveAttribute(
-      'href',
-      'https://archlens.dev/workspace'
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
     expect(screen.queryByTestId('extension-readonly-banner')).not.toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'More actions' })).toBeEnabled();
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    expect(screen.queryByRole('menuitem', { name: 'Save' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
-    const shortcuts = await screen.findByTestId('keyboard-shortcuts-dialog');
-    expect(shortcuts).not.toHaveTextContent('Editing');
-    expect(shortcuts).not.toHaveTextContent('Undo');
-    expect(shortcuts).not.toHaveTextContent('Explorer / Props');
-    expect(shortcuts).toHaveTextContent('Explorer');
+    expect(screen.getByTestId('right-panel')).toBeInTheDocument();
   });
 
   it('applies the next diagram the panel posts and leaves the page in place', async () => {
@@ -465,6 +435,104 @@ dependencies: []
     });
 
     expect(messages).not.toContainEqual(expect.objectContaining({ type: 'sync' }));
+  });
+
+  it('asks the host to open the blueprint YAML from Edit schema', async () => {
+    const messages = installPreviewHost();
+    render(<CanvasPreview yaml={blueprint} />);
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+    expect(screen.queryByTestId('left-tab-schema')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit schema/i }));
+
+    expect(messages).toContainEqual({ type: 'editSchema' });
+    expect(screen.queryByTestId('left-tab-schema')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('extension-readonly-banner')).not.toBeInTheDocument();
+    expect(screen.getByTestId('right-panel')).toBeInTheDocument();
+  });
+
+  it('keeps Schema off the authoring map', async () => {
+    render(
+      <CanvasPreview
+        yaml={blueprint}
+        authoring
+        blueprints={[{ name: '/repo/blueprints/billing.yaml', content: blueprint }]}
+      />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+    expect(screen.queryByTestId('left-tab-schema')).not.toBeInTheDocument();
+    expect(screen.getByTestId('right-panel')).toBeInTheDocument();
+  });
+
+  it('shows the component catalog when Schema authoring starts', async () => {
+    render(
+      <CanvasPreview
+        yaml={blueprint}
+        authoring
+        blueprints={[{ name: '/repo/blueprints/billing.yaml', content: blueprint }]}
+      />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+    expect(screen.getByTestId('right-panel')).toBeInTheDocument();
+    expect(screen.getByText('Component Catalog')).toBeInTheDocument();
+    expect(screen.getByTestId('right-tab-catalog')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('writes an added canvas node into the open blueprint YAML', async () => {
+    const messages = installPreviewHost();
+    const empty = `
+version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: container
+metadata:
+  entityRef: test3
+  name: Test3
+nodes: []
+dependencies: []
+`;
+    render(
+      <CanvasPreview
+        yaml={empty}
+        authoring
+        blueprints={[{ name: '/repo/.archlens/blueprints/test3.yaml', content: empty }]}
+      />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    act(() => {
+      useBlueprintStore.getState().addNode('person');
+    });
+
+    await waitFor(() => {
+      expect(messages).toContainEqual(
+        expect.objectContaining({
+          type: 'sync',
+          yaml: expect.stringContaining('type: person'),
+        })
+      );
+    });
+  });
+
+  it('writes a Create zoom child into the workspace', async () => {
+    const messages = installPreviewHost();
+    render(
+      <CanvasPreview
+        yaml={blueprint}
+        authoring
+        blueprints={[{ name: '/repo/blueprints/billing.yaml', content: blueprint }]}
+      />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    await act(async () => {
+      await useBlueprintStore.getState().createChildZoom('billing/billing-service');
+    });
+
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        type: 'writeBlueprint',
+        path: expect.stringMatching(/billing-service/),
+      })
+    );
   });
 
   it('tells the extension which canvas node is selected', async () => {
@@ -648,6 +716,7 @@ dependencies: []
       hotspots: true,
       blueprints: [],
       surface: 'map',
+      authoring: false,
     });
   });
 

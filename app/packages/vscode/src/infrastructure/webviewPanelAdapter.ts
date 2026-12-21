@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parseSchemaFromYaml, serializeSchemaToYaml, type SystemSchema } from '@archlens/core';
 import {
   blueprintRelativeKey,
+  DEFAULT_BLUEPRINTS_FOLDER,
   isInsideEditorPath,
   NO_LOWER_COPY,
   readableBlueprint,
@@ -12,7 +13,13 @@ import {
 } from '../features/editorPreview/copyConstants';
 import { decideBack, decideDrill, decideOpenMap } from '../features/editorPreview/navigation';
 import { resolveForensicsSettings } from '../features/editorPreview/workspaceForensics';
-import type { BlueprintFile, DiagramView } from '../features/editorPreview/ports';
+import type {
+  BlueprintDocument,
+  BlueprintFile,
+  DiagramView,
+  ReviewRow,
+} from '../features/editorPreview/ports';
+import { showReview } from './workspacePrompts';
 import { renderCanvasShell, renderEmptyMap } from '../features/editorPreview/renderMap';
 import {
   closeDiagramSession,
@@ -22,7 +29,6 @@ import {
   setSessionSchema,
   showInSession,
 } from './diagramSession';
-import { listStoredBlueprintFiles } from './extensionStorage';
 import { publishMapScope } from './mapScope';
 import { publishTraceLens, setEditorThemeRelay, setWorkspaceDisplayRelay } from './traceLensView';
 import type { FileUri, VsCodeHostLike as VsCodeLike, WebviewPanel } from './vscodeTypes';
@@ -58,7 +64,7 @@ function publishCanvasScope(path: string, entityRef?: string): void {
 
 export const panelPainters = new Map<number, () => void>();
 
-type MapPanel = Pick<WebviewPanel, 'webview' | 'reveal' | 'onDidDispose'>;
+type MapPanel = Pick<WebviewPanel, 'webview' | 'reveal' | 'dispose' | 'onDidDispose'>;
 
 type ActiveMapPanel = {
   panel: MapPanel;
@@ -82,7 +88,7 @@ export function onBlueprintDiskChange(refresh: () => void): void {
   refresh();
 }
 
-/** Redraw the open map from the files that remain after generated diagrams are removed. */
+/** Redraw the open map from the files that remain after diagrams are removed. */
 export async function reloadOpenArchitectureMap<Uri extends FileUri>(
   api: VsCodeLike<Uri>
 ): Promise<void> {
@@ -109,6 +115,7 @@ export async function reloadOpenArchitectureMap<Uri extends FileUri>(
 }
 
 const activePanels = new WeakMap<object, ActiveMapPanel>();
+const emptyPanels = new WeakMap<object, MapPanel>();
 const openMapWebviews = new Set<MapPanel['webview']>();
 
 function isDisposedWebview(error: unknown): boolean {
@@ -167,7 +174,7 @@ export async function readFile<Uri extends FileUri>(
 export function configuredBlueprintsFolder<Uri extends FileUri>(api: VsCodeLike<Uri>): string {
   const configured = api.workspace
     .getConfiguration('archlens')
-    .get('blueprintsFolder', 'blueprints');
+    .get('blueprintsFolder', DEFAULT_BLUEPRINTS_FOLDER);
   return safeBlueprintsFolder(configured);
 }
 
@@ -195,25 +202,14 @@ export async function listBlueprintFiles<Uri extends FileUri>(
   });
   const insideUris = uris.filter(uri => isInsideEditorPath(uri.fsPath, folderPath));
   const workspaceFiles = await Promise.all(insideUris.map(uri => readFile(api, uri)));
-  const storedFiles = api.storageUri?.fsPath
-    ? listStoredBlueprintFiles(api.storageUri.fsPath, blueprintsFolder)
-    : [];
-  const seen = new Set<string>();
-  const combined: BlueprintFile[] = [];
-  for (const file of [...storedFiles, ...workspaceFiles]) {
-    const key = blueprintRelativeKey(file.path, blueprintsFolder, api.storageUri?.fsPath);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    combined.push(file);
-  }
-  blueprintCatalogs.set(catalogKey, combined);
-  return combined;
+  blueprintCatalogs.set(catalogKey, workspaceFiles);
+  return workspaceFiles;
 }
 
 function blueprintSearchPattern(folderPath: string, blueprintsFolder: string): string {
-  const segments = folderPath.split(/[/\\]/).filter(segment => segment.length > 0);
-  const name = segments[segments.length - 1];
-  if (name === blueprintsFolder) return '**/*.{yaml,yml}';
+  const normalized = folderPath.replaceAll('\\', '/').replace(/\/+$/, '');
+  const folder = blueprintsFolder.replaceAll('\\', '/').replace(/\/+$/, '');
+  if (normalized === folder || normalized.endsWith(`/${folder}`)) return '**/*.{yaml,yml}';
   return `${blueprintsFolder}/**/*.{yaml,yml}`;
 }
 
@@ -226,13 +222,38 @@ function configuredMapTheme<Uri extends FileUri>(
 }
 
 export function showEmptyMap<Uri extends FileUri>(api: VsCodeLike<Uri>): void {
+  const key = panelKey(api);
+  const diagram = activePanels.get(key);
+  if (diagram) {
+    try {
+      diagram.panel.reveal?.(undefined, false);
+      return;
+    } catch (error) {
+      if (!isDisposedWebview(error)) throw error;
+      releaseMapPanel(key, diagram);
+    }
+  }
+  const openEmpty = emptyPanels.get(key);
+  if (openEmpty) {
+    try {
+      openEmpty.reveal?.(undefined, false);
+      return;
+    } catch (error) {
+      if (!isDisposedWebview(error)) throw error;
+      emptyPanels.delete(key);
+    }
+  }
   const panel = api.window.createWebviewPanel(
     'archlens.architectureMap',
     'Architecture map',
     api.ViewColumn.Beside,
-    { enableScripts: false }
+    { enableScripts: false, enableCommandUris: true }
   );
   panel.webview.html = renderEmptyMap();
+  emptyPanels.set(key, panel);
+  panel.onDidDispose(() => {
+    if (emptyPanels.get(key) === panel) emptyPanels.delete(key);
+  });
 }
 
 function canvasSources<Uri extends FileUri>(
@@ -323,6 +344,12 @@ async function paintDiagram<Uri extends FileUri>(
     }
   }
 
+  const empty = emptyPanels.get(key);
+  if (empty) {
+    emptyPanels.delete(key);
+    empty.dispose?.();
+  }
+
   const mediaRoot = api.extensionUri
     ? api.Uri.file(path.join(api.extensionUri.fsPath, 'media'))
     : undefined;
@@ -348,7 +375,6 @@ async function paintDiagram<Uri extends FileUri>(
   shown.session = openDiagramSession(diagram, workspaceRoot, schema);
   let ready = false;
   let shellPainted = false;
-  let staleBeforeReady = false;
   let currentBlueprints = blueprints;
   let deliveredBlueprints: readonly { name: string; content: string }[] = [];
   const paint = (
@@ -360,7 +386,6 @@ async function paintDiagram<Uri extends FileUri>(
     }
     const blueprintsChanged = !sameBlueprints(currentBlueprints, deliveredBlueprints);
     if (shellPainted && !ready) {
-      staleBeforeReady = true;
       return;
     }
     const view = readSessionView(shown.session);
@@ -392,6 +417,7 @@ async function paintDiagram<Uri extends FileUri>(
       styleSrc: sources.styleSrc,
       cspSource: sources.cspSource,
       blueprints: currentBlueprints,
+      authoring: true,
     });
   };
   const focus = (entityRef: string) => {
@@ -435,15 +461,11 @@ async function paintDiagram<Uri extends FileUri>(
     }
     if (isRecord(message) && message.type === 'ready') {
       ready = true;
-      if (staleBeforeReady) {
-        staleBeforeReady = false;
-        paint(currentBlueprints);
-        return;
-      }
-      if (shown.pendingFocusEntityRef) {
-        const entityRef = shown.pendingFocusEntityRef;
+      const pendingFocus = shown.pendingFocusEntityRef;
+      paint(currentBlueprints);
+      if (pendingFocus) {
         shown.pendingFocusEntityRef = undefined;
-        panel.webview.postMessage?.({ type: 'focusNode', entityRef });
+        panel.webview.postMessage?.({ type: 'focusNode', entityRef: pendingFocus });
       }
       return;
     }
@@ -480,12 +502,30 @@ async function onPanelMessage<Uri extends FileUri>(
   panel: WebviewPanel<Uri>,
   shown: { session: number; path: string; synced?: string },
   message: unknown,
-  paint: () => void
+  paint: (
+    blueprints?: readonly { name: string; content: string }[],
+    focusEntityRef?: string
+  ) => void
 ): Promise<void> {
   const action = panelAction(message);
   if (!action) return;
   if (action.type === 'sync') {
     await writeSyncedBlueprint(api, shown, action.yaml);
+    return;
+  }
+  if (action.type === 'saveBlueprint') {
+    const written = await writeReviewedBlueprints(api, action.files);
+    if (written) await refreshAuthoringMap(api, shown, paint);
+    return;
+  }
+  if (action.type === 'writeBlueprint') {
+    const written = await writeWorkspaceBlueprint(api, action.path, action.yaml);
+    if (written) await refreshAuthoringMap(api, shown, paint);
+    return;
+  }
+  if (action.type === 'editSchema') {
+    const document = await api.workspace.openTextDocument(api.Uri.file(shown.path));
+    await api.window.showTextDocument(document, api.ViewColumn.One);
     return;
   }
   const view = readSessionView(shown.session);
@@ -579,6 +619,9 @@ function panelAction(
   | { type: 'back' }
   | { type: 'breadcrumb'; sourcePath: string }
   | { type: 'sync'; yaml: string }
+  | { type: 'saveBlueprint'; files: readonly { path: string; yaml: string }[] }
+  | { type: 'writeBlueprint'; path: string; yaml: string }
+  | { type: 'editSchema' }
   | { type: 'openSource'; requestId: string; filepath: string }
   | undefined {
   if (!isRecord(message)) return undefined;
@@ -586,11 +629,28 @@ function panelAction(
     return { type: 'drill', entityRef: message.entityRef };
   }
   if (message.type === 'back') return { type: 'back' };
+  if (message.type === 'editSchema') return { type: 'editSchema' };
   if (message.type === 'breadcrumb' && typeof message.sourcePath === 'string') {
     return { type: 'breadcrumb', sourcePath: message.sourcePath };
   }
   if (message.type === 'sync' && typeof message.yaml === 'string') {
     return { type: 'sync', yaml: message.yaml };
+  }
+  if (message.type === 'saveBlueprint' && Array.isArray(message.files)) {
+    const files = message.files.flatMap(file => {
+      if (!isRecord(file) || typeof file.path !== 'string' || typeof file.yaml !== 'string') {
+        return [];
+      }
+      return [{ path: file.path, yaml: file.yaml }];
+    });
+    return { type: 'saveBlueprint', files };
+  }
+  if (
+    message.type === 'writeBlueprint' &&
+    typeof message.path === 'string' &&
+    typeof message.yaml === 'string'
+  ) {
+    return { type: 'writeBlueprint', path: message.path, yaml: message.yaml };
   }
   if (
     message.type === 'openSource' &&
@@ -624,6 +684,117 @@ async function openWorkspaceSourceFile<Uri extends FileUri>(
   } catch {
     return false;
   }
+}
+
+function resolveBlueprintWritePath(
+  filePath: string,
+  workspaceRoot: string,
+  blueprintsFolder: string
+): string {
+  const normalized = filePath.replaceAll('\\', '/');
+  if (isInsideEditorPath(normalized, workspaceRoot)) return normalized;
+  const root = trimTrailingSlashes(workspaceRoot);
+  if (!normalized.includes('/')) return `${root}/${blueprintsFolder}/${normalized}`;
+  return `${root}/${normalized}`;
+}
+
+async function writeWorkspaceBlueprint<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  filePath: string,
+  yaml: string
+): Promise<boolean> {
+  if (!api.workspace.isTrusted) return false;
+  const writeFile = api.workspace.fs.writeFile;
+  if (!writeFile) return false;
+  const workspaceRoot = api.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (!workspaceRoot) return false;
+  const targetPath = resolveBlueprintWritePath(
+    filePath,
+    workspaceRoot,
+    configuredBlueprintsFolder(api)
+  );
+  if (!isInsideEditorPath(targetPath, workspaceRoot)) return false;
+  const parent = targetPath.replace(/[/\\][^/\\]+$/, '');
+  try {
+    await api.workspace.fs.stat(api.Uri.file(parent));
+  } catch {
+    await api.workspace.fs.createDirectory(api.Uri.file(parent));
+  }
+  await writeFile(api.Uri.file(targetPath), new TextEncoder().encode(yaml));
+  forgetBlueprintCatalog();
+  return true;
+}
+
+async function writeReviewedBlueprints<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  files: readonly { path: string; yaml: string }[]
+): Promise<boolean> {
+  if (!api.workspace.isTrusted || files.length === 0) return false;
+  const writeFile = api.workspace.fs.writeFile;
+  if (!writeFile) return false;
+  const workspaceRoot = api.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (!workspaceRoot) return false;
+  const blueprintsFolder = configuredBlueprintsFolder(api);
+  const documents: BlueprintDocument[] = [];
+  const rows: ReviewRow[] = [];
+  for (const file of files) {
+    const targetPath = resolveBlueprintWritePath(file.path, workspaceRoot, blueprintsFolder);
+    if (!isInsideEditorPath(targetPath, workspaceRoot)) continue;
+    let prior: string | undefined;
+    try {
+      prior = new TextDecoder().decode(await api.workspace.fs.readFile(api.Uri.file(targetPath)));
+    } catch {
+      prior = undefined;
+    }
+    documents.push({ path: targetPath, content: file.yaml });
+    rows.push({
+      status: prior === undefined ? 'Added' : 'Changed',
+      name: blueprintRelativeKey(targetPath, blueprintsFolder),
+    });
+  }
+  if (documents.length === 0) return false;
+  if ((await showReview(api, rows)) !== 'write') return false;
+  for (const document of documents) {
+    if (document.content === undefined) continue;
+    const parent = document.path.replace(/[/\\][^/\\]+$/, '');
+    try {
+      await api.workspace.fs.stat(api.Uri.file(parent));
+    } catch {
+      await api.workspace.fs.createDirectory(api.Uri.file(parent));
+    }
+    await writeFile(api.Uri.file(document.path), new TextEncoder().encode(document.content));
+  }
+  forgetBlueprintCatalog();
+  return true;
+}
+
+async function refreshAuthoringMap<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  shown: { session: number; path: string; synced?: string },
+  paint: (
+    blueprints?: readonly { name: string; content: string }[],
+    focusEntityRef?: string
+  ) => void
+): Promise<void> {
+  const workspaceRoot =
+    workspaceRootFor(api, shown.path) ?? api.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (!workspaceRoot) return;
+  const listed = await listBlueprintFiles(api, workspaceRoot).catch(() => []);
+  let yaml = '';
+  try {
+    yaml = new TextDecoder().decode(await api.workspace.fs.readFile(api.Uri.file(shown.path)));
+  } catch {
+    yaml = listed.find(file => sameEditorPath(file.path, shown.path))?.content ?? '';
+  }
+  if (!yaml) return;
+  const schema = schemaFrom(yaml);
+  if (schema) setSessionSchema(shown.session, schema);
+  paint(
+    listed.map(file => ({
+      name: file.path,
+      content: readableBlueprint(file.content),
+    }))
+  );
 }
 
 async function writeSyncedBlueprint<Uri extends FileUri>(

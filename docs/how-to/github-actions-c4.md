@@ -32,13 +32,13 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Scan
-        run: archlens scan --headless --output=blueprints
+        run: archlens scan --headless --output=.archlens/blueprints
 
       - name: Upload diagrams
         uses: actions/upload-artifact@v4
         with:
           name: blueprints
-          path: blueprints
+          path: .archlens/blueprints
 ```
 
 `fetch-depth: 0` keeps git history so TraceLens can attach churn. Drop it when you want structure only, and pass `--no-git` to `archlens scan`.

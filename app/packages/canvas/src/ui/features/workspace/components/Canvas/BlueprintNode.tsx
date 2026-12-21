@@ -29,7 +29,7 @@ type CustomNode = Node<ComponentNodeData, 'blueprintNode'>;
 export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>) => {
   const { type, name } = data;
   const config = nodeTypeConfigs[type as NodeType] || nodeTypeConfigs['rest-api'];
-  const { showDiagramEditing } = useWorkspaceSurfacePolicy();
+  const { showDiagramEditing, showCreateZoom } = useWorkspaceSurfacePolicy();
 
   const { goToEntity } = useNavigation();
   const selectNode = useBlueprintStore(state => state.selectNode);
@@ -170,7 +170,7 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
           </div>
         ) : null}
 
-        {showDiagramEditing && liteCanvas && visual.canCreateZoom ? (
+        {showCreateZoom && liteCanvas && visual.canCreateZoom ? (
           <div className="absolute top-2 right-2 pointer-events-auto">
             <BlueprintNodeCreateZoomButton name={name} liteCanvas onCreateZoom={createZoom} />
           </div>
@@ -183,7 +183,7 @@ export const BlueprintNode = memo(({ id, data, selected }: NodeProps<CustomNode>
               name={name}
               entityRef={entityRef}
               canZoom={visual.canZoom}
-              canCreateZoom={showDiagramEditing && visual.canCreateZoom}
+              canCreateZoom={showCreateZoom && visual.canCreateZoom}
               childExternalsCount={visual.childExternalsCount}
               showSourceCodeButton={visual.showSourceCodeButton}
               sourceFilepath={visual.sourceFilepath}

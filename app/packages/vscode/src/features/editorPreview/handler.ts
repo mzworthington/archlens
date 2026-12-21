@@ -1,3 +1,11 @@
+import {
+  getSchemaEntityRef,
+  parseSchemaFromYaml,
+  serializeSchemaToYaml,
+  slugify,
+  systemSchemaPublicUrl,
+  type C4Level,
+} from '@archlens/core';
 import { analyzeWorkspace } from './analyzeWorkspace';
 import {
   DEFAULT_SOURCE_GLOB,
@@ -9,7 +17,10 @@ import {
   TRUST_COPY,
   UNSAVED_BLUEPRINT_COPY,
   WRITE_FAILED_COPY,
+  diagramFrom,
+  isInsideBlueprintsDir,
   isInsideEditorPath,
+  readBlueprint,
   sameEditorPath,
   trimTrailingSeparators,
 } from './copyConstants';
@@ -66,6 +77,268 @@ export async function openArchitectureMap(host: EditorHost): Promise<void> {
       return unexpected;
     }
   }
+}
+
+export async function openBlueprintFile(host: EditorHost): Promise<void> {
+  if (!host.isTrusted()) {
+    host.showMessage(TRUST_COPY);
+    return;
+  }
+
+  const selectedPath = host.selectedPath();
+  if (!selectedPath) return;
+  await host.showBlueprintFile(selectedPath);
+  await openArchitectureMap(host);
+}
+
+export async function deleteBlueprint(host: EditorHost): Promise<void> {
+  if (!host.isTrusted()) {
+    host.showMessage(TRUST_COPY);
+    return;
+  }
+
+  const selectedPath = host.selectedPath();
+  if (!selectedPath) return;
+
+  const folders = host.workspaceFolders();
+  const insideWorkspace = folders.some(folder => isInsideEditorPath(selectedPath, folder.path));
+  if (!insideWorkspace) {
+    host.showMessage(OUTSIDE_WORKSPACE_COPY);
+    return;
+  }
+  if (!isInsideBlueprintsDir(selectedPath, host.blueprintsFolder())) return;
+  if (!(await host.askDeleteBlueprint())) return;
+  if ((await host.applyBlueprintWrite([{ path: selectedPath }])) === 'failed') {
+    host.showMessage(WRITE_FAILED_COPY);
+  }
+}
+
+export async function newDiagram(host: EditorHost): Promise<void> {
+  if (!host.isTrusted()) {
+    host.showMessage(TRUST_COPY);
+    return;
+  }
+
+  const selectedPath = host.listPath();
+  if (selectedPath && isInsideBlueprintsDir(selectedPath, host.blueprintsFolder())) {
+    await createChild(host);
+    return;
+  }
+
+  const name = (await host.askDiagramName())?.trim();
+  if (!name) return;
+
+  const folders = host.workspaceFolders();
+  const selectedFolder = host.selectedFolder();
+  const picked = folders.length > 1 && !selectedFolder ? await host.pickFolder(folders) : undefined;
+  if (folders.length > 1 && !selectedFolder && !picked) return;
+
+  const workspaceRoot = workspaceRootForSelection({
+    folders,
+    ...(selectedFolder ? { selectedFolder } : {}),
+    ...(picked ? { picked } : {}),
+  });
+  if (!workspaceRoot) return;
+
+  const entityRef = slugify(name) || 'diagram';
+  const path = `${trimTrailingSeparators(workspaceRoot)}/${host.blueprintsFolder()}/${entityRef}/context.yaml`;
+  const yaml = serializeSchemaToYaml({
+    name,
+    version: systemSchemaPublicUrl(),
+    level: 'context',
+    entityRef,
+    nodes: [],
+    dependencies: [],
+  });
+  if ((await host.applyBlueprintWrite([{ path, content: yaml }])) === 'failed') {
+    host.showMessage(WRITE_FAILED_COPY);
+    return;
+  }
+  await host.showDiagram(diagramFrom(path, parseSchemaFromYaml(yaml)));
+}
+
+export async function createChild(host: EditorHost): Promise<void> {
+  if (!host.isTrusted()) {
+    host.showMessage(TRUST_COPY);
+    return;
+  }
+
+  const selectedPath = host.selectedPath();
+  if (!selectedPath) return;
+  if (!isInsideBlueprintsDir(selectedPath, host.blueprintsFolder())) return;
+
+  const name = (await host.askDiagramName())?.trim();
+  if (!name) return;
+
+  const selected = (await host.readSelectedFile())[0];
+  const parent = selected ? readBlueprint(selected) : undefined;
+  if (!parent) return;
+
+  const folders = host.workspaceFolders();
+  const workspaceRoot =
+    folders.find(folder => isInsideEditorPath(selectedPath, folder.path))?.path ?? folders[0]?.path;
+  if (!workspaceRoot) return;
+
+  const listed = await host.listBlueprintFiles(workspaceRoot);
+  const entityRef = getSchemaEntityRef(parent.schema);
+  const nestedChild = parent.schema.level === 'component' || parent.schema.level === 'code';
+  const childSlug = slugify(name) || 'diagram';
+  const childEntityRef = nestedChild ? `${entityRef}/${childSlug}` : entityRef;
+  const childLevel = childDiagramLevel(parent.schema.level);
+  const listedPaths = listed.map(file => file.path);
+  const childPath = childBlueprintPath(
+    selectedPath,
+    parent.schema.level,
+    entityRef,
+    childSlug,
+    listedPaths
+  );
+  const childSchema = {
+    entityRef: childEntityRef,
+    name,
+    version: parent.schema.version,
+    level: childLevel,
+    nodes: [],
+    dependencies: [],
+  };
+
+  const parentYaml = parentHasNode(parent.schema, childEntityRef)
+    ? undefined
+    : serializeSchemaToYaml({
+        ...parent.schema,
+        nodes: [
+          ...parent.schema.nodes,
+          {
+            entityRef: childEntityRef,
+            type:
+              parent.schema.level === 'context'
+                ? 'software-system'
+                : parent.schema.level === 'container'
+                  ? 'container'
+                  : 'component',
+            name,
+          },
+        ],
+      });
+
+  const writes = [
+    ...(parentYaml ? [{ path: selectedPath, content: parentYaml }] : []),
+    { path: childPath, content: serializeSchemaToYaml(childSchema) },
+  ];
+  if ((await host.applyBlueprintWrite(writes)) === 'failed') {
+    host.showMessage(WRITE_FAILED_COPY);
+    return;
+  }
+  const childYaml = serializeSchemaToYaml(childSchema);
+  await host.showDiagram(diagramFrom(childPath, parseSchemaFromYaml(childYaml)));
+}
+
+function childDiagramLevel(level: C4Level): C4Level {
+  switch (level) {
+    case 'context':
+      return 'container';
+    case 'container':
+    case 'component':
+    case 'code':
+      return 'component';
+    default: {
+      const exhaustive: never = level;
+      return exhaustive;
+    }
+  }
+}
+
+function childBlueprintPath(
+  parentPath: string,
+  parentLevel: C4Level,
+  parentEntityRef: string,
+  childSlug: string,
+  existingPaths: readonly string[]
+): string {
+  switch (parentLevel) {
+    case 'context':
+      return uniqueContainersPath(parentPath, parentEntityRef, childSlug, existingPaths);
+    case 'container':
+      return uniqueComponentsPath(parentPath, childSlug, existingPaths);
+    case 'component':
+    case 'code':
+      return uniqueComponentsPath(
+        nestedComponentParentPath(parentPath, parentEntityRef),
+        childSlug,
+        existingPaths
+      );
+    default: {
+      const exhaustive: never = parentLevel;
+      return exhaustive;
+    }
+  }
+}
+
+function nestedComponentParentPath(parentPath: string, parentEntityRef: string): string {
+  const normalized = parentPath.replaceAll('\\', '/');
+  const slash = normalized.lastIndexOf('/');
+  const directory = slash >= 0 ? normalized.slice(0, slash) : '';
+  const fileName = slash >= 0 ? normalized.slice(slash + 1) : normalized;
+  const parentLeaf = fileName.endsWith('-components.yaml')
+    ? fileName.slice(0, -'-components.yaml'.length)
+    : parentEntityRef.split('/').filter(Boolean).pop() || 'diagram';
+  return directory ? `${directory}/${parentLeaf}/diagram.yaml` : `${parentLeaf}/diagram.yaml`;
+}
+
+function uniqueContainersPath(
+  parentPath: string,
+  parentEntityRef: string,
+  childSlug: string,
+  existingPaths: readonly string[]
+): string {
+  const systemDir = systemDirectory(parentPath, parentEntityRef);
+  const taken = new Set(existingPaths);
+  let folder = childSlug;
+  let suffix = 2;
+  let candidate = `${systemDir}/${folder}/containers.yaml`;
+  while (taken.has(candidate)) {
+    folder = `${childSlug}-${suffix}`;
+    candidate = `${systemDir}/${folder}/containers.yaml`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+function systemDirectory(parentPath: string, parentEntityRef: string): string {
+  const normalized = parentPath.replaceAll('\\', '/');
+  if (normalized.endsWith('/context.yaml')) {
+    return normalized.slice(0, -'/context.yaml'.length);
+  }
+  const slash = normalized.lastIndexOf('/');
+  const parentDir = slash >= 0 ? normalized.slice(0, slash) : '';
+  const systemSlug = parentEntityRef.split('/').filter(Boolean)[0] || 'diagram';
+  return parentDir ? `${parentDir}/${systemSlug}` : systemSlug;
+}
+
+function uniqueComponentsPath(
+  parentPath: string,
+  childSlug: string,
+  existingPaths: readonly string[]
+): string {
+  const slash = parentPath.replaceAll('\\', '/').lastIndexOf('/');
+  const directory = slash >= 0 ? parentPath.replaceAll('\\', '/').slice(0, slash) : '';
+  const taken = new Set(existingPaths.map(path => path.replaceAll('\\', '/')));
+  let stem = `${childSlug}-components`;
+  let suffix = 2;
+  let candidate = directory ? `${directory}/${stem}.yaml` : `${stem}.yaml`;
+  while (taken.has(candidate)) {
+    stem = `${childSlug}-components-${suffix}`;
+    candidate = directory ? `${directory}/${stem}.yaml` : `${stem}.yaml`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+function parentHasNode(
+  schema: { readonly nodes: readonly { entityRef?: string }[] },
+  entityRef: string
+): boolean {
+  return schema.nodes.some(node => node.entityRef === entityRef);
 }
 
 export async function revealNodeInMap(host: EditorHost): Promise<void> {
@@ -326,7 +599,13 @@ export async function copyDiagram(host: EditorHost): Promise<void> {
     return;
   }
 
-  const decision = decideCopyMermaid(host.visibleSchema());
+  const visible = host.visibleSchema();
+  const selectedPath = visible ? undefined : host.selectedPath();
+  const selectedFile = selectedPath
+    ? (await host.readSelectedFile()).find(file => sameEditorPath(file.path, selectedPath))
+    : undefined;
+  const selectedSchema = selectedFile ? readBlueprint(selectedFile)?.schema : undefined;
+  const decision = decideCopyMermaid(visible ?? selectedSchema);
   switch (decision.kind) {
     case 'copy':
       await host.writeClipboard(decision.text);

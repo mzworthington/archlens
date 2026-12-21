@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {
+  DEFAULT_BLUEPRINTS_DIR,
   parseSchemaFromYaml,
   serializeSchemaToYaml,
   type SystemNode,
@@ -39,7 +40,8 @@ function collectFilepathsFromSchemas(schemas: SystemSchema[]): string[] {
  * Re-attach TraceLens metrics onto existing blueprint YAML (no architecture re-scan).
  */
 export async function executeForensicsEnrichRun(plan: ArchlensCliPlan): Promise<void> {
-  const outputDir = plan.architecture.outputDir || process.env.ARCHLENS_OUTPUT_DIR || 'blueprints';
+  const outputDir =
+    plan.architecture.outputDir || process.env.ARCHLENS_OUTPUT_DIR || DEFAULT_BLUEPRINTS_DIR;
   const rootDir = path.resolve(process.cwd(), outputDir);
   const logger = new ConsoleLogger();
   const fileSystem = new NodeFileSystemAdapter();

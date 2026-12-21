@@ -30,7 +30,7 @@ ArchLens Canvas is a **single-page app** served from `app/packages/canvas/`:
 
 - **React 19** for UI; **Wouter** for client-side routing (`/`, `/guide/*`, `/workspace/*`, lens URLs).
 - **Vite** for dev server, production bundle and syncing repo assets into `public/` at build time:
-  - `blueprints/` → `/bundled-blueprints/*` (sandbox demo workspace)
+  - `samples/` → `/bundled-blueprints/*` (sandbox demo workspace)
   - `schemas/` → `/schemas/*` (public JSON Schema for BlueprintSpec and ChaosSpec)
   - `docs/screenshots/` → `/docs-assets/*` (production builds serve GIFs from `media.archlens.dev` instead)
 - **Tailwind CSS 4** (`@tailwindcss/vite`) for styling.
@@ -46,13 +46,13 @@ Docs and the live product share one build - Markdown under `docs/` is imported a
 
 ## Monorepo (`app/`)
 
-| Package            | Role                                                                                            |
-| ------------------ | ----------------------------------------------------------------------------------------------- |
-| `@archlens/core`   | Pure domain: Zod contracts, YAML/Mermaid/Terraform parsers, workspace catalog, ChaosLens rules  |
-| `@archlens/canvas` | Canvas PWA, docs site, workspace adapters                                                       |
-| `@archlens/cli`    | Static analysis CLI, blueprint writers, AdviceLens estate runner                                |
-| `@archlens/collab` | Cloudflare Worker + Durable Object for Yjs share-link rooms (Wrangler; not in the Pages bundle) |
-| editor             | VS Code extension in `app/packages/vscode`. CI publishes the Marketplace and Open VSX listings. |
+| Package            | Role                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `@archlens/core`   | Pure domain: Zod contracts, YAML/Mermaid/Terraform parsers, workspace catalog, ChaosLens rules                              |
+| `@archlens/canvas` | Canvas PWA, docs site, workspace adapters                                                                                   |
+| `@archlens/cli`    | Static analysis CLI, blueprint writers, AdviceLens estate runner                                                            |
+| `@archlens/collab` | Cloudflare Worker + Durable Object for Yjs share-link rooms (Wrangler; not in the Pages bundle)                             |
+| editor             | VS Code extension in `app/packages/vscode`. Editable BlueprintSpec map. CI publishes the Marketplace and Open VSX listings. |
 
 **pnpm** workspaces (`app/pnpm-workspace.yaml`). **Vitest** for unit tests; **oxlint** + **Prettier** for lint/format. **Knip** for unused-code checks in CI.
 
@@ -63,7 +63,7 @@ Docs and the live product share one build - Markdown under `docs/` is imported a
 - Entry: `app/packages/cli/src/cli/archlens.ts`
 - **Bun** compiles a standalone binary (`bun build --compile`) for macOS, Linux and Windows in release CI.
 - Parses TypeScript/JavaScript (ts-morph), HCL and other languages via tree-sitter adapters.
-- Writes `blueprints/*.yaml` using the same `@archlens/core` types ArchLens Canvas loads.
+- Writes `.archlens/blueprints/*.yaml` using the same `@archlens/core` types ArchLens Canvas loads.
 
 ---
 

@@ -1,6 +1,16 @@
 {
   "yaml.schemas": {
-    "./schemas/blueprint.schema.json": ["blueprints/**/*.yaml", "blueprints/**/*.yml"]
+    "./schemas/blueprint.schema.json": [".archlens/blueprints/**/*.yaml", ".archlens/blueprints/**/*.yml"]
+  },
+  "cloudcode.yaml.schemas": {
+    "./schemas/blueprint.schema.json": [
+      "**/blueprints/**.yaml",
+      "**/blueprints/**.yml",
+      ".archlens/blueprints/**/*.yaml",
+      ".archlens/blueprints/**/*.yml",
+      ".archlens/blueprints/*.yaml",
+      ".archlens/blueprints/*.yml"
+    ]
   },
   "js/ts.experimental.useTsgo": true,
   "js/ts.tsdk.path": "app/node_modules/typescript"

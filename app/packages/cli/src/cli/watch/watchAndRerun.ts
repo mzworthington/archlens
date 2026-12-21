@@ -1,5 +1,6 @@
 import chokidar, { type FSWatcher } from 'chokidar';
 import pc from 'picocolors';
+import { DEFAULT_BLUEPRINTS_DIR } from '@archlens/core';
 import { buildWatchIgnorePatterns, createDebouncer, type WatchModeOptions } from './watchMode';
 import type { ArchlensCliPlan } from '../help/flagCatalog';
 import { isCancellationError } from '@archlens/analysis/cancellation';
@@ -121,7 +122,8 @@ export async function watchAndRerun<TState extends { outputDir: string } = { out
 }
 
 export function resolveWatchOptions(plan: ArchlensCliPlan): WatchModeOptions {
-  const outputDir = plan.architecture.outputDir || process.env.ARCHLENS_OUTPUT_DIR || 'blueprints';
+  const outputDir =
+    plan.architecture.outputDir || process.env.ARCHLENS_OUTPUT_DIR || DEFAULT_BLUEPRINTS_DIR;
   return {
     scanRoot: process.cwd(),
     outputDir,

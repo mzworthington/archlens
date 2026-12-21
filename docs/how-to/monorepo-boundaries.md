@@ -22,12 +22,12 @@ Prerequisite: the ArchLens CLI on `PATH`. See [Getting started](/tutorials/getti
 2. Scan those roots:
 
 ```bash
-archlens scan --systems=packages/checkout,packages/catalog --output=blueprints
+archlens scan --systems=packages/checkout,packages/catalog --output=.archlens/blueprints
 ```
 
 A value in `--systems` overrides `systems` in the config file for that run. `--rollup-modules` overrides `rollupModules`.
 
-3. Open `blueprints/` in ArchLens Canvas, or read the context YAML.
+3. Open `.archlens/blueprints/` in ArchLens Canvas, or read the context YAML.
 
 ## Expected output
 
@@ -38,7 +38,7 @@ With `rollupModules` true, a package named `checkout-module-payments` rolls up u
 ## Check
 
 ```bash
-archlens validate blueprints/
+archlens validate .archlens/blueprints/
 ```
 
 Exit `0` means the tree has no actionable module cycle. Confirm the context file lists only the roots from `systems`. Key types are in the [config schema](/reference/config-schema).
