@@ -43,7 +43,7 @@ func RunMonteCarlo(
 		iterations = 1000
 	}
 	jitter := config.SeverityJitter
-	if jitter <= 0 {
+	if jitter < 0 {
 		jitter = 0.12
 	}
 

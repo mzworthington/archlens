@@ -7,7 +7,12 @@ export type CollabRoomRoute =
 export function resolveCollabRoomPath(pathname: string): CollabRoomRoute {
   const match = pathname.match(/^\/room\/([^/]+)$/);
   if (!match?.[1]) return { kind: 'not-found' };
-  const roomId = decodeURIComponent(match[1]);
+  let roomId: string;
+  try {
+    roomId = decodeURIComponent(match[1]);
+  } catch {
+    return { kind: 'invalid-room' };
+  }
   if (!COLLAB_ROOM_ID_PATTERN.test(roomId)) return { kind: 'invalid-room' };
   return { kind: 'room', roomId };
 }

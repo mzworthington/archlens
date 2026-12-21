@@ -73,6 +73,7 @@ stamp_version() {
 stamp_version
 version="$stamped_version"
 
+rm -f app/packages/vscode/*.vsix
 if [[ "$channel" == "pre-release" ]]; then
   (
     cd app/packages/vscode
@@ -85,9 +86,9 @@ else
   )
 fi
 
-vsix=$(find app/packages/vscode -name '*.vsix' -print -quit)
-if [[ -z "$vsix" ]]; then
-  echo "No ${channel} VSIX after packaging archlens-vscode-build." >&2
+vsix="app/packages/vscode/archlens-ide-companion-${version}.vsix"
+if [[ ! -f "$vsix" ]]; then
+  echo "No ${channel} VSIX (${vsix}) after packaging archlens-vscode-build." >&2
   exit 1
 fi
 

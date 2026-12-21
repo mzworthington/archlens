@@ -38,7 +38,12 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dir)
-      INSTALL_DIR="${2:-}"
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "Missing value for --dir" >&2
+        usage >&2
+        exit 1
+      fi
+      INSTALL_DIR="$2"
       shift 2
       ;;
     --system)
@@ -46,7 +51,12 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --version)
-      REQUESTED_VERSION="${2:-}"
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "Missing value for --version" >&2
+        usage >&2
+        exit 1
+      fi
+      REQUESTED_VERSION="$2"
       shift 2
       ;;
     --uninstall)
@@ -157,10 +167,10 @@ remove_install() {
 download_release() {
   local version="$1"
   local asset="$2"
-  local tmp archive url
+  local work_dir="$3"
+  local archive url
 
-  tmp="$(mktemp -d)"
-  archive="${tmp}/${asset}"
+  archive="${work_dir}/${asset}"
 
   if [[ -n "$version" ]]; then
     url="https://github.com/${GITHUB_REPO}/releases/download/${version}/${asset}"
@@ -171,32 +181,31 @@ download_release() {
   echo "Downloading ${url}" >&2
   curl --proto '=https' --tlsv1.2 -fsSL -o "$archive" "$url"
 
-  if [[ -n "$version" ]]; then
-    verify_checksum "$archive" "$asset" "$version"
-  else
-    verify_checksum_latest "$archive" "$asset"
-  fi
-
-  printf '%s' "$archive"
+  verify_checksum "$archive" "$asset" "$version" "$work_dir"
 }
 
 verify_checksum() {
   local archive="$1"
   local asset="$2"
   local version="$3"
+  local work_dir="$4"
   local checksums_url sums_file expected actual
 
-  checksums_url="https://github.com/${GITHUB_REPO}/releases/download/${version}/checksums.txt"
-  sums_file="$(mktemp)"
-  if ! curl --proto '=https' --tlsv1.2 -fsSL -o "$sums_file" "$checksums_url" 2>/dev/null; then
-    rm -f "$sums_file"
-    return 0
+  if [[ -n "$version" ]]; then
+    checksums_url="https://github.com/${GITHUB_REPO}/releases/download/${version}/checksums.txt"
+  else
+    checksums_url="https://github.com/${GITHUB_REPO}/releases/latest/download/checksums.txt"
+  fi
+  sums_file="${work_dir}/checksums.txt"
+  if ! curl --proto '=https' --tlsv1.2 -fsSL -o "$sums_file" "$checksums_url"; then
+    echo "Failed to download checksums.txt from ${checksums_url}" >&2
+    exit 1
   fi
 
-  expected="$(awk -v asset="$asset" '$2 == asset { print $1; exit }' "$sums_file")"
-  rm -f "$sums_file"
+  expected="$(awk -v asset="$asset" '{ sub(/^\*/, "", $2); if ($2 == asset) { print $1; exit } }' "$sums_file")"
   if [[ -z "$expected" ]]; then
-    return 0
+    echo "No checksum entry found for ${asset} in checksums.txt" >&2
+    exit 1
   fi
 
   if command -v sha256sum >/dev/null 2>&1; then
@@ -204,8 +213,8 @@ verify_checksum() {
   elif command -v shasum >/dev/null 2>&1; then
     actual="$(shasum -a 256 "$archive" | awk '{ print $1 }')"
   else
-    echo "Warning: sha256sum/shasum not found; skipping checksum verification" >&2
-    return 0
+    echo "sha256sum or shasum is required for checksum verification" >&2
+    exit 1
   fi
 
   if [[ "$actual" != "$expected" ]]; then
@@ -215,36 +224,30 @@ verify_checksum() {
   echo "Checksum verified" >&2
 }
 
-verify_checksum_latest() {
-  local archive="$1"
-  local asset="$2"
-  local api_url tag
-
-  api_url="https://api.github.com/repos/${GITHUB_REPO}/releases/latest"
-  tag="$(curl --proto '=https' --tlsv1.2 -fsSL "$api_url" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)"
-  if [[ -z "$tag" ]]; then
-    return 0
-  fi
-  verify_checksum "$archive" "$asset" "$tag"
-}
-
 install_files() {
   local archive="$1"
   local dir="$2"
-  local tmp
+  local work_dir="$3"
+  local extract_dir="${work_dir}/extract"
 
-  tmp="$(mktemp -d)"
-  tar -xzf "$archive" -C "$tmp"
+  mkdir -p "$extract_dir"
+  tar -xzf "$archive" -C "$extract_dir"
   mkdir -p "$dir"
-  cp -f "${tmp}/archlens" "${dir}/archlens"
+  cp -f "${extract_dir}/archlens" "${dir}/archlens"
   chmod +x "${dir}/archlens"
   shopt -s nullglob
   # Includes runtime tree-sitter.wasm and language tree-sitter-*.wasm parsers.
-  for wasm in "${tmp}"/tree-sitter*.wasm; do
+  for wasm in "${extract_dir}"/tree-sitter*.wasm; do
     cp -f "$wasm" "${dir}/$(basename "$wasm")"
   done
   shopt -u nullglob
-  rm -rf "$tmp"
+}
+
+WORK_DIR=""
+cleanup() {
+  if [[ -n "${WORK_DIR}" ]]; then
+    rm -rf "${WORK_DIR}"
+  fi
 }
 
 main() {
@@ -260,10 +263,13 @@ main() {
     echo "Warning: /usr/local/bin may not be writable; re-run with sudo or use --dir" >&2
   fi
 
+  WORK_DIR="$(mktemp -d)"
+  trap cleanup EXIT
+
   asset="$(detect_platform)"
-  archive="$(download_release "$REQUESTED_VERSION" "$asset")"
-  install_files "$archive" "$dir"
-  rm -rf "$(dirname "$archive")"
+  archive="${WORK_DIR}/${asset}"
+  download_release "$REQUESTED_VERSION" "$asset" "$WORK_DIR"
+  install_files "$archive" "$dir" "$WORK_DIR"
 
   echo ""
   echo "Installed archlens to ${dir}/archlens"

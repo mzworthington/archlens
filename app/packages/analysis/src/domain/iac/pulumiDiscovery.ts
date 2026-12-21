@@ -5,7 +5,12 @@ import {
   readPulumiProjectRuntime,
 } from '@archlens/core/import-iac';
 import type { AnalysisFileSystemPort } from '../ports';
-import { directorySlug, slugFromPath, walkForProjectRoots } from './iacDiscovery';
+import {
+  directorySlug,
+  disambiguateIacRootSystemIds,
+  slugFromPath,
+  walkForProjectRoots,
+} from './iacDiscovery';
 
 export type DiscoveredPulumiRoot = {
   /** Absolute directory path of the Pulumi project. */
@@ -72,5 +77,5 @@ export function discoverPulumiRoots(
       filePaths,
     });
   }
-  return discovered;
+  return disambiguateIacRootSystemIds(discovered, absScan);
 }

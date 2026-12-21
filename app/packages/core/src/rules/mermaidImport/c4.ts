@@ -46,14 +46,17 @@ function parseC4Element(line: string): ParsedNode | null {
 
 function parseC4Rel(line: string): ParsedEdge | null {
   const match = line.match(
-    /^Rel(?:_U|_D|_L|_R)?\s*\(\s*([^\s,)]+),\s*([^\s,)]+)(?:,\s*"([^"]*)")?\s*\)/i
+    /^Rel(?:_U|_D|_L|_R)?\s*\(\s*([^\s,)]+),\s*([^\s,)]+)(?:,\s*"([^"]*)")?(?:,\s*"([^"]*)")?\s*\)/i
   );
   if (!match) return null;
+  const label = match[3]?.trim();
+  const tech = match[4]?.trim();
+  const description = label && tech ? `${label} (${tech})` : label || tech || undefined;
   return {
     from: slugify(match[1]),
     to: slugify(match[2]),
     type: 'direct-call',
-    description: match[3]?.trim() || undefined,
+    description,
   };
 }
 
@@ -87,8 +90,10 @@ export function parseC4(
 
     const element = parseC4Element(line);
     if (element) {
-      nodes.push(element);
-      nodeIds.add(element.id);
+      if (!nodeIds.has(element.id)) {
+        nodes.push(element);
+        nodeIds.add(element.id);
+      }
       continue;
     }
 

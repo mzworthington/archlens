@@ -81,4 +81,52 @@ describe('Feature: Publish remote catalog snapshot', () => {
     expect(second.uploadedObjects).toBe(1);
     expect(storage.putOrder.slice(putsAfterFirst + 1)).toEqual([remoteCatalogLatestManifestKey()]);
   });
+
+  it('writes snapshots/<rev>/manifest.json after snapshot data and before latest/manifest.json', async () => {
+    const storage = new InMemoryObjectStorage('r2');
+    const plan = buildRemoteCatalogSnapshotPlan({
+      revisionId: 'rev-order',
+      workspaceName: 'blueprints',
+      toolVersion: 'archlens test',
+      yamlObjects: [{ path: 'demo/context.yaml', content: contextYaml }],
+    });
+
+    await uploadRemoteCatalogSnapshot(plan, storage);
+
+    const snapshotManifestIdx = storage.putOrder.indexOf('snapshots/rev-order/manifest.json');
+    const latestIdx = storage.putOrder.indexOf(remoteCatalogLatestManifestKey());
+    const yamlIdx = storage.putOrder.indexOf('snapshots/rev-order/demo/context.yaml');
+    const catalogIdx = storage.putOrder.indexOf('snapshots/rev-order/catalog.json');
+
+    expect(snapshotManifestIdx).toBeGreaterThan(yamlIdx);
+    expect(snapshotManifestIdx).toBeGreaterThan(catalogIdx);
+    expect(latestIdx).toBe(snapshotManifestIdx + 1);
+  });
+
+  it('rethrows non-404 errors when checking snapshot manifest existence', async () => {
+    const base = new InMemoryObjectStorage('r2');
+    const storage = {
+      ...base,
+      provider: base.provider,
+      getObject: async () => {
+        const err = new Error('Forbidden') as Error & { statusCode: number };
+        err.statusCode = 403;
+        throw err;
+      },
+      getObjectText: base.getObjectText.bind(base),
+      getObjectWithMeta: base.getObjectWithMeta.bind(base),
+      listObjectKeys: base.listObjectKeys.bind(base),
+      putObject: base.putObject.bind(base),
+      deleteObject: base.deleteObject.bind(base),
+    };
+
+    const plan = buildRemoteCatalogSnapshotPlan({
+      revisionId: 'rev-err',
+      workspaceName: 'blueprints',
+      toolVersion: 'archlens test',
+      yamlObjects: [{ path: 'demo/context.yaml', content: contextYaml }],
+    });
+
+    await expect(uploadRemoteCatalogSnapshot(plan, storage)).rejects.toThrow('Forbidden');
+  });
 });

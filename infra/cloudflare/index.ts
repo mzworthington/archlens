@@ -88,18 +88,20 @@ const catalogBucket = new cloudflare.R2Bucket('blueprint-catalog', {
   location: 'enam',
 });
 
+const isProd = pulumi.getStack() === 'prod' || pulumi.getStack() === 'production';
+const corsOrigins = [
+  `https://${apexDomain}`,
+  `https://${wwwDomain}`,
+  ...(isProd ? [] : ['http://localhost:5173', 'http://localhost:5188']),
+];
+
 new cloudflare.R2BucketCors('blueprint-catalog-cors', {
   accountId,
   bucketName: catalogBucket.name,
   rules: [
     {
       allowed: {
-        origins: [
-          `https://${apexDomain}`,
-          `https://${wwwDomain}`,
-          'http://localhost:5173',
-          'http://localhost:5188',
-        ],
+        origins: corsOrigins,
         methods: ['GET', 'HEAD'],
         headers: ['*'],
       },
@@ -134,7 +136,7 @@ new cloudflare.Ruleset('blueprint-catalog-cache', {
     {
       ref: 'catalog-snapshots-immutable',
       description: 'Cache immutable ADR-0010 snapshot objects (catalog.json + YAML)',
-      expression: `(http.host eq "${catalogDomain}" and http.request.uri.path contains "/snapshots/")`,
+      expression: `(http.host eq "${catalogDomain}" and starts_with(http.request.uri.path, "/snapshots/"))`,
       action: 'set_cache_settings',
       actionParameters: {
         cache: true,
@@ -148,7 +150,7 @@ new cloudflare.Ruleset('blueprint-catalog-cache', {
     {
       ref: 'catalog-latest-short',
       description: 'Short edge TTL for ADR-0010 latest/manifest.json pointer',
-      expression: `(http.host eq "${catalogDomain}" and http.request.uri.path contains "/latest/")`,
+      expression: `(http.host eq "${catalogDomain}" and starts_with(http.request.uri.path, "/latest/"))`,
       action: 'set_cache_settings',
       actionParameters: {
         cache: true,
@@ -174,12 +176,7 @@ new cloudflare.R2BucketCors('docs-media-cors', {
   rules: [
     {
       allowed: {
-        origins: [
-          `https://${apexDomain}`,
-          `https://${wwwDomain}`,
-          'http://localhost:5173',
-          'http://localhost:5188',
-        ],
+        origins: corsOrigins,
         methods: ['GET', 'HEAD'],
         headers: ['*'],
       },

@@ -86,4 +86,35 @@ def f(a, b):
     expect(metrics).toEqual([]);
     expect(logger.warn).toHaveBeenCalled();
   });
+
+  it('deletes the parser in finally even when aborted mid-analysis', async () => {
+    const deleteFn = vi.fn();
+    vi.resetModules();
+    vi.doMock('web-tree-sitter', () => ({
+      default: class FakeParser {
+        static init = vi.fn(async () => undefined);
+        delete = deleteFn;
+        setLanguage = vi.fn();
+        parse = vi.fn();
+      },
+    }));
+
+    const { TreeSitterComplexityAdapter: MockedAdapter } = await import('./treeSitterComplexity');
+    const root = makeTempRepo({ 'src/a.ts': 'export const a = 1;\n' });
+    const logger = { warn: vi.fn(), info: vi.fn(), error: vi.fn() };
+    const adapter = new MockedAdapter(logger, root);
+
+    let checkCount = 0;
+    const signal = {
+      get aborted() {
+        checkCount += 1;
+        return checkCount > 1;
+      },
+      reason: new Error('aborted'),
+    } as unknown as AbortSignal;
+
+    await expect(adapter.analyze(['src/a.ts'], defaultOptions, signal)).rejects.toThrow();
+    expect(deleteFn).toHaveBeenCalledTimes(1);
+    vi.doUnmock('web-tree-sitter');
+  });
 });

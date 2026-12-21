@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Router } from 'wouter';
 import { buildWorkspaceCatalog, parseSchemaFromYaml } from '@archlens/core';
 import { workspaceEntityRefFromPath } from '../application/navigation/workspaceUrl';
@@ -73,30 +73,25 @@ function applyPreviewTheme(theme: string): void {
   document.documentElement.dataset.theme = mode === 'dark' || followsSystem ? 'blueprint' : 'light';
 }
 
-function catalogPathForYaml(
+type ParsedCatalogEntry = {
+  path: string;
+  name: string;
+  schema: ReturnType<typeof parseSchemaFromYaml>;
+  content: string;
+};
+
+function matchCatalogEntry(
+  schema: ReturnType<typeof parseSchemaFromYaml>,
   yaml: string,
-  blueprints: readonly PreviewBlueprint[]
-): string | undefined {
-  try {
-    const schema = parseSchemaFromYaml(yaml);
-    const matches = blueprints.flatMap(file => {
-      try {
-        const fileSchema = parseSchemaFromYaml(file.content);
-        if (fileSchema.entityRef === schema.entityRef && fileSchema.level === schema.level) {
-          return [{ path: file.name, content: file.content }];
-        }
-        return [];
-      } catch {
-        return [];
-      }
-    });
-    const sameContent = matches.find(file => file.content === yaml);
-    if (sameContent) return sameContent.path;
-    const nested = matches.find(file => file.path.includes('/'));
-    return nested?.path ?? matches[0]?.path;
-  } catch {
-    return undefined;
-  }
+  catalogSources: readonly ParsedCatalogEntry[]
+): ParsedCatalogEntry | undefined {
+  const matches = catalogSources.filter(
+    file => file.schema.entityRef === schema.entityRef && file.schema.level === schema.level
+  );
+  const sameContent = matches.find(file => file.content === yaml);
+  if (sameContent) return sameContent;
+  const nested = matches.find(file => file.path.includes('/'));
+  return nested ?? matches[0];
 }
 
 function extensionHost(): WebviewHost | undefined {
@@ -177,43 +172,107 @@ export function CanvasPreview({
   const pendingOpenSource = useRef(new Map<string, (opened: boolean) => void>());
   const pendingFocusEntityRef = useRef<string | null>(null);
   const seenRef = useRef<string | null>(null);
-  const lastBlueprintsRef = useRef<readonly PreviewBlueprint[] | null>(null);
-  const lastCatalogYaml = useRef<string | null>(null);
-  const lastAuthoringRef = useRef<boolean | null>(null);
-  const appliedExtensionDisplayDefaults = useRef(false);
 
-  if (!appliedExtensionDisplayDefaults.current) {
-    appliedExtensionDisplayDefaults.current = true;
+  useEffect(() => {
     useBlueprintStore.setState({
       showCoupling: true,
       showCouplingSchemaDeps: true,
     });
-  }
+  }, []);
 
-  if (seenRef.current !== yaml) {
-    seenRef.current = yaml;
-    const openPath = authoring ? catalogPathForYaml(yaml, blueprints) : undefined;
-    useBlueprintStore.setState({
-      isStartupOpen: false,
-      isWorkspaceOpen: true,
-      ...(openPath ? { currentFilePath: openPath } : {}),
-      ...(authoring
-        ? {
-            leftCollapsed: false,
-            activeLeftPanel: 'codeViewer' as const,
-            rightCollapsed: false,
-            rightPanelTab: 'catalog' as const,
-          }
-        : {}),
-    });
-    useBlueprintStore.getState().importYaml(yaml);
-    if (pendingFocusEntityRef.current) {
-      const target = pendingFocusEntityRef.current;
-      pendingFocusEntityRef.current = null;
-      useBlueprintStore.getState().selectNode(target);
-      useBlueprintStore.getState().requestFocusNode(target);
+  const catalogSources = useMemo<ParsedCatalogEntry[]>(
+    () =>
+      blueprints.flatMap(file => {
+        try {
+          const schema = parseSchemaFromYaml(file.content);
+          return [
+            {
+              path: file.name,
+              name: schema.name || file.name,
+              schema,
+              content: file.content,
+            },
+          ];
+        } catch {
+          return [];
+        }
+      }),
+    [blueprints]
+  );
+
+  useEffect(() => {
+    let activeSchema: ReturnType<typeof parseSchemaFromYaml> | undefined;
+    let matchedEntry: ParsedCatalogEntry | undefined;
+    try {
+      activeSchema = parseSchemaFromYaml(yaml);
+      matchedEntry = matchCatalogEntry(activeSchema, yaml, catalogSources);
+    } catch {
+      activeSchema = undefined;
     }
-  }
+    const openPath = authoring ? matchedEntry?.path : undefined;
+
+    const active = matchedEntry
+      ? [matchedEntry]
+      : activeSchema
+        ? [{ path: 'active.yaml', name: activeSchema.name || 'active', schema: activeSchema }]
+        : [];
+    const catalogFiles =
+      active[0] &&
+      !catalogSources.some(
+        file =>
+          file.schema.entityRef === active[0]?.schema.entityRef &&
+          file.schema.level === active[0]?.schema.level
+      )
+        ? [...catalogSources, active[0]]
+        : catalogSources;
+
+    useBlueprintStore.setState({
+      loadedSystems: authoring
+        ? catalogFiles.map(file => ({
+            path: file.path,
+            name: file.name,
+            schema: file.schema,
+          }))
+        : active.map(file => ({
+            path: file.path,
+            name: file.name,
+            schema: file.schema,
+          })),
+      workspaceCatalog: buildWorkspaceCatalog(
+        catalogFiles.map(file => ({ path: file.path, schema: file.schema }))
+      ),
+      currentFilePath: openPath ?? '',
+    });
+
+    if (seenRef.current !== yaml) {
+      seenRef.current = yaml;
+      useBlueprintStore.setState({
+        isStartupOpen: false,
+        isWorkspaceOpen: true,
+        lastError: null,
+        currentFilePath: openPath ?? '',
+        ...(authoring
+          ? {
+              leftCollapsed: false,
+              activeLeftPanel: 'codeViewer' as const,
+              rightCollapsed: false,
+              rightPanelTab: 'catalog' as const,
+            }
+          : {}),
+      });
+      if (activeSchema) {
+        useBlueprintStore.getState().initSchema(activeSchema);
+      } else {
+        useBlueprintStore.getState().importYaml(yaml);
+      }
+      if (pendingFocusEntityRef.current) {
+        const target = pendingFocusEntityRef.current;
+        pendingFocusEntityRef.current = null;
+        useBlueprintStore.getState().selectNode(target);
+        useBlueprintStore.getState().requestFocusNode(target);
+      }
+    }
+  }, [yaml, catalogSources, authoring]);
 
   useEffect(() => {
     if (!authoring) return;
@@ -413,65 +472,6 @@ export function CanvasPreview({
       pending.clear();
     };
   }, [surface]);
-  if (
-    lastBlueprintsRef.current !== blueprints ||
-    lastCatalogYaml.current !== yaml ||
-    lastAuthoringRef.current !== authoring
-  ) {
-    lastBlueprintsRef.current = blueprints;
-    lastCatalogYaml.current = yaml;
-    lastAuthoringRef.current = authoring;
-    const catalogSources = blueprints.flatMap(file => {
-      try {
-        const schema = parseSchemaFromYaml(file.content);
-        return [
-          {
-            path: file.name,
-            name: schema.name || file.name,
-            schema,
-          },
-        ];
-      } catch {
-        return [];
-      }
-    });
-    let active: {
-      path: string;
-      name: string;
-      schema: ReturnType<typeof parseSchemaFromYaml>;
-    }[] = [];
-    try {
-      const schema = parseSchemaFromYaml(yaml);
-      const matchedPath = catalogPathForYaml(yaml, blueprints);
-      const match = catalogSources.find(file => file.path === matchedPath);
-      active = match ? [match] : [{ path: 'active.yaml', name: schema.name || 'active', schema }];
-    } catch {
-      active = [];
-    }
-    const catalogFiles =
-      active[0] &&
-      !catalogSources.some(
-        file =>
-          file.schema.entityRef === active[0]?.schema.entityRef &&
-          file.schema.level === active[0]?.schema.level
-      )
-        ? [...catalogSources, active[0]]
-        : catalogSources;
-    const catalogPath = active[0]?.path;
-    useBlueprintStore.setState({
-      loadedSystems: authoring
-        ? catalogFiles.map(file => ({
-            path: file.path,
-            name: file.name,
-            schema: file.schema,
-          }))
-        : active,
-      workspaceCatalog: buildWorkspaceCatalog(
-        catalogFiles.map(file => ({ path: file.path, schema: file.schema }))
-      ),
-      ...(authoring && catalogPath ? { currentFilePath: catalogPath } : {}),
-    });
-  }
   const seenHotspots = useRef<boolean | null>(null);
   useEffect(() => {
     if (seenHotspots.current === null) {

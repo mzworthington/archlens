@@ -25,6 +25,7 @@ describe('clearGeneratedDiagrams', () => {
 
     const result = await clearGeneratedDiagrams({
       files: [contextPath, ordersPath],
+      blueprintsFolder: 'blueprints',
       confirm: async () => true,
       deleteFile: async filePath => {
         unlinkSync(filePath);
@@ -57,6 +58,7 @@ describe('clearGeneratedDiagrams', () => {
 
     const result = await clearGeneratedDiagrams({
       files: [authoredPath, generatedPath],
+      blueprintsFolder: 'blueprints',
       confirm: async () => true,
       deleteFile: async filePath => {
         unlinkSync(filePath);
@@ -68,6 +70,61 @@ describe('clearGeneratedDiagrams', () => {
 
     expect(result).toBe('cleared');
     expect(existsSync(authoredPath)).toBe(true);
+    expect(existsSync(generatedPath)).toBe(false);
+  });
+
+  it('respects configured blueprintsFolder and keeps hand-authored newDiagram folders', async () => {
+    const workspace = mkdtempSync(path.join(tmpdir(), 'archlens-workspace-'));
+    roots.push(workspace);
+    mkdirSync(path.join(workspace, '.archlens', 'custom', 'orders'), { recursive: true });
+    mkdirSync(path.join(workspace, '.archlens', 'custom', 'billing'), { recursive: true });
+    const handAuthoredPath = path.join(workspace, '.archlens', 'custom', 'orders', 'context.yaml');
+    const generatedPath = path.join(workspace, '.archlens', 'custom', 'billing', 'context.yaml');
+    writeFileSync(
+      handAuthoredPath,
+      [
+        'version: https://archlens.dev/schemas/v4/blueprint.schema.json',
+        'level: context',
+        'metadata:',
+        '  entityRef: orders',
+        '  name: Orders',
+        'nodes: []',
+        'dependencies: []',
+        '',
+      ].join('\n')
+    );
+    writeFileSync(
+      generatedPath,
+      [
+        'version: https://archlens.dev/schemas/v4/blueprint.schema.json',
+        'level: context',
+        'metadata:',
+        '  entityRef: billing',
+        '  name: Billing',
+        '  source:',
+        '    scanRoot: .',
+        'nodes: []',
+        'dependencies: []',
+        '',
+      ].join('\n')
+    );
+
+    const { readFileSync } = await import('node:fs');
+    const result = await clearGeneratedDiagrams({
+      files: [handAuthoredPath, generatedPath],
+      blueprintsFolder: '.archlens/custom',
+      readFile: async filePath => readFileSync(filePath, 'utf8'),
+      confirm: async () => true,
+      deleteFile: async filePath => {
+        unlinkSync(filePath);
+      },
+      forgetCatalog: () => undefined,
+      clearProblems: () => undefined,
+      reloadMap: () => undefined,
+    });
+
+    expect(result).toBe('cleared');
+    expect(existsSync(handAuthoredPath)).toBe(true);
     expect(existsSync(generatedPath)).toBe(false);
   });
 });

@@ -23,7 +23,10 @@ export type AdmitInput = {
 
 export type ClaimResult =
   | { ok: true; policy: RoomPolicy }
-  | { ok: false; reason: 'invalid-secret' | 'already-claimed' | 'invalid-token' };
+  | {
+      ok: false;
+      reason: 'invalid-secret' | 'already-claimed' | 'invalid-token' | 'invalid-expiry';
+    };
 
 export type AdmitResult =
   | { ok: true; access: 'open' | 'secret' }
@@ -94,11 +97,21 @@ function normalizeToken(token: string | undefined): string | null {
 
 export async function applyClaim(
   current: RoomPolicy | null,
-  input: ClaimInput
+  input: ClaimInput,
+  nowMs = Date.now()
 ): Promise<ClaimResult> {
   const hostToken = normalizeToken(input.hostToken);
   if (!hostToken) return { ok: false, reason: 'invalid-token' };
   if (current) return { ok: false, reason: 'already-claimed' };
+  if (
+    input.expiresAtMs !== undefined &&
+    input.expiresAtMs !== null &&
+    (typeof input.expiresAtMs !== 'number' ||
+      !Number.isFinite(input.expiresAtMs) ||
+      input.expiresAtMs <= nowMs)
+  ) {
+    return { ok: false, reason: 'invalid-expiry' };
+  }
 
   if (input.access === 'secret') {
     const secret = normalizeSecret(input.secret);

@@ -17,12 +17,13 @@ bws_put() {
   local key=$1 val=$2 id
   [[ "${USE_BWS:-0}" == "1" ]] || return 0
   : "${BWS_ACCESS_TOKEN:?Missing BWS_ACCESS_TOKEN}"
-  id=$(bws -t "$BWS_ACCESS_TOKEN" secret list "$BWS_PROJECT_ID" -o json \
+  export BWS_ACCESS_TOKEN
+  id=$(bws secret list "$BWS_PROJECT_ID" -o json \
     | jq -r --arg k "$key" '.[]?|select(.key==$k)|.id' | head -1)
   if [[ -n "$id" && "$id" != "null" ]]; then
-    bws -t "$BWS_ACCESS_TOKEN" secret edit --key "$key" --value "$val" "$id" >/dev/null
+    bws secret edit --key "$key" --value "$val" "$id" >/dev/null
   else
-    bws -t "$BWS_ACCESS_TOKEN" secret create "$key" "$val" "$BWS_PROJECT_ID" >/dev/null
+    bws secret create "$key" "$val" "$BWS_PROJECT_ID" >/dev/null
   fi
 }
 
@@ -149,9 +150,9 @@ fi
 
 load_dotenv
 if [[ -n "${BWS_ACCESS_TOKEN:-}" && -n "${BWS_PROJECT_ID:-}" ]]; then
-  exec bws run --project-id "$BWS_PROJECT_ID" -- \
-    env BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN}" SETUP_R2_CATALOG_PHASE=apply \
-    bash "$0"
+  export BWS_ACCESS_TOKEN
+  export SETUP_R2_CATALOG_PHASE=apply
+  exec bws run --project-id "$BWS_PROJECT_ID" -- bash "$0"
 fi
 
 SETUP_R2_CATALOG_PHASE=apply bash "$0"

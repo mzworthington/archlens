@@ -20,7 +20,13 @@ func resolveEntryPoints(schema model.SystemSchema, explicit []string) []string {
 
 	called := make(map[string]struct{}, len(schema.Dependencies))
 	for _, dep := range schema.Dependencies {
+		if !graph.IsAvailabilityPropagatingDependency(dep.Type) {
+			continue
+		}
 		called[dep.To] = struct{}{}
+		for _, target := range graph.ExpandEndpoints(dep.To, schema) {
+			called[target] = struct{}{}
+		}
 	}
 
 	entryPoints := make([]string, 0)
@@ -235,27 +241,34 @@ func buildAdvice(
 	return advice
 }
 
-// DetectSpofs flags shared dependencies with multiple callers and no circuit breaker.
+// DetectSpofs flags shared dependencies with multiple distinct callers lacking a caller-side circuit breaker.
 func DetectSpofs(schema model.SystemSchema) []string {
 	dependents := buildDependents(schema)
+	nodeByID := make(map[string]model.SystemNode, len(schema.Nodes))
+	for _, node := range schema.Nodes {
+		nodeByID[node.EntityRef] = node
+	}
 	spofs := make([]string, 0)
 
 	for _, dependency := range sortedMapKeys(dependents) {
-		callers := dependents[dependency]
-		if len(callers) < 2 {
+		seenCallers := make(map[string]struct{}, len(dependents[dependency]))
+		for _, callerID := range dependents[dependency] {
+			seenCallers[callerID] = struct{}{}
+		}
+		if len(seenCallers) < 2 {
 			continue
 		}
 
-		hasCircuitBreaker := false
-		for _, node := range schema.Nodes {
-			if node.EntityRef != dependency {
-				continue
+		allProtected := true
+		for callerID := range seenCallers {
+			node, ok := nodeByID[callerID]
+			if !ok || !boolVal(model.ResilienceSafeguardsForNode(node).CircuitBreaker) {
+				allProtected = false
+				break
 			}
-			hasCircuitBreaker = boolVal(model.ResilienceSafeguardsForNode(node).CircuitBreaker)
-			break
 		}
 
-		if !hasCircuitBreaker {
+		if !allProtected {
 			spofs = append(spofs, dependency)
 		}
 	}

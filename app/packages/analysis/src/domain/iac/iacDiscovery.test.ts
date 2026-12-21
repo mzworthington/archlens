@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { directorySlug, slugFromPath } from './iacDiscovery';
+import { directorySlug, disambiguateIacRootSystemIds, slugFromPath } from './iacDiscovery';
 
 describe('directorySlug', () => {
   it('slugs the last path segment to lowercase kebab-case', () => {
@@ -25,5 +25,37 @@ describe('slugFromPath', () => {
 
   it('slugs nested directories relative to the scan root', () => {
     expect(slugFromPath('/repo/infra/payments', '/repo/infra', 'infrastructure')).toBe('payments');
+  });
+});
+
+describe('disambiguateIacRootSystemIds', () => {
+  it('leaves unique systemIds unchanged', () => {
+    const roots = [
+      { rootPath: '/repo/infra', systemId: 'infra' },
+      { rootPath: '/repo/payments', systemId: 'payments' },
+    ];
+    expect(disambiguateIacRootSystemIds(roots, '/repo')).toEqual(roots);
+  });
+
+  it('prepends parent directory segments when multiple roots share a leaf name', () => {
+    const roots = [
+      { rootPath: '/repo/services/api/infra', systemId: 'infra' },
+      { rootPath: '/repo/services/worker/infra', systemId: 'infra' },
+    ];
+    expect(disambiguateIacRootSystemIds(roots, '/repo').map(r => r.systemId)).toEqual([
+      'api-infra',
+      'worker-infra',
+    ]);
+  });
+
+  it('falls back to numeric suffixes when roots share the exact same path', () => {
+    const roots = [
+      { rootPath: '/repo/services/api/infra', systemId: 'infra' },
+      { rootPath: '/repo/services/api/infra', systemId: 'infra' },
+    ];
+    expect(disambiguateIacRootSystemIds(roots, '/repo').map(r => r.systemId)).toEqual([
+      'services-api-infra',
+      'services-api-infra-2',
+    ]);
   });
 });

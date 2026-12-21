@@ -87,18 +87,7 @@ describe('marketplace pre-release', () => {
       'Delete diagram',
       'Create child',
     ]);
-    expect(manifest.activationEvents).toEqual([
-      'onCommand:archlens.openArchitectureMap',
-      'onCommand:archlens.newDiagram',
-      'onCommand:archlens.generateFromWorkspace',
-      'onCommand:archlens.copyDiagram',
-      'onCommand:archlens.revealNodeInMap',
-      'onCommand:archlens.openSettings',
-      'onCommand:archlens.clearGeneratedDiagrams',
-      'onCommand:archlens.deleteBlueprint',
-      'onLanguage:yaml',
-      'onStartupFinished',
-    ]);
+    expect(manifest.activationEvents).toEqual([]);
     expect(manifest.contributes.menus?.['editor/title/context']).toEqual([
       {
         command: 'archlens.revealNodeInMap',
@@ -132,7 +121,6 @@ describe('marketplace pre-release', () => {
       category: 'ArchLens',
       icon: '$(add)',
     });
-    expect(manifest.activationEvents).toContain('onCommand:archlens.newDiagram');
     expect(manifest.contributes.viewsWelcome?.[0]?.contents).toContain(
       '[New diagram](command:archlens.newDiagram)'
     );

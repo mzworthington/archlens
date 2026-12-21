@@ -15,10 +15,13 @@ export class FilesTreeProvider implements vscode.TreeDataProvider<BlueprintTreeN
   private readonly onDidChangeEmitter = new vscode.EventEmitter<BlueprintTreeNode | undefined>();
   readonly onDidChangeTreeData = this.onDidChangeEmitter.event;
   private roots: BlueprintTreeNode[] | undefined;
+  private loading: Promise<BlueprintTreeNode[]> | undefined;
+  private generation = 0;
 
   constructor(private readonly storageUri?: vscode.Uri) {}
 
   refresh(): void {
+    this.generation += 1;
     this.roots = undefined;
     this.onDidChangeEmitter.fire(undefined);
   }
@@ -76,17 +79,33 @@ export class FilesTreeProvider implements vscode.TreeDataProvider<BlueprintTreeN
     }
   }
 
-  private async ensureTree(): Promise<BlueprintTreeNode[]> {
-    if (this.roots) return this.roots;
+  private ensureTree(): Promise<BlueprintTreeNode[]> {
+    if (this.roots) return Promise.resolve(this.roots);
+    const generation = this.generation;
+    if (this.loading) return this.loading;
+    const loading = this.readTree().then(roots => {
+      if (this.generation !== generation) {
+        if (this.loading === loading) this.loading = undefined;
+        return this.ensureTree();
+      }
+      this.roots = roots;
+      return roots;
+    });
+    this.loading = loading;
+    return loading.finally(() => {
+      if (this.loading === loading) this.loading = undefined;
+    });
+  }
+
+  private async readTree(): Promise<BlueprintTreeNode[]> {
     const uris = await findBlueprintUris(this.storageUri);
     const configured = vscode.workspace
       .getConfiguration('archlens')
       .get('blueprintsFolder', DEFAULT_BLUEPRINTS_FOLDER);
-    this.roots = buildBlueprintFileTree(
+    return buildBlueprintFileTree(
       uris.map(uri => ({ path: uri.fsPath })),
       safeBlueprintsFolder(configured)
     );
-    return this.roots;
   }
 
   dispose(): void {

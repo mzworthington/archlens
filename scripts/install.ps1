@@ -56,6 +56,9 @@ function Remove-Install([string]$InstallDir) {
 function Get-ReleaseTag {
     if ($Version) { return $Version }
     $response = Invoke-RestMethod -Uri "https://api.github.com/repos/$GithubRepo/releases/latest"
+    if (-not $response.tag_name) {
+        throw "Failed to resolve latest release tag for $GithubRepo"
+    }
     return $response.tag_name
 }
 
@@ -64,17 +67,19 @@ function Verify-Checksum([string]$ArchivePath, [string]$AssetName, [string]$Tag)
     try {
         $content = Invoke-WebRequest -Uri $checksumsUrl -UseBasicParsing | Select-Object -ExpandProperty Content
     } catch {
-        return
+        throw "Failed to download checksums.txt from $checksumsUrl`: $_"
     }
     $expected = $null
     foreach ($line in ($content -split "`n")) {
         $parts = $line.Trim() -split '\s+', 2
-        if ($parts.Count -eq 2 -and $parts[1] -eq $AssetName) {
+        if ($parts.Count -eq 2 -and $parts[1].TrimStart('*') -eq $AssetName) {
             $expected = $parts[0]
             break
         }
     }
-    if (-not $expected) { return }
+    if (-not $expected) {
+        throw "No checksum entry found for $AssetName in checksums.txt"
+    }
 
     $actual = (Get-FileHash -Algorithm SHA256 -Path $ArchivePath).Hash.ToLower()
     if ($actual -ne $expected.ToLower()) {
@@ -119,16 +124,17 @@ function Install-Archlens {
         if ($ver) { Write-Host "Version: $ver" }
     }
 
-    $pathEntries = $env:PATH -split ';'
-    if ($pathEntries -notcontains $installDir) {
-        Write-Host @"
-
-Add ArchLens CLI to your PATH:
-
-  setx PATH "$installDir;%PATH%"
-
-Restart your terminal after updating PATH.
-"@
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $userEntries = if ($userPath) { $userPath -split ';' | Where-Object { $_ -ne '' } } else { @() }
+    if ($userEntries -notcontains $installDir) {
+        $newUserPath = if ($userEntries.Count -gt 0) {
+            ($userEntries + $installDir) -join ';'
+        } else {
+            $installDir
+        }
+        [Environment]::SetEnvironmentVariable('Path', $newUserPath, 'User')
+        $env:PATH = if ($env:PATH) { "$env:PATH;$installDir" } else { $installDir }
+        Write-Host "Added $installDir to your User PATH. Restart your terminal for other sessions to pick it up."
     }
 }
 

@@ -9,7 +9,8 @@ func isAsyncStreamDependency(depType string) bool {
 	return depType == publishSubscribe
 }
 
-func isAvailabilityPropagatingDependency(depType string) bool {
+// IsAvailabilityPropagatingDependency reports whether depType propagates availability faults.
+func IsAvailabilityPropagatingDependency(depType string) bool {
 	return depType != provisions
 }
 
@@ -29,12 +30,12 @@ func PubSubPeersOnBroker(schema model.SystemSchema, brokerID string) []string {
 		if dep.Type != publishSubscribe {
 			continue
 		}
-		targets := expandEndpoints(dep.To, schema)
+		targets := ExpandEndpoints(dep.To, schema)
 		for _, target := range targets {
 			if target != brokerID {
 				continue
 			}
-			for _, source := range expandEndpoints(dep.From, schema) {
+			for _, source := range ExpandEndpoints(dep.From, schema) {
 				if _, ok := nodeIDs[source]; ok {
 					peers[source] = struct{}{}
 				}
@@ -61,12 +62,12 @@ func PubSubBrokersForPublisher(schema model.SystemSchema, publisherID string) []
 		if dep.Type != publishSubscribe {
 			continue
 		}
-		sources := expandEndpoints(dep.From, schema)
+		sources := ExpandEndpoints(dep.From, schema)
 		for _, source := range sources {
 			if source != publisherID {
 				continue
 			}
-			for _, target := range expandEndpoints(dep.To, schema) {
+			for _, target := range ExpandEndpoints(dep.To, schema) {
 				if _, ok := nodeIDs[target]; ok {
 					brokers[target] = struct{}{}
 				}
@@ -96,7 +97,7 @@ func PubSubBrokersAttachedToNode(schema model.SystemSchema, nodeID string) []str
 		if dep.Type != publishSubscribe {
 			continue
 		}
-		for _, target := range expandEndpoints(dep.To, schema) {
+		for _, target := range ExpandEndpoints(dep.To, schema) {
 			if target == nodeID {
 				brokers[nodeID] = struct{}{}
 			}

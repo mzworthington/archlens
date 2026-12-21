@@ -216,6 +216,37 @@ describe('parseTerraformToSchema - JSON', () => {
     expect(node.properties?.['iac.provider_type']).toBe('aws_dynamodb_table');
     expect(node.entityRef).toBe('acme/platform/aws-dynamodb-table-orders');
   });
+
+  it('extracts dependency edges from ${...} interpolation strings in .tf.json', () => {
+    const json = JSON.stringify({
+      resource: {
+        aws_iam_role: {
+          lambda: {
+            name: 'lambda',
+          },
+        },
+        aws_lambda_function: {
+          api: {
+            function_name: 'api',
+            role: '${aws_iam_role.lambda.arn}',
+          },
+        },
+      },
+    });
+    const result = parseTerraformToSchema(json, {
+      targetLevel: 'container',
+      parentEntityRef: 'acme/platform',
+      sourceFormat: 'json',
+    });
+    expect(result.format).toBe('json');
+    expect(result.schema.dependencies).toContainEqual(
+      expect.objectContaining({
+        from: 'acme/platform/aws-lambda-function-api',
+        to: 'acme/platform/aws-iam-role-lambda',
+        type: 'direct-call',
+      })
+    );
+  });
 });
 
 describe('parseTerraformBatchToSchema', () => {

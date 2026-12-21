@@ -96,11 +96,15 @@ describe('roomPolicy', () => {
   });
 
   it('expires a room so new joins fail and current guests must be told', async () => {
-    const claimed = await applyClaim(null, {
-      hostToken: 'host-token',
-      access: 'open',
-      expiresAtMs: now + 1_000,
-    });
+    const claimed = await applyClaim(
+      null,
+      {
+        hostToken: 'host-token',
+        access: 'open',
+        expiresAtMs: now + 1_000,
+      },
+      now
+    );
     expect(claimed.ok).toBe(true);
     if (!claimed.ok) return;
     expect(await admitClient(claimed.policy, {}, now)).toEqual({ ok: true, access: 'open' });
@@ -137,5 +141,21 @@ describe('roomPolicy', () => {
       ok: false,
       reason: 'unclaimed',
     });
+  });
+
+  it('rejects past or invalid expiresAtMs values in applyClaim', async () => {
+    expect(
+      await applyClaim(null, { hostToken: 'host-token', access: 'open', expiresAtMs: now - 1 }, now)
+    ).toEqual({ ok: false, reason: 'invalid-expiry' });
+    expect(
+      await applyClaim(null, { hostToken: 'host-token', access: 'open', expiresAtMs: now }, now)
+    ).toEqual({ ok: false, reason: 'invalid-expiry' });
+    expect(
+      await applyClaim(
+        null,
+        { hostToken: 'host-token', access: 'open', expiresAtMs: Number.NaN },
+        now
+      )
+    ).toEqual({ ok: false, reason: 'invalid-expiry' });
   });
 });

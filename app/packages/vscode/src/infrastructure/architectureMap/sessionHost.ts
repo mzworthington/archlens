@@ -56,8 +56,8 @@ function mapSessionHost<Uri extends FileUri>(
       paint();
     },
     writeSynced: (yaml, path) => writeSyncedBlueprint(api, shown, yaml, path),
-    writeReviewed: files => writeReviewedBlueprints(api, files),
-    writeWorkspace: (filePath, yaml) => writeWorkspaceBlueprint(api, filePath, yaml),
+    writeReviewed: files => writeReviewedBlueprints(api, files, shown.path),
+    writeWorkspace: (filePath, yaml) => writeWorkspaceBlueprint(api, filePath, yaml, shown.path),
     refreshAuthoringMap: () => refreshAuthoringMap(api, shown, paint),
     openBlueprintEditor: async () => {
       const document = await api.workspace.openTextDocument(api.Uri.file(shown.path));

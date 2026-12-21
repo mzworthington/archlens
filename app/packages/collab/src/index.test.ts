@@ -1,10 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { COLLAB_MSG_UPDATE, encodeCollabFrame } from './frames';
-import { CollabRoom, MAX_AUTH_FAILURES, YDOC_CHUNK_BYTES, type Env } from './index';
+import { COLLAB_MSG_AWARENESS, COLLAB_MSG_UPDATE, encodeCollabFrame } from './frames';
+import {
+  CollabRoom,
+  MAX_AUTH_FAILURES,
+  STORAGE_PUT_BATCH_SIZE,
+  YDOC_CHUNK_BYTES,
+  type Env,
+} from './index';
+import worker from './index';
 
 class FakeStorage {
   readonly data = new Map<string, unknown>();
+  readonly putBatchSizes: number[] = [];
 
   async get<T = unknown>(key: string): Promise<T | undefined> {
     return this.data.get(key) as T | undefined;
@@ -18,7 +26,12 @@ class FakeStorage {
       this.data.set(keyOrEntries, value);
       return;
     }
-    for (const [k, v] of Object.entries(keyOrEntries)) {
+    const entries = Object.entries(keyOrEntries);
+    this.putBatchSizes.push(entries.length);
+    if (entries.length > STORAGE_PUT_BATCH_SIZE) {
+      throw new RangeError(`Batch size ${entries.length} exceeds ${STORAGE_PUT_BATCH_SIZE} keys`);
+    }
+    for (const [k, v] of entries) {
       if (v instanceof ArrayBuffer && v.byteLength > 128 * 1024) {
         throw new RangeError(`Key ${k} exceeds 128 KiB Durable Object KV limit`);
       }
@@ -196,5 +209,124 @@ describe('CollabRoom', () => {
     }
 
     expect(attacker.close).toHaveBeenCalledWith(1008, 'denied');
+  });
+
+  it('serializes concurrent loadDoc calls so only one Y.Doc is constructed', async () => {
+    const harness = createHarness();
+    const seeded = new Y.Doc();
+    seeded.getText('diagram').insert(0, 'seeded');
+    const encoded = Y.encodeStateAsUpdate(seeded);
+    harness.storage.data.set('ydoc:chunks', 1);
+    harness.storage.data.set(
+      'ydoc:0',
+      encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength)
+    );
+
+    let getCalls = 0;
+    const origGet = harness.storage.get.bind(harness.storage);
+    harness.storage.get = async <T = unknown>(key: string): Promise<T | undefined> => {
+      if (key === 'ydoc:chunks') getCalls += 1;
+      await Promise.resolve();
+      return origGet<T>(key);
+    };
+
+    const room = harness.createRoom();
+    const peerA = createFakeSocket();
+    const peerB = createFakeSocket();
+    harness.sockets.push(peerA.ws, peerB.ws);
+
+    await Promise.all([
+      room.webSocketMessage(
+        peerA.ws,
+        JSON.stringify({ v: 1, op: 'claim', hostToken: 'host-token-123456', access: 'open' })
+      ),
+      room.webSocketMessage(
+        peerB.ws,
+        JSON.stringify({ v: 1, op: 'join', hostToken: 'host-token-123456' })
+      ),
+    ]);
+
+    expect(getCalls).toBe(1);
+  });
+
+  it('chunks storage.put batches to <= 128 keys when persisting large docs', async () => {
+    const harness = createHarness();
+    const room = harness.createRoom();
+    const host = createFakeSocket();
+    harness.sockets.push(host.ws);
+
+    await room.webSocketMessage(
+      host.ws,
+      JSON.stringify({ v: 1, op: 'claim', hostToken: 'host-token-123456', access: 'open' })
+    );
+
+    const hugeDoc = new Y.Doc();
+    const text = hugeDoc.getText('diagram');
+    // Send multiple updates under MAX_COLLAB_FRAME_BYTES so the accumulated doc exceeds 128 chunks
+    for (let i = 0; i < 18; i++) {
+      const updateDoc = new Y.Doc();
+      Y.applyUpdate(updateDoc, Y.encodeStateAsUpdate(hugeDoc));
+      const chunk = String.fromCharCode(65 + (i % 26)).repeat(500_000);
+      const before = Y.encodeStateVector(updateDoc);
+      updateDoc.getText('diagram').insert(text.length, chunk);
+      const delta = Y.encodeStateAsUpdate(updateDoc, before);
+      Y.applyUpdate(hugeDoc, delta);
+      await room.webSocketMessage(
+        host.ws,
+        encodeCollabFrame(COLLAB_MSG_UPDATE, delta).slice().buffer
+      );
+    }
+
+    expect(harness.storage.data.get('ydoc:chunks')).toBeGreaterThan(128);
+    expect(harness.storage.putBatchSizes.some(size => size === STORAGE_PUT_BATCH_SIZE)).toBe(true);
+    expect(harness.storage.putBatchSizes.every(size => size <= STORAGE_PUT_BATCH_SIZE)).toBe(true);
+  });
+
+  it('continues broadcasting when a peer socket throws on send', async () => {
+    const harness = createHarness();
+    const room = harness.createRoom();
+    const host = createFakeSocket();
+    const broken = createFakeSocket();
+    const healthy = createFakeSocket();
+    harness.sockets.push(host.ws, broken.ws, healthy.ws);
+
+    await room.webSocketMessage(
+      host.ws,
+      JSON.stringify({ v: 1, op: 'claim', hostToken: 'host-token-123456', access: 'open' })
+    );
+    await room.webSocketMessage(broken.ws, JSON.stringify({ v: 1, op: 'join' }));
+    await room.webSocketMessage(healthy.ws, JSON.stringify({ v: 1, op: 'join' }));
+
+    (broken.ws as unknown as { send: () => void }).send = () => {
+      throw new Error('socket closed');
+    };
+    healthy.sent.length = 0;
+
+    await expect(
+      room.webSocketMessage(
+        host.ws,
+        encodeCollabFrame(COLLAB_MSG_AWARENESS, Uint8Array.from([1, 2, 3])).slice().buffer
+      )
+    ).resolves.toBeUndefined();
+    expect(healthy.sent).toHaveLength(1);
+
+    const doc = new Y.Doc();
+    doc.getText('diagram').insert(0, 'ok');
+    healthy.sent.length = 0;
+    await expect(
+      room.webSocketMessage(
+        host.ws,
+        encodeCollabFrame(COLLAB_MSG_UPDATE, Y.encodeStateAsUpdate(doc)).slice().buffer
+      )
+    ).resolves.toBeUndefined();
+    expect(healthy.sent).toHaveLength(1);
+  });
+
+  it('returns 400 for malformed percent-encoded room paths', async () => {
+    const response = await worker.fetch(
+      new Request('https://collab.test/room/%E0%A4%A'),
+      {} as Env
+    );
+    expect(response.status).toBe(400);
   });
 });

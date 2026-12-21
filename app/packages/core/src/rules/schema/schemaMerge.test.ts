@@ -218,4 +218,89 @@ describe('applyImportMergePlan', () => {
 
     expect(merged.dependencies).toHaveLength(1);
   });
+
+  it('retains edges touching conflicted nodes resolved with overwrite', () => {
+    const imported: SystemSchema = {
+      name: 'Import',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [
+        { entityRef: 'billing/gateway', type: 'microservice', name: 'API Gateway' },
+        { entityRef: 'billing/db', type: 'relational-database', name: 'Database' },
+      ],
+      dependencies: [
+        { from: 'billing/gateway', to: 'billing/db', type: 'read-write', description: 'Persists' },
+      ],
+    };
+
+    const merged = applyImportMergePlan(baseSchema, imported, {
+      'billing/gateway': 'overwrite',
+    });
+
+    expect(merged.dependencies).toContainEqual({
+      from: 'billing/gateway',
+      to: 'billing/db',
+      type: 'read-write',
+      description: 'Persists',
+    });
+  });
+
+  it('remaps and retains edges touching conflicted nodes resolved with rename', () => {
+    const imported: SystemSchema = {
+      name: 'Import',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [
+        { entityRef: 'billing/gateway', type: 'microservice', name: 'API Gateway' },
+        { entityRef: 'billing/db', type: 'relational-database', name: 'Database' },
+      ],
+      dependencies: [
+        { from: 'billing/gateway', to: 'billing/db', type: 'read-write' },
+        { from: 'billing/auth', to: 'billing/gateway', type: 'direct-call' },
+      ],
+    };
+
+    const merged = applyImportMergePlan(baseSchema, imported, {
+      'billing/gateway': 'rename',
+    });
+
+    const renamed = merged.nodes.find(
+      n => n.entityRef !== 'billing/gateway' && n.name === 'API Gateway'
+    )!;
+    expect(renamed).toBeDefined();
+    expect(merged.dependencies).toContainEqual({
+      from: renamed.entityRef,
+      to: 'billing/db',
+      type: 'read-write',
+    });
+    expect(merged.dependencies).toContainEqual({
+      from: 'billing/auth',
+      to: renamed.entityRef,
+      type: 'direct-call',
+    });
+  });
+
+  it('uses deterministic numeric suffixes when rename candidates already exist', () => {
+    const crowdedBase: SystemSchema = {
+      ...baseSchema,
+      nodes: [
+        ...baseSchema.nodes,
+        { entityRef: 'billing/gateway-imported', type: 'rest-api', name: 'Gateway Imported' },
+        { entityRef: 'billing/gateway-2', type: 'rest-api', name: 'Gateway 2' },
+      ],
+    };
+    const imported: SystemSchema = {
+      name: 'Import',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [{ entityRef: 'billing/gateway', type: 'microservice', name: 'API Gateway' }],
+      dependencies: [],
+    };
+
+    const merged = applyImportMergePlan(crowdedBase, imported, {
+      'billing/gateway': 'rename',
+    });
+
+    expect(merged.nodes.some(n => n.entityRef === 'billing/gateway-3')).toBe(true);
+  });
 });

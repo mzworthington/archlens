@@ -62,12 +62,15 @@ function resolveBlueprintWritePath(
 export async function writeWorkspaceBlueprint<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   filePath: string,
-  yaml: string
+  yaml: string,
+  shownPath?: string
 ): Promise<boolean> {
   if (!api.workspace.isTrusted) return false;
   const writeFile = api.workspace.fs.writeFile;
   if (!writeFile) return false;
-  const workspaceRoot = api.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const workspaceRoot =
+    (shownPath ? workspaceRootFor(api, shownPath) : workspaceRootFor(api, filePath)) ??
+    api.workspace.workspaceFolders?.[0]?.uri.fsPath;
   if (!workspaceRoot) return false;
   const targetPath = resolveBlueprintWritePath(
     filePath,
@@ -88,12 +91,15 @@ export async function writeWorkspaceBlueprint<Uri extends FileUri>(
 
 export async function writeReviewedBlueprints<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
-  files: readonly { path: string; yaml: string }[]
+  files: readonly { path: string; yaml: string }[],
+  shownPath?: string
 ): Promise<boolean> {
   if (!api.workspace.isTrusted || files.length === 0) return false;
   const writeFile = api.workspace.fs.writeFile;
   if (!writeFile) return false;
-  const workspaceRoot = api.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const workspaceRoot =
+    (shownPath ? workspaceRootFor(api, shownPath) : workspaceRootFor(api, files[0]?.path ?? '')) ??
+    api.workspace.workspaceFolders?.[0]?.uri.fsPath;
   if (!workspaceRoot) return false;
   const blueprintsFolder = configuredBlueprintsFolder(api);
   const documents: BlueprintDocument[] = [];
@@ -169,7 +175,8 @@ export async function writeSyncedBlueprint<Uri extends FileUri>(
   if (!apply || !save || yaml.trim().length === 0) return;
   const schema = schemaFrom(yaml);
   if (!schema) return;
-  const workspaceRoot = api.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const workspaceRoot =
+    workspaceRootFor(api, shown.path) ?? api.workspace.workspaceFolders?.[0]?.uri.fsPath;
   const targetPath =
     filePath && workspaceRoot
       ? resolveBlueprintWritePath(filePath, workspaceRoot, configuredBlueprintsFolder(api))
@@ -182,18 +189,28 @@ export async function writeSyncedBlueprint<Uri extends FileUri>(
     current = document.getText();
     if (document.isDirty === true && current !== shown.synced) return;
   } catch {
-    shown.path = targetPath;
-    shown.synced = yaml;
-    setSessionSchema(shown.session, schema);
-    forgetBlueprintCatalog();
+    if (!filePath && shown.synced) {
+      const shownSchema = schemaFrom(shown.synced);
+      if (
+        shownSchema &&
+        (shownSchema.entityRef !== schema.entityRef || shownSchema.level !== schema.level)
+      ) {
+        return;
+      }
+    }
     await ensureSyncedParent(api, targetPath);
     const writeFile = api.workspace.fs.writeFile;
     if (!writeFile) return;
     await writeFile(uri, new TextEncoder().encode(yaml));
+    shown.path = targetPath;
+    shown.synced = yaml;
+    setSessionSchema(shown.session, schema);
+    forgetBlueprintCatalog();
     return;
   }
   if (!filePath) {
-    const currentSchema = schemaFrom(current);
+    const currentSchema =
+      schemaFrom(current) ?? (shown.synced ? schemaFrom(shown.synced) : undefined);
     if (
       currentSchema &&
       (currentSchema.entityRef !== schema.entityRef || currentSchema.level !== schema.level)
@@ -201,13 +218,18 @@ export async function writeSyncedBlueprint<Uri extends FileUri>(
       return;
     }
   }
+  if (current === yaml) {
+    shown.path = targetPath;
+    shown.synced = yaml;
+    setSessionSchema(shown.session, schema);
+    return;
+  }
+  await apply(uri, yaml);
+  await save(uri);
   shown.path = targetPath;
   shown.synced = yaml;
   setSessionSchema(shown.session, schema);
-  if (current === yaml) return;
   forgetBlueprintCatalog();
-  await apply(uri, yaml);
-  await save(uri);
 }
 
 async function ensureSyncedParent<Uri extends FileUri>(

@@ -233,4 +233,51 @@ dependencies: []
     expect(fake.files).toEqual([]);
     expect(fake.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
   });
+
+  it('does not mutate shown state when applyTextDocument fails during sync', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
+    const failingApi = {
+      ...fake.api,
+      workspace: {
+        ...fake.api.workspace,
+        applyTextDocument: async () => {
+          throw new Error('apply failed');
+        },
+      },
+    };
+    const { writeSyncedBlueprint } = await import('./writes');
+    const shown = {
+      session: 1,
+      path: '/repo/.archlens/blueprints/context.yaml',
+      synced: checkout,
+    };
+    const next = checkout.replace('name: Billing', 'name: FailedUpdate');
+
+    await expect(writeSyncedBlueprint(failingApi, shown, next)).rejects.toThrow('apply failed');
+    expect(shown.synced).toBe(checkout);
+  });
+
+  it('guards entityRef/level mismatch on new unsaved files without path', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [],
+    });
+    const { writeSyncedBlueprint } = await import('./writes');
+    const shown = {
+      session: 1,
+      path: '/repo/.archlens/blueprints/missing.yaml',
+      synced: checkout,
+    };
+
+    await writeSyncedBlueprint(fake.api, shown, container);
+
+    expect(fake.files).toEqual([]);
+    expect(shown.synced).toBe(checkout);
+  });
 });

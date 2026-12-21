@@ -14,12 +14,16 @@ export async function handleRoomControl(
   nowMs: number
 ): Promise<RoomControlOutcome> {
   if (message.op === 'claim') {
-    const claimed = await applyClaim(current, {
-      hostToken: message.hostToken,
-      access: message.access,
-      secret: message.secret,
-      expiresAtMs: message.expiresAtMs,
-    });
+    const claimed = await applyClaim(
+      current,
+      {
+        hostToken: message.hostToken,
+        access: message.access,
+        secret: message.secret,
+        expiresAtMs: message.expiresAtMs,
+      },
+      nowMs
+    );
     if (!claimed.ok) {
       const reply: CollabServerControl =
         claimed.reason === 'already-claimed'

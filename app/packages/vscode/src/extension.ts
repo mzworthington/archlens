@@ -43,6 +43,8 @@ import {
   CLEAR_GENERATED_CONFIRM,
   CLEAR_GENERATED_DETAIL,
   CLEAR_GENERATED_TITLE,
+  DEFAULT_BLUEPRINTS_FOLDER,
+  safeBlueprintsFolder,
 } from './features/editorPreview/copyConstants';
 import type { MapColorTheme } from './features/editorPreview/renderMap';
 import {
@@ -50,6 +52,7 @@ import {
   onBlueprintDiskChange,
   reloadOpenArchitectureMap,
 } from './infrastructure/architectureMap';
+import { readVisibleDiagram } from './infrastructure/diagramSession';
 
 function vscodeApi(
   extensionUri: vscode.Uri,
@@ -441,8 +444,16 @@ export function activate(context: vscode.ExtensionContext): void {
       record('editor_command', { command: 'clearGeneratedDiagrams' });
       const storage = context.storageUri ?? context.globalStorageUri;
       const files = (await findBlueprintUris()).map(uri => uri.fsPath);
+      const blueprintsFolder = safeBlueprintsFolder(
+        vscode.workspace
+          .getConfiguration('archlens')
+          .get('blueprintsFolder', DEFAULT_BLUEPRINTS_FOLDER)
+      );
       return clearGeneratedDiagrams({
         files,
+        blueprintsFolder,
+        readFile: async filePath =>
+          new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(filePath))),
         confirm: async () => {
           const choice = await vscode.window.showWarningMessage(
             CLEAR_GENERATED_TITLE,
@@ -463,6 +474,7 @@ export function activate(context: vscode.ExtensionContext): void {
       });
     }),
     vscode.window.onDidChangeActiveTextEditor(editor => {
+      if (!readVisibleDiagram()) return;
       const uri = editor?.document.uri;
       if (!uri || uri.scheme !== 'file') return;
       void run(context.extensionUri, storageUri, () => followActiveFile, uri, refreshTrees, record);
@@ -493,6 +505,12 @@ function registerSidebarView(
     viewId,
     {
       resolveWebviewView(webviewView) {
+        const disposables: vscode.Disposable[] = [];
+        const disposeAll = () => {
+          while (disposables.length > 0) {
+            disposables.pop()?.dispose();
+          }
+        };
         const media = vscode.Uri.file(path.join(context.extensionUri.fsPath, 'media'));
         webviewView.webview.options = {
           enableScripts: true,
@@ -520,10 +538,15 @@ function registerSidebarView(
               return webviewView.webview.asWebviewUri(vscode.Uri.file(uri.fsPath));
             },
             onDidReceiveMessage(listener: (message: unknown) => void) {
-              webviewView.webview.onDidReceiveMessage(listener);
+              disposables.push(webviewView.webview.onDidReceiveMessage(listener));
             },
             onDidDispose(listener: () => void) {
-              webviewView.onDidDispose(listener);
+              disposables.push(
+                webviewView.onDidDispose(() => {
+                  listener();
+                  disposeAll();
+                })
+              );
             },
           },
           extensionFsPath: context.extensionUri.fsPath,

@@ -6,17 +6,27 @@ import type {
   BlueprintRFNode,
 } from '../../../../../application/store/layoutUtils';
 
+type SpotlightRetry = {
+  cancelled: boolean;
+  timer?: number;
+};
+
 function centerOnEdge(
   reactFlow: ReturnType<typeof useReactFlow>,
   edge: BlueprintRFEdge,
   nodes: BlueprintRFNode[],
+  retry: SpotlightRetry,
   attempt = 0
 ): void {
+  if (retry.cancelled) return;
   const source = nodes.find(node => node.id === edge.source);
   const target = nodes.find(node => node.id === edge.target);
   if (!source || !target) {
     if (attempt < 24) {
-      window.setTimeout(() => centerOnEdge(reactFlow, edge, nodes, attempt + 1), 50);
+      retry.timer = window.setTimeout(
+        () => centerOnEdge(reactFlow, edge, nodes, retry, attempt + 1),
+        50
+      );
     }
     return;
   }
@@ -45,6 +55,11 @@ export function useSpotlightEdge(
     if (!selectedEdgeId) return;
     const edge = displayEdges.find(entry => entry.id === selectedEdgeId);
     if (!edge) return;
-    centerOnEdge(reactFlow, edge, displayNodes);
+    const retry: SpotlightRetry = { cancelled: false };
+    centerOnEdge(reactFlow, edge, displayNodes, retry);
+    return () => {
+      retry.cancelled = true;
+      if (retry.timer !== undefined) window.clearTimeout(retry.timer);
+    };
   }, [selectedEdgeId, displayEdges, displayNodes, reactFlow]);
 }

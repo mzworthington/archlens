@@ -128,6 +128,7 @@ export interface SourceProvenance {
 export interface SystemSchema {
   entityRef?: EntityRef;
   name: string;
+  description?: string;
   version: string;
   level: C4Level;
   nodes: SystemNode[];

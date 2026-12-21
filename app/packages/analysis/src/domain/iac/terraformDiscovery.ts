@@ -1,5 +1,5 @@
 import type { AnalysisFileSystemPort } from '../ports';
-import { slugFromPath, walkForProjectRoots } from './iacDiscovery';
+import { disambiguateIacRootSystemIds, slugFromPath, walkForProjectRoots } from './iacDiscovery';
 
 export type DiscoveredTerraformRoot = {
   /** Absolute directory path of the Terraform root module. */
@@ -31,15 +31,18 @@ export function discoverTerraformRoots(
     isTerraformFile
   );
 
-  return roots.map(rootPath => {
-    const filePaths = fileSystem
-      .listDirectoryNames(rootPath)
-      .filter(isTerraformFile)
-      .map(name => fileSystem.getAbsolutePath(rootPath, name));
-    return {
-      rootPath,
-      systemId: slugFromPath(rootPath, absScan, 'infrastructure'),
-      filePaths,
-    };
-  });
+  return disambiguateIacRootSystemIds(
+    roots.map(rootPath => {
+      const filePaths = fileSystem
+        .listDirectoryNames(rootPath)
+        .filter(isTerraformFile)
+        .map(name => fileSystem.getAbsolutePath(rootPath, name));
+      return {
+        rootPath,
+        systemId: slugFromPath(rootPath, absScan, 'infrastructure'),
+        filePaths,
+      };
+    }),
+    absScan
+  );
 }

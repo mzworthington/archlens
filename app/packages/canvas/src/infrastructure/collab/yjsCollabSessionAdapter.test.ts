@@ -827,4 +827,88 @@ describe('createYjsCollabSession', () => {
     expect(flat.map(row => row.body)).toEqual(['nested only']);
     session.leave();
   });
+
+  it('ignores stale join completion after overlapping join or leave', async () => {
+    const disposes: Array<ReturnType<typeof vi.fn>> = [];
+    const sendControls: Array<ReturnType<typeof vi.fn>> = [];
+    const controls: Array<(msg: { v: 1; op: 'admitted'; access: 'open' }) => void> = [];
+
+    const transport: CollabTransport = {
+      connect: (_roomId, _ydoc, _awareness, opts) => {
+        const dispose = vi.fn();
+        const sendControl = vi.fn();
+        disposes.push(dispose);
+        sendControls.push(sendControl);
+        if (opts?.onControl) {
+          controls.push(msg => opts.onControl?.(msg));
+        }
+        return { dispose, sendControl };
+      },
+    };
+
+    const session = createYjsCollabSession({
+      transport,
+      controlWaitMs: 5_000,
+      syncWaitMs: 0,
+    });
+
+    const firstJoin = session.join({
+      roomId: 'room-first',
+      seedSchema: seed,
+      displayName: 'Ada',
+      onSchema: () => {},
+      onPresence: () => {},
+    });
+
+    const secondJoin = session.join({
+      roomId: 'room-second',
+      seedSchema: seed,
+      displayName: 'Ada',
+      onSchema: () => {},
+      onPresence: () => {},
+    });
+
+    // Admit the second join first, then the stale first join
+    controls[1]?.({ v: 1, op: 'admitted', access: 'open' });
+    await secondJoin;
+
+    controls[0]?.({ v: 1, op: 'admitted', access: 'open' });
+    await firstJoin;
+
+    // Stale first join must have been disposed without tearing down the active second session
+    expect(disposes[0]).toHaveBeenCalledTimes(1);
+    expect(disposes[1]).not.toHaveBeenCalled();
+    expect(session.isActive()).toBe(true);
+    expect(session.roomId()).toBe('room-second');
+
+    session.endRoom('host-token-1234');
+    expect(sendControls[1]).toHaveBeenCalledWith({
+      v: 1,
+      op: 'end',
+      hostToken: 'host-token-1234',
+    });
+    expect(sendControls[0]).not.toHaveBeenCalled();
+
+    session.leave();
+    expect(disposes[1]).toHaveBeenCalledTimes(1);
+  });
+
+  it('destroys awareness instance on leave', async () => {
+    const destroySpy = vi.spyOn(Awareness.prototype, 'destroy');
+    const [transport] = createLinkedTransports();
+    const session = createYjsCollabSession({ transport, syncWaitMs: 0 });
+
+    await session.join({
+      roomId: 'room-destroy-awareness',
+      seedSchema: seed,
+      displayName: 'Ada',
+      onSchema: () => {},
+      onPresence: () => {},
+    });
+
+    destroySpy.mockClear();
+    session.leave();
+    expect(destroySpy).toHaveBeenCalled();
+    destroySpy.mockRestore();
+  });
 });

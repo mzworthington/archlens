@@ -54,6 +54,27 @@ describe('filterCommitsInWindow', () => {
     expect(filterCommitsInWindow(commits, 30, referenceDate)).toHaveLength(1);
     expect(filterCommitsInWindow(commits, 30, referenceDate)[0]?.hash).toBe('recent');
   });
+
+  it('excludes commits after referenceDate and includes commits at referenceDate', () => {
+    const referenceDate = new Date('2026-02-07T12:00:00Z');
+    const commits: GitCommit[] = [
+      {
+        hash: 'exact',
+        authorEmail: 'a@ex.com',
+        authorDate: new Date('2026-02-07T12:00:00Z'),
+        paths: ['a.ts'],
+      },
+      {
+        hash: 'future',
+        authorEmail: 'b@ex.com',
+        authorDate: new Date('2026-02-08T12:00:00Z'),
+        paths: ['a.ts'],
+      },
+    ];
+
+    const filtered = filterCommitsInWindow(commits, 30, referenceDate);
+    expect(filtered.map(c => c.hash)).toEqual(['exact']);
+  });
 });
 
 describe('aggregateFileHistory', () => {

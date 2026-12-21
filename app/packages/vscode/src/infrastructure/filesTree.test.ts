@@ -302,4 +302,14 @@ describe('FilesTreeProvider', () => {
       },
     ]);
   });
+
+  it('deduplicates concurrent getChildren calls while loading', async () => {
+    vi.mocked(vscode.workspace.fs.readDirectory).mockClear();
+    const provider = new FilesTreeProvider();
+
+    const [first, second] = await Promise.all([provider.getChildren(), provider.getChildren()]);
+
+    expect(first).toEqual(second);
+    expect(vi.mocked(vscode.workspace.fs.readDirectory)).toHaveBeenCalledTimes(3);
+  });
 });

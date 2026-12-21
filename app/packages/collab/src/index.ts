@@ -25,6 +25,7 @@ const POLICY_KEY = 'policy';
 const LEGACY_YDOC_KEY = 'ydoc';
 const YDOC_CHUNKS_KEY = 'ydoc:chunks';
 export const YDOC_CHUNK_BYTES = 64 * 1024;
+export const STORAGE_PUT_BATCH_SIZE = 128;
 export const MAX_COLLAB_FRAME_BYTES = 1024 * 1024;
 export const MAX_AUTH_FAILURES = 3;
 
@@ -34,6 +35,7 @@ function ydocChunkKey(index: number): string {
 
 export class CollabRoom {
   private doc: Y.Doc | null = null;
+  private loadDocPromise: Promise<Y.Doc> | null = null;
 
   constructor(
     private readonly ctx: DurableObjectState,
@@ -42,6 +44,15 @@ export class CollabRoom {
 
   private async loadDoc(): Promise<Y.Doc> {
     if (this.doc) return this.doc;
+    if (!this.loadDocPromise) {
+      this.loadDocPromise = this.loadDocFromStorage().finally(() => {
+        this.loadDocPromise = null;
+      });
+    }
+    return this.loadDocPromise;
+  }
+
+  private async loadDocFromStorage(): Promise<Y.Doc> {
     const doc = new Y.Doc();
     const chunkCount = await this.ctx.storage.get<number>(YDOC_CHUNKS_KEY);
     if (typeof chunkCount === 'number' && chunkCount > 0) {
@@ -94,7 +105,11 @@ export class CollabRoom {
       const end = Math.min(start + YDOC_CHUNK_BYTES, update.byteLength);
       entries[ydocChunkKey(i)] = update.slice(start, end).buffer;
     }
-    await this.ctx.storage.put(entries);
+    const allEntries = Object.entries(entries);
+    for (let offset = 0; offset < allEntries.length; offset += STORAGE_PUT_BATCH_SIZE) {
+      const batch = Object.fromEntries(allEntries.slice(offset, offset + STORAGE_PUT_BATCH_SIZE));
+      await this.ctx.storage.put(batch);
+    }
 
     const staleKeys: string[] = [LEGACY_YDOC_KEY];
     for (let i = chunkCount; i < prevChunks; i++) {
@@ -105,6 +120,7 @@ export class CollabRoom {
 
   private async purgeDocStorage(): Promise<void> {
     this.doc = null;
+    this.loadDocPromise = null;
     const prevChunks = (await this.ctx.storage.get<number>(YDOC_CHUNKS_KEY)) ?? 0;
     const keysToDelete: string[] = [LEGACY_YDOC_KEY, YDOC_CHUNKS_KEY];
     for (let i = 0; i < prevChunks; i++) {
@@ -180,6 +196,18 @@ export class CollabRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  private broadcastToAdmittedPeers(sender: WebSocket, outbound: Uint8Array): void {
+    for (const peer of this.ctx.getWebSockets()) {
+      if (peer !== sender && this.gate(peer).admitted) {
+        try {
+          peer.send(outbound);
+        } catch {
+          // Ignore broken peer sockets during broadcast
+        }
+      }
+    }
+  }
+
   async webSocketMessage(ws: WebSocket, message: ArrayBuffer | string): Promise<void> {
     if (typeof message === 'string') {
       const control = parseClientControl(message);
@@ -234,9 +262,7 @@ export class CollabRoom {
 
     if (frame.kind === COLLAB_MSG_AWARENESS || frame.kind === COLLAB_MSG_AWARENESS_QUERY) {
       const outbound = encodeCollabFrame(frame.kind, frame.update);
-      for (const peer of this.ctx.getWebSockets()) {
-        if (peer !== ws && this.gate(peer).admitted) peer.send(outbound);
-      }
+      this.broadcastToAdmittedPeers(ws, outbound);
       return;
     }
 
@@ -250,9 +276,7 @@ export class CollabRoom {
     }
     await this.persist(doc);
     const outbound = encodeCollabFrame(COLLAB_MSG_UPDATE, frame.update);
-    for (const peer of this.ctx.getWebSockets()) {
-      if (peer !== ws && this.gate(peer).admitted) peer.send(outbound);
-    }
+    this.broadcastToAdmittedPeers(ws, outbound);
   }
 }
 

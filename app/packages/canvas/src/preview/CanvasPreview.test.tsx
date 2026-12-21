@@ -800,4 +800,74 @@ dependencies: []
 
     expect(readBlueprintPayload().surface).toBe('tracelens');
   });
+
+  it('clears stale currentFilePath when openPath is undefined', async () => {
+    const nestedPath = '/repo/.archlens/blueprints/test/context.yaml';
+    const nested = `
+version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  entityRef: test
+  name: test
+nodes: []
+dependencies: []
+`;
+    render(
+      <CanvasPreview yaml={nested} authoring blueprints={[{ name: nestedPath, content: nested }]} />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(useBlueprintStore.getState().currentFilePath).toBe(nestedPath);
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: {
+            type: 'show',
+            yaml: blueprint,
+            blueprints: [],
+          },
+          origin: window.location.origin,
+        })
+      );
+    });
+
+    await waitFor(() => {
+      expect(useBlueprintStore.getState().currentFilePath).toBe('');
+    });
+  });
+
+  it('does not overwrite currentFilePath in loadedSystems on standalone importYaml', async () => {
+    const workspacePath = '/repo/.archlens/blueprints/billing.yaml';
+    render(
+      <CanvasPreview
+        yaml={blueprint}
+        authoring
+        blueprints={[{ name: workspacePath, content: blueprint }]}
+      />
+    );
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(useBlueprintStore.getState().currentFilePath).toBe(workspacePath);
+    });
+
+    const standaloneYaml = `
+version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  entityRef: standalone
+  name: Standalone
+nodes: []
+dependencies: []
+`;
+    act(() => {
+      useBlueprintStore.getState().importYaml(standaloneYaml);
+    });
+
+    const systems = useBlueprintStore.getState().loadedSystems;
+    const original = systems.find(system => system.path === workspacePath);
+    expect(original?.schema.entityRef).toBe('billing');
+    expect(useBlueprintStore.getState().currentFilePath).toBe('standalone.yaml');
+  });
 });

@@ -84,82 +84,87 @@ export class TreeSitterComplexityAdapter implements ComplexityAnalyzerPort {
     const results: StructuralMetrics[] = [];
     const skipAstPaths = new Set((options.skipAstPaths ?? []).map(p => p.replace(/\\/g, '/')));
 
-    for (const relativePath of paths) {
-      throwIfAborted(signal);
-      const normalizedPath = relativePath.replace(/\\/g, '/');
-      const absolute = path.resolve(this.cwd, relativePath);
+    try {
+      for (const relativePath of paths) {
+        throwIfAborted(signal);
+        const normalizedPath = relativePath.replace(/\\/g, '/');
+        const absolute = path.resolve(this.cwd, relativePath);
 
-      try {
-        if (!fs.existsSync(absolute)) {
-          this.logger.warn('Skipping missing file for complexity analysis', { path: relativePath });
-          continue;
-        }
+        try {
+          if (!fs.existsSync(absolute)) {
+            this.logger.warn('Skipping missing file for complexity analysis', {
+              path: relativePath,
+            });
+            continue;
+          }
 
-        const text = fs.readFileSync(absolute, 'utf8');
-        const { loc, sloc } = countLocAndSloc(text);
-        const cyclomaticLang = cyclomaticLanguageForPath(normalizedPath);
-        const skipAst = skipAstPaths.has(normalizedPath);
+          const text = fs.readFileSync(absolute, 'utf8');
+          const { loc, sloc } = countLocAndSloc(text);
+          const cyclomaticLang = cyclomaticLanguageForPath(normalizedPath);
+          const skipAst = skipAstPaths.has(normalizedPath);
 
-        let complexity = 0;
-        let complexityPeak: number | undefined;
-        let cognitiveComplexity: number | undefined;
-        let functionCount: number | undefined;
+          let complexity = 0;
+          let complexityPeak: number | undefined;
+          let cognitiveComplexity: number | undefined;
+          let functionCount: number | undefined;
 
-        if (cyclomaticLang && !skipAst) {
-          const ext = extensionOf(normalizedPath);
-          let cached = this.scanCache?.get(normalizedPath);
+          if (cyclomaticLang && !skipAst) {
+            const ext = extensionOf(normalizedPath);
+            let cached = this.scanCache?.get(normalizedPath);
 
-          if (!cached) {
-            const language = await this.loader.getLanguageForExtension(ext);
-            if (language) {
-              parser.setLanguage(language);
-              const tree = parser.parse(text);
-              cached = {
-                relativePath: normalizedPath,
-                text,
-                tree,
-                language: cyclomaticLang,
-                ext,
-              };
-              if (this.scanCache) {
-                this.scanCache.put(cached);
+            if (!cached) {
+              const language = await this.loader.getLanguageForExtension(ext);
+              if (language) {
+                parser.setLanguage(language);
+                const tree = parser.parse(text);
+                cached = {
+                  relativePath: normalizedPath,
+                  text,
+                  tree,
+                  language: cyclomaticLang,
+                  ext,
+                };
+                if (this.scanCache) {
+                  this.scanCache.put(cached);
+                }
+              }
+            }
+
+            if (cached) {
+              try {
+                const derived = metricsFromTree(cyclomaticLang, cached);
+                complexity = derived.complexity;
+                complexityPeak = derived.complexityPeak;
+                cognitiveComplexity = derived.cognitiveComplexity;
+                functionCount = derived.functionCount;
+              } finally {
+                if (!this.scanCache) {
+                  cached.tree.delete?.();
+                }
               }
             }
           }
 
-          if (cached) {
-            try {
-              const derived = metricsFromTree(cyclomaticLang, cached);
-              complexity = derived.complexity;
-              complexityPeak = derived.complexityPeak;
-              cognitiveComplexity = derived.cognitiveComplexity;
-              functionCount = derived.functionCount;
-            } finally {
-              if (!this.scanCache) {
-                cached.tree.delete?.();
-              }
-            }
-          }
+          results.push({
+            path: normalizedPath,
+            complexity,
+            loc,
+            sloc,
+            ...(complexityPeak !== undefined ? { complexityPeak } : {}),
+            ...(cognitiveComplexity !== undefined ? { cognitiveComplexity } : {}),
+            ...(functionCount !== undefined ? { functionCount } : {}),
+          });
+        } catch (error) {
+          this.logger.warn('Failed to analyze structural metrics; continuing', {
+            path: relativePath,
+            error: error instanceof Error ? error.message : String(error),
+          });
         }
-
-        results.push({
-          path: normalizedPath,
-          complexity,
-          loc,
-          sloc,
-          ...(complexityPeak !== undefined ? { complexityPeak } : {}),
-          ...(cognitiveComplexity !== undefined ? { cognitiveComplexity } : {}),
-          ...(functionCount !== undefined ? { functionCount } : {}),
-        });
-      } catch (error) {
-        this.logger.warn('Failed to analyze structural metrics; continuing', {
-          path: relativePath,
-          error: error instanceof Error ? error.message : String(error),
-        });
       }
-    }
 
-    parser.delete?.();
-    return results;
+      return results;
+    } finally {
+      parser.delete?.();
+    }
   }
 }

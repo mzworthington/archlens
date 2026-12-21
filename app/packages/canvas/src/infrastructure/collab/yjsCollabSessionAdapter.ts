@@ -80,6 +80,7 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
   let ready = false;
   let lastByPath = new Map<string, CollabDocument>();
   let unobserveComments: (() => void) | null = null;
+  let joinGeneration = 0;
 
   const emitComments = () => {
     if (!ydoc || !onComments || !activePath) return;
@@ -128,8 +129,10 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
   };
 
   const leave = () => {
+    joinGeneration += 1;
     if (awareness) {
       awareness.setLocalState(null);
+      awareness.destroy();
     }
     unobserveComments?.();
     unobserveComments = null;
@@ -217,6 +220,7 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
   const port: CollabSessionPort = {
     async join(args) {
       leave();
+      const generation = ++joinGeneration;
       const name = normalizeCollabDisplayName(args.displayName);
       if (!name) return;
 
@@ -264,6 +268,10 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
         controlWaitMs,
         syncWaitMs,
       });
+      if (generation !== joinGeneration) {
+        admission.dispose();
+        return;
+      }
       disconnect = admission.dispose;
       sendControl = admission.sendControl;
       if (!admission.admitted || !ydoc) {

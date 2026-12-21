@@ -57,6 +57,7 @@ export function publishEditorTheme(theme: MapColorTheme): void {
   const message = { type: 'theme', theme };
   themeRelay(message);
   for (const view of [...boundViews.values()]) {
+    view.theme = theme;
     postToBoundView(view, message);
   }
 }

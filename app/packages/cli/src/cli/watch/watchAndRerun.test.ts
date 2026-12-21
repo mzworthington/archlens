@@ -116,4 +116,81 @@ describe('watchAndRerun', () => {
     const ignored = watch.mock.calls[0]![1] as string[];
     expect(ignored).toContain('custom-out/**');
   });
+
+  it('awaits aborted in-flight executeRun before starting the next run and removes SIGINT listener on stop', async () => {
+    const watcher = new FakeWatcher();
+    const state = frozenState();
+    const order: string[] = [];
+    let releaseSecondRun: (() => void) | null = null;
+    let callCount = 0;
+
+    const executeRun = vi.fn(async (_s, opts) => {
+      callCount += 1;
+      const myCall = callCount;
+      order.push(`start-${myCall}`);
+      if (myCall === 2) {
+        await new Promise<void>(resolve => {
+          opts.cancellation?.signal.addEventListener('abort', () => {
+            order.push(`aborted-${myCall}`);
+          });
+          releaseSecondRun = () => {
+            order.push(`end-${myCall}`);
+            resolve();
+          };
+        });
+      } else {
+        order.push(`end-${myCall}`);
+      }
+    });
+
+    const onExit = vi.fn((() => undefined) as unknown as (code: number) => never);
+    const sigintCountBefore = process.listenerCount('SIGINT');
+
+    void watchAndRerun(
+      parseArchlensArgv(['--headless', '--watch', '--output=blueprints']),
+      { scanRoot: '/repo', outputDir: 'blueprints', debounceMs: 50 },
+      {
+        watch: () => watcher as unknown as import('chokidar').FSWatcher,
+        log: () => undefined,
+        onExit,
+        resolveState: async () => state,
+        executeRun,
+      }
+    );
+
+    await vi.waitFor(() => expect(executeRun).toHaveBeenCalledTimes(1));
+    expect(process.listenerCount('SIGINT')).toBe(sigintCountBefore + 1);
+
+    // Start run 2 (stays in-flight)
+    watcher.emit('all', 'change', '/repo/src/a.ts');
+    await vi.advanceTimersByTimeAsync(50);
+    await vi.waitFor(() => expect(executeRun).toHaveBeenCalledTimes(2));
+
+    // Trigger run 3 while run 2 is still in-flight
+    watcher.emit('all', 'change', '/repo/src/b.ts');
+    await vi.advanceTimersByTimeAsync(50);
+
+    // Run 3 must NOT start until run 2 resolves
+    expect(order).toEqual(['start-1', 'end-1', 'start-2', 'aborted-2']);
+    expect(executeRun).toHaveBeenCalledTimes(2);
+
+    releaseSecondRun!();
+    await vi.waitFor(() => expect(executeRun).toHaveBeenCalledTimes(3));
+    expect(order).toEqual([
+      'start-1',
+      'end-1',
+      'start-2',
+      'aborted-2',
+      'end-2',
+      'start-3',
+      'end-3',
+    ]);
+
+    // Emit SIGINT to stop and verify listener is removed
+    const listeners = process.listeners('SIGINT');
+    const latestListener = listeners[listeners.length - 1]!;
+    latestListener('SIGINT');
+    await vi.waitFor(() => expect(onExit).toHaveBeenCalledWith(0));
+    expect(process.listenerCount('SIGINT')).toBe(sigintCountBefore);
+  });
 });

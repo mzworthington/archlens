@@ -43,7 +43,12 @@ async function mapPool(
       await mapper(items[index]!);
     }
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
+  const clampedConcurrency = Number.isFinite(concurrency)
+    ? Math.max(1, Math.floor(concurrency))
+    : 1;
+  await Promise.all(
+    Array.from({ length: Math.min(clampedConcurrency, items.length) }, () => worker())
+  );
 }
 
 async function readSnapshotMetas(

@@ -261,4 +261,24 @@ describe('createWebsocketCollabTransport reconnect', () => {
 
     session.dispose();
   });
+
+  it('ignores malformed awareness and Yjs update frames without throwing', () => {
+    const transport = createWebsocketCollabTransport('wss://collab.test', {
+      createWebSocket: url => new FakeWebSocket(url) as unknown as WebSocket,
+    });
+    const ydoc = new Y.Doc();
+    const awareness = new Awareness(ydoc);
+    const session = transport.connect('room-malformed', ydoc, awareness);
+    const socket = FakeWebSocket.instances[0]!;
+    socket.open();
+    admitOpen(socket);
+
+    const malformed = Uint8Array.from([255, 255, 255, 128, 99]);
+    expect(() => {
+      socket.receive(encodeCollabFrame(COLLAB_MSG_AWARENESS, malformed));
+      socket.receive(encodeCollabFrame(COLLAB_MSG_UPDATE, malformed));
+    }).not.toThrow();
+
+    session.dispose();
+  });
 });

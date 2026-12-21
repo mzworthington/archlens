@@ -16,6 +16,7 @@ import {
 } from '../../writers/contextLevelWriter';
 import type { AnalysisFileSystemPort, CodebaseParserPort, LoggerPort } from '../ports';
 import { throwIfAborted } from '../cancellation';
+import { disambiguateIacRootSystemIds } from './iacDiscovery';
 import { discoverPulumiRoots } from './pulumiDiscovery';
 import { discoverTerraformRoots } from './terraformDiscovery';
 import {
@@ -65,19 +66,23 @@ function collectIacRoots(
 } {
   const terraformRoots = discoverTerraformRoots(scanRoot, fileSystem);
   const pulumiRoots = discoverPulumiRoots(scanRoot, fileSystem);
+  const absScan = fileSystem.getAbsolutePath(scanRoot);
   return {
     terraformCount: terraformRoots.length,
     pulumiCount: pulumiRoots.length,
-    roots: [
-      ...terraformRoots.map(root => ({ ...root, vendor: 'terraform' as const })),
-      ...pulumiRoots.map(root => ({
-        rootPath: root.rootPath,
-        systemId: root.systemId,
-        filePaths: root.filePaths,
-        vendor: 'pulumi' as const,
-        runtime: root.runtime,
-      })),
-    ],
+    roots: disambiguateIacRootSystemIds(
+      [
+        ...terraformRoots.map(root => ({ ...root, vendor: 'terraform' as const })),
+        ...pulumiRoots.map(root => ({
+          rootPath: root.rootPath,
+          systemId: root.systemId,
+          filePaths: root.filePaths,
+          vendor: 'pulumi' as const,
+          runtime: root.runtime,
+        })),
+      ],
+      absScan
+    ),
   };
 }
 

@@ -157,6 +157,9 @@ function mapValidatedSchema(validated: z.infer<typeof systemSchemaValidator>): S
   return {
     entityRef: validated.metadata.entityRef || '',
     name: validated.metadata.name,
+    ...(validated.metadata.description !== undefined
+      ? { description: validated.metadata.description }
+      : {}),
     version: validated.version,
     level: validated.level,
     source: validated.metadata.source,

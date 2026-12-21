@@ -183,7 +183,13 @@ export function createWebsocketCollabTransport(
         const frame = decodeCollabFrame(data);
         if (!frame) return;
         if (frame.kind === COLLAB_MSG_AWARENESS) {
-          if (awareness) applyAwarenessUpdate(awareness, frame.update, origin);
+          if (awareness) {
+            try {
+              applyAwarenessUpdate(awareness, frame.update, origin);
+            } catch {
+              // Ignore malformed awareness updates from peers
+            }
+          }
           return;
         }
         if (frame.kind === COLLAB_MSG_AWARENESS_QUERY) {
@@ -193,7 +199,11 @@ export function createWebsocketCollabTransport(
           sendOnCurrent(COLLAB_MSG_AWARENESS, encodeAwarenessUpdate(awareness, clients));
           return;
         }
-        Y.applyUpdate(ydoc, frame.update, origin);
+        try {
+          Y.applyUpdate(ydoc, frame.update, origin);
+        } catch {
+          // Ignore malformed Yjs updates from peers
+        }
       };
 
       const scheduleReconnect = () => {

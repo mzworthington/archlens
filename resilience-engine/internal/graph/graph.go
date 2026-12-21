@@ -21,7 +21,8 @@ func childrenOfGroup(parentID string, schema model.SystemSchema) []string {
 	return children
 }
 
-func expandEndpoints(ref string, schema model.SystemSchema) []string {
+// ExpandEndpoints expands a group ref into its child entity refs, or returns the ref itself.
+func ExpandEndpoints(ref string, schema model.SystemSchema) []string {
 	if !isGroup(schema, ref) {
 		return []string{ref}
 	}
@@ -42,11 +43,11 @@ func BuildDependents(schema model.SystemSchema) map[string][]string {
 
 	dependents := make(map[string][]string)
 	for _, dep := range schema.Dependencies {
-		if !isAvailabilityPropagatingDependency(dep.Type) {
+		if !IsAvailabilityPropagatingDependency(dep.Type) {
 			continue
 		}
-		sources := expandEndpoints(dep.From, schema)
-		targets := expandEndpoints(dep.To, schema)
+		sources := ExpandEndpoints(dep.From, schema)
+		targets := ExpandEndpoints(dep.To, schema)
 		for _, target := range targets {
 			if _, ok := nodeIDs[target]; !ok {
 				continue

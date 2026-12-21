@@ -11,6 +11,7 @@ describe('resolveCollabRoomPath', () => {
   it('rejects short or illegal room ids', () => {
     expect(resolveCollabRoomPath('/room/short')).toEqual({ kind: 'invalid-room' });
     expect(resolveCollabRoomPath('/room/bad%20room')).toEqual({ kind: 'invalid-room' });
+    expect(resolveCollabRoomPath('/room/%E0%A4%A')).toEqual({ kind: 'invalid-room' });
   });
 
   it('accepts uuid-shaped room ids', () => {

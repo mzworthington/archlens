@@ -11,7 +11,7 @@ export function serializeSchemaToYaml(
   schema: SystemSchema,
   options?: { schemaUrl?: string; description?: string }
 ): string {
-  const description = options?.description?.trim();
+  const description = options?.description?.trim() || schema.description?.trim();
   const cleanSchema: Record<string, unknown> = {
     version: options?.schemaUrl ?? systemSchemaPublicUrl(),
     level: schema.level,

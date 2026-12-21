@@ -43,14 +43,11 @@ async function verifyChecksumIfPresent(
 ): Promise<void> {
   const repo = process.env.ARCHLENS_GITHUB_REPO ?? 'mzworthington/archlens';
   const checksumsUrl = `https://github.com/${repo}/releases/download/${tag}/checksums.txt`;
-  let content: string;
-  try {
-    const response = await fetchImpl(checksumsUrl);
-    if (!response.ok) return;
-    content = await response.text();
-  } catch {
-    return;
+  const response = await fetchImpl(checksumsUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch checksums.txt (${response.status})`);
   }
+  const content = await response.text();
 
   const expected = content
     .split('\n')
@@ -62,7 +59,9 @@ async function verifyChecksumIfPresent(
     })
     .find(entry => entry.name === assetName)?.hash;
 
-  if (!expected) return;
+  if (!expected) {
+    throw new Error(`Missing checksum entry for ${assetName}`);
+  }
 
   const actual = createHash('sha256')
     .update(await fsp.readFile(archivePath))

@@ -25,13 +25,33 @@ function resolveContainerClient(config: AzureBlobStorageConfig): ContainerClient
     );
   }
   if (config.accountUrl && config.sasToken) {
-    return new BlobServiceClient(`${config.accountUrl}?${config.sasToken}`).getContainerClient(
+    const token = config.sasToken.replace(/^\?/, '');
+    const separator = config.accountUrl.includes('?') ? '&' : '?';
+    return new BlobServiceClient(`${config.accountUrl}${separator}${token}`).getContainerClient(
       config.container
     );
   }
   throw new Error(
     'Azure blob storage requires AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_ACCOUNT_URL + AZURE_STORAGE_SAS_TOKEN'
   );
+}
+
+async function readableToBytes(stream: NodeJS.ReadableStream | undefined): Promise<Uint8Array> {
+  if (!stream) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of stream) {
+    chunks.push(
+      typeof chunk === 'string' ? new TextEncoder().encode(chunk) : new Uint8Array(chunk)
+    );
+  }
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return merged;
 }
 
 function isAzurePreconditionFailed(error: unknown): boolean {
@@ -55,11 +75,15 @@ export function createAzureBlobObjectStorage(config: AzureBlobStorageConfig): Ob
     },
     async getObjectWithMeta(key: string): Promise<ObjectStorageObjectMeta> {
       const blob = container.getBlockBlobClient(joinObjectKey(prefix, key));
-      const properties = await blob.getProperties();
-      const buffer = await blob.downloadToBuffer();
+      const response = await blob.download();
+      const body = response.readableStreamBody
+        ? await readableToBytes(response.readableStreamBody)
+        : response.blobBody
+          ? new Uint8Array(await (await response.blobBody).arrayBuffer())
+          : new Uint8Array();
       return {
-        body: new Uint8Array(buffer),
-        etag: properties.etag?.replaceAll('"', ''),
+        body,
+        etag: response.etag?.replaceAll('"', ''),
       };
     },
     async listObjectKeys(listPrefix: string): Promise<string[]> {

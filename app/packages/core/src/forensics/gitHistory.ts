@@ -52,7 +52,9 @@ export function filterCommitsInWindow(
   referenceDate: Date = new Date()
 ): GitCommit[] {
   const windowStart = new Date(referenceDate.getTime() - windowDays * MS_PER_DAY);
-  return commits.filter(commit => commit.authorDate >= windowStart);
+  return commits.filter(
+    commit => commit.authorDate >= windowStart && commit.authorDate <= referenceDate
+  );
 }
 
 /**

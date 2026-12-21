@@ -28,15 +28,23 @@ function loadScript(src: string): Promise<void> {
     const script = document.createElement('script');
     script.src = src;
     script.async = true;
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+    };
     const timeout = window.setTimeout(() => {
+      cleanup();
+      script.remove();
       reject(new Error(`Timed out loading ${src}`));
     }, 5_000);
     script.onload = () => {
-      window.clearTimeout(timeout);
+      cleanup();
       resolve();
     };
     script.onerror = () => {
-      window.clearTimeout(timeout);
+      cleanup();
+      script.remove();
       reject(new Error(`Failed to load ${src}`));
     };
     document.head.appendChild(script);
@@ -48,7 +56,7 @@ async function initResilienceWasm(logger: LoggerPort = noopLogger): Promise<bool
   if (window.chaosLensSimulate) return true;
   if (wasmReady) return wasmReady;
 
-  wasmReady = (async () => {
+  const attempt = (async () => {
     try {
       const probe = await fetch(RESILIENCE_WASM_PATH, { method: 'HEAD' });
       if (!probe.ok) return false;
@@ -69,7 +77,15 @@ async function initResilienceWasm(logger: LoggerPort = noopLogger): Promise<bool
     }
   })();
 
-  return wasmReady;
+  const readyPromise = attempt.then(ready => {
+    if (!ready && wasmReady === readyPromise) {
+      wasmReady = null;
+    }
+    return ready;
+  });
+  wasmReady = readyPromise;
+
+  return readyPromise;
 }
 
 export async function runResilienceWasmSimulation(

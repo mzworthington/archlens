@@ -127,7 +127,11 @@ function findRenameRef(base: SystemSchema, originalRef: string): string {
       return candidate;
     }
   }
-  return `${originalRef}-imported-${Date.now().toString(36)}`;
+  let suffix = 3;
+  while (base.nodes.some(n => n.entityRef === `${originalRef}-${suffix}`)) {
+    suffix += 1;
+  }
+  return `${originalRef}-${suffix}`;
 }
 
 function remapDependencyRefs(dep: SystemDependency, refMap: Map<string, string>): SystemDependency {
@@ -148,6 +152,7 @@ export function applyImportMergePlan(
 ): SystemSchema {
   const plan = computeImportMergePlan(base, imported);
   const refMap = new Map<string, string>();
+  const skippedConflictRefs = new Set<string>();
   const resultNodes: SystemNode[] = base.nodes.map(n => ({ ...n }));
 
   for (const conflict of plan.conflicts) {
@@ -173,6 +178,8 @@ export function applyImportMergePlan(
       const newRef = findRenameRef({ ...base, nodes: resultNodes }, conflict.entityRef);
       refMap.set(conflict.entityRef, newRef);
       resultNodes.push({ ...conflict.imported, entityRef: newRef });
+    } else {
+      skippedConflictRefs.add(conflict.entityRef);
     }
   }
 
@@ -180,11 +187,26 @@ export function applyImportMergePlan(
     resultNodes.push({ ...node });
   }
 
+  const resultNodeRefs = new Set(resultNodes.map(n => n.entityRef));
   const existingEdgeKeys = new Set(base.dependencies.map(edgeKey));
   const resultDeps: SystemDependency[] = [...base.dependencies];
 
   for (const dep of plan.additions.dependencies) {
     const remapped = remapDependencyRefs(dep, refMap);
+    if (!existingEdgeKeys.has(edgeKey(remapped))) {
+      resultDeps.push(remapped);
+      existingEdgeKeys.add(edgeKey(remapped));
+    }
+  }
+
+  for (const dep of plan.skippedEdges) {
+    if (skippedConflictRefs.has(dep.from) || skippedConflictRefs.has(dep.to)) {
+      continue;
+    }
+    const remapped = remapDependencyRefs(dep, refMap);
+    if (!resultNodeRefs.has(remapped.from) || !resultNodeRefs.has(remapped.to)) {
+      continue;
+    }
     if (!existingEdgeKeys.has(edgeKey(remapped))) {
       resultDeps.push(remapped);
       existingEdgeKeys.add(edgeKey(remapped));

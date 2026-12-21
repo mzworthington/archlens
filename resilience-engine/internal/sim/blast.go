@@ -28,6 +28,12 @@ type queueItem struct {
 	nodeID   string
 	severity float64
 	hops     int
+	maxHops  int
+}
+
+type nodeVisitState struct {
+	severity float64
+	maxHops  int
 }
 
 func safeguardsFor(
@@ -79,16 +85,18 @@ func ComputeBlastRadius(
 	baseSeverity := resolveFaultSeverity(fault)
 
 	heat[fault.NodeID] = baseSeverity
-	queue := []queueItem{{nodeID: fault.NodeID, severity: baseSeverity, hops: 0}}
-	visited := make(map[string]struct{})
+	queue := []queueItem{{nodeID: fault.NodeID, severity: baseSeverity, hops: 0, maxHops: math.MaxInt}}
+	bestProcessed := make(map[string]nodeVisitState)
 
 	for len(queue) > 0 {
 		current := queue[0]
 		queue = queue[1:]
-		if _, seen := visited[current.nodeID]; seen {
-			continue
+		if prev, seen := bestProcessed[current.nodeID]; seen {
+			if current.severity < prev.severity || (current.severity == prev.severity && current.maxHops <= prev.maxHops) {
+				continue
+			}
 		}
-		visited[current.nodeID] = struct{}{}
+		bestProcessed[current.nodeID] = nodeVisitState{severity: current.severity, maxHops: current.maxHops}
 
 		for _, callerID := range dependents[current.nodeID] {
 			callerSafeguards := safeguardsFor(callerID, options, schema)
@@ -109,11 +117,11 @@ func ComputeBlastRadius(
 				propagated = math.Min(1, propagated*retryAmplifier)
 			}
 
-			maxHops := math.MaxInt
-			if boolVal(callerSafeguards.Bulkhead) {
-				maxHops = bulkheadMaxHops
+			nextMaxHops := current.maxHops
+			if boolVal(callerSafeguards.Bulkhead) && bulkheadMaxHops < nextMaxHops {
+				nextMaxHops = bulkheadMaxHops
 			}
-			if current.hops+1 > maxHops {
+			if current.hops+1 > nextMaxHops {
 				propagationStoppedAt = append(propagationStoppedAt, callerID)
 				continue
 			}
@@ -121,7 +129,12 @@ func ComputeBlastRadius(
 			existing := heat[callerID]
 			merged := math.Min(1, math.Max(existing, propagated))
 			heat[callerID] = merged
-			queue = append(queue, queueItem{nodeID: callerID, severity: merged, hops: current.hops + 1})
+			queue = append(queue, queueItem{
+				nodeID:   callerID,
+				severity: merged,
+				hops:     current.hops + 1,
+				maxHops:  nextMaxHops,
+			})
 		}
 	}
 

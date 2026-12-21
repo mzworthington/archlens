@@ -23,7 +23,10 @@ async function mapPool<T>(
     }
   }
 
-  const workerCount = Math.min(concurrency, items.length);
+  const clampedConcurrency = Number.isFinite(concurrency)
+    ? Math.max(1, Math.floor(concurrency))
+    : 1;
+  const workerCount = Math.min(clampedConcurrency, items.length);
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 }
 

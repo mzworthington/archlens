@@ -204,6 +204,27 @@ describe('parseMermaidToSchema - C4', () => {
       expect.objectContaining({ from: 'user', to: 'api', description: 'Calls' }),
     ]);
   });
+
+  it('supports optional 4th technology argument in Rel and deduplicates nodes by id', () => {
+    const mermaid = `C4Container
+    Container(web, "Web App", "React")
+    Container(web, "Web App Duplicate", "React")
+    Container(api, "API", "Node")
+    Rel(web, api, "Calls", "HTTPS")`;
+
+    const result = parseMermaidToSchema(mermaid, { targetLevel: 'container' });
+
+    expect(result.schema.nodes).toHaveLength(2);
+    expect(result.schema.nodes.find(n => n.entityRef === 'web')?.name).toBe('Web App');
+    expect(result.schema.dependencies).toEqual([
+      expect.objectContaining({
+        from: 'web',
+        to: 'api',
+        type: 'direct-call',
+        description: 'Calls (HTTPS)',
+      }),
+    ]);
+  });
 });
 
 describe('extractMermaidFromMarkdown', () => {

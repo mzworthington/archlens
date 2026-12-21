@@ -11,6 +11,15 @@ function isExpression(value: unknown): value is HclExpression {
 }
 
 export function collectExpressionSources(value: unknown, out: string[]): void {
+  if (typeof value === 'string') {
+    const interpRe = /\$\{([^}]+)\}/g;
+    let match: RegExpExecArray | null;
+    while ((match = interpRe.exec(value)) !== null) {
+      const inner = match[1]?.trim();
+      if (inner) out.push(inner);
+    }
+    return;
+  }
   if (isExpression(value)) {
     if (typeof value.source === 'string' && value.source.length > 0) {
       out.push(value.source);

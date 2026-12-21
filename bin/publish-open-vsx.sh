@@ -57,14 +57,15 @@ npm pkg set version="$version" --prefix app/packages/vscode
 write_output "version=$version"
 write_output "skipped=false"
 
+rm -f app/packages/vscode/*.vsix
 (
   cd app/packages/vscode
   "${vsce[@]}" package --no-dependencies --allow-missing-repository
 )
 
-vsix=$(find app/packages/vscode -name '*.vsix' -print -quit)
-if [[ -z "$vsix" ]]; then
-  echo "No stable VSIX after packaging archlens-vscode-build." >&2
+vsix="app/packages/vscode/archlens-ide-companion-${version}.vsix"
+if [[ ! -f "$vsix" ]]; then
+  echo "No stable VSIX (${vsix}) after packaging archlens-vscode-build." >&2
   exit 1
 fi
 

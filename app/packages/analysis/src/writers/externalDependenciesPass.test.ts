@@ -270,6 +270,31 @@ describe('applyExternalDependenciesPass', () => {
       )
     ).toBeDefined();
   });
+
+  it('preserves metadata.description and metadata.source when rewriting schemas', async () => {
+    const path = `${rootDir}/cli/writers-components.yaml`;
+    const describedSchema: SystemSchema = {
+      ...writersComponents,
+      description: 'Writers component architecture',
+      source: {
+        remoteUrl: 'https://github.com/acme/archlens',
+        defaultBranch: 'main',
+      },
+    };
+    fileSystem.writtenFiles.set(path, serializeSchemaToYaml(describedSchema));
+
+    const result = await applyExternalDependenciesPass(rootDir, fileSystem, logger);
+    expect(result.schemasUpdated).toBeGreaterThan(0);
+
+    const updatedYaml = await fileSystem.readSchema(path);
+    const updated = parseSchemaFromYaml(updatedYaml);
+    expect(updated.description).toBe('Writers component architecture');
+    expect(updated.source).toEqual({
+      remoteUrl: 'https://github.com/acme/archlens',
+      defaultBranch: 'main',
+    });
+    expect(updatedYaml).toContain('description: Writers component architecture');
+  });
 });
 
 describe('listBlueprintSchemaPaths', () => {

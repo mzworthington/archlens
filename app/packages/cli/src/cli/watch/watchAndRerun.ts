@@ -52,53 +52,8 @@ export async function watchAndRerun<TState extends { outputDir: string } = { out
   const watcher = watch(options.scanRoot, ignored);
 
   let stopping = false;
-  let runInFlight = false;
+  let inFlightPromise: Promise<void> | null = null;
   let abortInFlight: AbortController | undefined;
-
-  const stop = (code = 0) => {
-    if (stopping) return;
-    stopping = true;
-    debouncer.cancel();
-    void watcher.close().finally(() => exit(code));
-  };
-
-  const debouncer = createDebouncer(async () => {
-    if (stopping) return;
-
-    if (runInFlight) {
-      abortInFlight?.abort();
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-
-    runInFlight = true;
-    log(pc.cyan('Change detected → re-running analysis…'));
-
-    abortInFlight = new AbortController();
-    const cancellation = {
-      signal: abortInFlight.signal,
-      install: () => () => undefined,
-    };
-
-    try {
-      await executeRun(state, {
-        headlessUi: true,
-        watchMode: true,
-        cancellation,
-        suppressExitOnCancel: true,
-      });
-      if (!stopping) {
-        log(pc.dim('Watching for changes… (Ctrl+C to stop)'));
-      }
-    } catch (error) {
-      if (!isCancellationError(error)) {
-        log(
-          pc.red(`Watch rerun failed: ${error instanceof Error ? error.message : String(error)}`)
-        );
-      }
-    } finally {
-      runInFlight = false;
-    }
-  }, options.debounceMs);
 
   const onSigint = () => {
     if (stopping) {
@@ -107,6 +62,61 @@ export async function watchAndRerun<TState extends { outputDir: string } = { out
     log(pc.yellow('\nStopping watch mode.'));
     stop(0);
   };
+
+  const stop = (code = 0) => {
+    if (stopping) return;
+    stopping = true;
+    process.off('SIGINT', onSigint);
+    debouncer.cancel();
+    abortInFlight?.abort();
+    void watcher.close().finally(() => exit(code));
+  };
+
+  const debouncer = createDebouncer(async () => {
+    if (stopping) return;
+
+    if (inFlightPromise) {
+      abortInFlight?.abort();
+      await inFlightPromise;
+    }
+    if (stopping) return;
+
+    log(pc.cyan('Change detected → re-running analysis…'));
+
+    const controller = new AbortController();
+    abortInFlight = controller;
+    const cancellation = {
+      signal: controller.signal,
+      install: () => () => undefined,
+    };
+
+    const runPromise = (async () => {
+      try {
+        await executeRun(state, {
+          headlessUi: true,
+          watchMode: true,
+          cancellation,
+          suppressExitOnCancel: true,
+        });
+        if (!stopping) {
+          log(pc.dim('Watching for changes… (Ctrl+C to stop)'));
+        }
+      } catch (error) {
+        if (!isCancellationError(error)) {
+          log(
+            pc.red(`Watch rerun failed: ${error instanceof Error ? error.message : String(error)}`)
+          );
+        }
+      } finally {
+        if (inFlightPromise === runPromise) {
+          inFlightPromise = null;
+        }
+      }
+    })();
+
+    inFlightPromise = runPromise;
+    await runPromise;
+  }, options.debounceMs);
 
   process.on('SIGINT', onSigint);
   watcher.on('all', () => debouncer.schedule());
