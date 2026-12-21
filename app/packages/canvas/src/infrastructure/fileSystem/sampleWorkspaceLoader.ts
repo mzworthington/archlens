@@ -5,10 +5,7 @@ import {
   BundledSampleWorkspaceAdapter,
   loadBundledWorkspaceCatalog,
 } from './bundledSampleWorkspace';
-import {
-  createRemoteCatalogWorkspaceAdapter,
-  loadRemoteWorkspaceCatalog,
-} from './remoteCatalogWorkspace';
+import { createRemoteCatalogWorkspaceAdapter } from './remoteCatalogWorkspace';
 
 export type SampleWorkspaceSession = {
   catalog: WorkspaceCatalogEntry[];
@@ -49,10 +46,11 @@ export async function loadSampleWorkspaceSession(): Promise<SampleWorkspaceSessi
   };
 
   try {
-    const catalog = await loadRemoteWorkspaceCatalog(remoteOptions);
+    const workspacePort = createRemoteCatalogWorkspaceAdapter(remoteOptions);
+    const catalog = await workspacePort.loadCatalog();
     return {
       catalog,
-      workspacePort: createRemoteCatalogWorkspaceAdapter(remoteOptions),
+      workspacePort,
       usesRemoteCatalog: true,
     };
   } catch {

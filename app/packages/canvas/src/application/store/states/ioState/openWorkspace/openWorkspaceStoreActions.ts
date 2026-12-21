@@ -6,6 +6,7 @@ import { runRemoteCatalogRefresh } from '../../../../catalog/remoteCatalogRefres
 import { clearSessionLayout } from '../../../sessionLayoutCache';
 import { SANDBOX_LOADING_MESSAGE } from '../../../diagramLoadSession';
 import { beginWorkspaceOpen, isWorkspaceOpenCurrent } from '../../../workspaceOpenSession';
+import type { WorkspacePort } from '../../../../../core';
 import type { BlueprintStoreSet } from '../../../store';
 import type { DiagramState } from '../../diagramState';
 import type { UiState } from '../../uiState';
@@ -145,6 +146,7 @@ export function createOpenWorkspaceStoreActions(set: BlueprintStoreSet, get: IoG
         workspacePort,
       } = get();
       const remotePort = isRemoteCatalogWorkspacePort(workspacePort) ? workspacePort : null;
+      let refreshedPort: WorkspacePort | null = null;
       const result = await runRemoteCatalogRefresh({
         hasPendingChanges,
         confirmed,
@@ -152,8 +154,15 @@ export function createOpenWorkspaceStoreActions(set: BlueprintStoreSet, get: IoG
         clearDrafts: () => workingCopyPort.clearAllDrafts(),
         clearSessionLayout: () => clearSessionLayout(),
         invalidateCache: () => remotePort?.invalidateCache(),
-        loadSession: loadSampleWorkspaceSession,
-        readLoadedRevision: () => remotePort?.getLoadedIdentity()?.revision ?? null,
+        loadSession: async () => {
+          const session = await loadSampleWorkspaceSession();
+          refreshedPort = session.workspacePort;
+          return session;
+        },
+        readLoadedRevision: () =>
+          refreshedPort && isRemoteCatalogWorkspacePort(refreshedPort)
+            ? (refreshedPort.getLoadedIdentity()?.revision ?? null)
+            : null,
         selectEntryPath: selectBundledSampleEntryPath,
         openCatalog: async (session, entryPath) => {
           const {

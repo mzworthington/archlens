@@ -1096,5 +1096,82 @@ dependencies: []
 
       loadSession.mockRestore();
     });
+
+    it('refreshes onto the revision loaded by the new remote session', async () => {
+      const catalog: WorkspaceCatalogEntry[] = [
+        {
+          path: SAMPLES_CONTEXT_PATH,
+          name: 'Samples',
+          level: 'context',
+          entityRef: 'samples',
+          nodeEntityRefs: [],
+        },
+      ];
+      const refreshedYaml = `
+version: ${v3Version}
+level: context
+metadata:
+  entityRef: samples
+  name: E2E Refreshed Probe
+nodes: []
+dependencies: []
+`;
+      let staleRevision: string | null = 'e2e-rev1';
+      const stalePort = {
+        ...mockWorkspacePort,
+        getDirectoryName: () => 'samples',
+        getLoadedIdentity: () =>
+          staleRevision
+            ? {
+                revision: staleRevision,
+                snapshotPrefix: `snapshots/${staleRevision}/`,
+                publishedAt: '2026-08-01T00:00:00.000Z',
+              }
+            : null,
+        invalidateCache: () => {
+          staleRevision = null;
+        },
+        loadCatalog: async () => catalog,
+      };
+      const refreshedPort = {
+        ...mockWorkspacePort,
+        getDirectoryName: () => 'samples',
+        readFile: vi.fn(async () => refreshedYaml),
+        getLoadedIdentity: () => ({
+          revision: 'e2e-rev2',
+          snapshotPrefix: 'snapshots/e2e-rev2/',
+          publishedAt: '2026-08-10T12:00:00.000Z',
+        }),
+        invalidateCache: vi.fn(),
+        loadCatalog: async () => catalog,
+      };
+
+      const loadSession = vi
+        .spyOn(sampleWorkspaceLoader, 'loadSampleWorkspaceSession')
+        .mockResolvedValue({
+          catalog,
+          workspacePort: refreshedPort,
+          usesRemoteCatalog: true,
+        });
+
+      useBlueprintStore.setState({
+        workspacePort: stalePort,
+        sampleWorkspacePort: stalePort,
+        usesRemoteCatalog: true,
+        remoteCatalogRevision: 'e2e-rev1',
+        hasPendingChanges: false,
+        currentFilePath: SAMPLES_CONTEXT_PATH,
+        isSampleWorkspace: true,
+        isWorkspaceOpen: true,
+      });
+
+      const result = await useBlueprintStore.getState().refreshRemoteCatalog(false);
+
+      expect(result).toBe('refreshed');
+      expect(useBlueprintStore.getState().remoteCatalogRevision).toBe('e2e-rev2');
+      expect(useBlueprintStore.getState().schema.name).toBe('E2E Refreshed Probe');
+      expect(useBlueprintStore.getState().notification).toBeNull();
+      loadSession.mockRestore();
+    });
   });
 });
