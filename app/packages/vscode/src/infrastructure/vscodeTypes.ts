@@ -1,4 +1,6 @@
 export interface WebviewPanel<Uri extends FileUri = FileUri> {
+  title: string;
+  iconPath?: Uri | { readonly light: Uri; readonly dark: Uri } | { readonly id: string };
   webview: {
     html: string;
     cspSource?: string;
@@ -46,6 +48,7 @@ export interface VsCodeHostLike<
     fs: {
       stat(uri: Uri): Thenable<{ type: number }>;
       readFile(uri: Uri): Thenable<Uint8Array>;
+      readDirectory(uri: Uri): Thenable<readonly (readonly [string, number])[]>;
       writeFile?(uri: Uri, content: Uint8Array): Thenable<void>;
       delete(uri: Uri): Thenable<void>;
       createDirectory(uri: Uri): Thenable<void>;

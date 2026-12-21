@@ -77,6 +77,7 @@ function editor(input: {
   dirtyBlueprint?: boolean;
   dirtyText?: string;
   diagramName?: string;
+  findFilesDelayMs?: number;
 }) {
   const calls: string[] = [];
   const html: string[] = [];
@@ -88,6 +89,8 @@ function editor(input: {
     onMessage?: (message: unknown) => void;
     onDispose?: () => void;
     disposed?: boolean;
+    title: string;
+    iconPath?: { fsPath: string } | { id: string };
   }[] = [];
   let onSave: ((document: { uri: { fsPath: string }; getText(): string }) => void) | undefined;
   resetDiagramSession();
@@ -113,6 +116,9 @@ function editor(input: {
       findFiles: async pattern => {
         calls.push('findFiles');
         patterns.push(pattern);
+        if (input.findFilesDelayMs) {
+          await new Promise(resolve => setTimeout(resolve, input.findFilesDelayMs));
+        }
         const matched = files.filter(file => matchesBlueprintSearch(file.path, pattern));
         return [...matched, ...(input.leaked ?? [])].map(file => ({
           fsPath: file.path,
@@ -132,6 +138,10 @@ function editor(input: {
           const file = files.find(candidate => candidate.path === uri.fsPath);
           if (!file) throw new Error(`missing ${uri.fsPath}`);
           return new TextEncoder().encode(file.content);
+        },
+        readDirectory: async uri => {
+          calls.push(`readdir:${uri.fsPath}`);
+          return directoryEntries(uri.fsPath, files);
         },
         writeFile: async (uri, content) => {
           calls.push(`blueprint:${uri.fsPath}`);
@@ -216,14 +226,16 @@ function editor(input: {
         calls.push(`text:${column}`);
         calls.push(`show:${document.uri.fsPath}`);
       },
-      createWebviewPanel: (_viewType, _title, column, options) => {
+      createWebviewPanel: (_viewType, title, column, options) => {
         calls.push(`panel:${column}`);
         calls.push(`scripts:${options.enableScripts}`);
         const panel: {
           onMessage?: (message: unknown) => void;
           onDispose?: () => void;
           disposed?: boolean;
-        } = {};
+          title: string;
+          iconPath?: { fsPath: string } | { id: string };
+        } = { title };
         panels.push(panel);
         const assertLive = () => {
           if (panel.disposed) throw new Error('Webview is disposed');
@@ -249,6 +261,18 @@ function editor(input: {
           get webview() {
             assertLive();
             return webview;
+          },
+          get title() {
+            return panel.title;
+          },
+          set title(value: string) {
+            panel.title = value;
+          },
+          get iconPath() {
+            return panel.iconPath;
+          },
+          set iconPath(value: { fsPath: string } | { id: string } | undefined) {
+            panel.iconPath = value;
           },
           onDidDispose: (listener: () => void) => {
             panel.onDispose = listener;
@@ -302,10 +326,35 @@ function editor(input: {
           (message): message is { type: 'show'; yaml: string; hotspots: boolean } =>
             (message as { type?: string }).type === 'show'
         ),
+    panelTitle: () => panels.at(-1)?.title,
+    panelIcon: () => {
+      const icon = panels.at(-1)?.iconPath;
+      if (!icon) return undefined;
+      return 'id' in icon ? icon.id : icon.fsPath;
+    },
     save: (path: string, content: string) => {
       onSave?.({ uri: { fsPath: path }, getText: () => content });
     },
   };
+}
+
+function directoryEntries(
+  directory: string,
+  files: readonly { path: string }[]
+): [string, number][] {
+  const root = directory.replace(/\\/g, '/').replace(/\/+$/, '');
+  const prefix = `${root}/`;
+  const entries = new Map<string, number>();
+  for (const file of files) {
+    const filePath = file.path.replace(/\\/g, '/');
+    if (!filePath.startsWith(prefix)) continue;
+    const rest = filePath.slice(prefix.length);
+    const slash = rest.indexOf('/');
+    if (slash === -1) entries.set(rest, 1);
+    else entries.set(rest.slice(0, slash), 2);
+  }
+  if (entries.size === 0) throw new Error(`missing ${directory}`);
+  return [...entries.entries()];
 }
 
 function matchesBlueprintSearch(
@@ -449,13 +498,66 @@ dependencies: []
     });
     const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
-    const findsBefore = fake.calls.filter(call => call === 'findFiles').length;
+    const readsBefore = fake.calls.filter(
+      call => call === 'read:/repo/.archlens/blueprints/context.yaml'
+    ).length;
 
     onBlueprintDiskChange(() => undefined);
     await openArchitectureMap(host);
 
-    const findsAfter = fake.calls.filter(call => call === 'findFiles').length;
-    expect(findsAfter).toBe(findsBefore + 1);
+    const readsAfter = fake.calls.filter(
+      call => call === 'read:/repo/.archlens/blueprints/context.yaml'
+    ).length;
+    expect(readsAfter).toBeGreaterThan(readsBefore);
+  });
+
+  it('opens the architecture map while workspace search is still running', async () => {
+    const fake = editor({
+      trusted: true,
+      findFilesDelayMs: 1500,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+
+    const started = Date.now();
+    await openArchitectureMap(host);
+
+    expect(Date.now() - started).toBeLessThan(400);
+    expect(fake.html.at(-1)).toContain('Checkout API');
+  });
+
+  it('shows a newly created child diagram while workspace search is still running', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Billing',
+      findFilesDelayMs: 1500,
+      files: [{ path: '/repo/.archlens/blueprints/orders/context.yaml', content: parent }],
+      writeBlueprint: true,
+    });
+    const host = await createEditorHost(fake.api, {
+      fsPath: '/repo/.archlens/blueprints/orders/context.yaml',
+    });
+
+    await openArchitectureMap(host);
+    fake.send({ type: 'ready' });
+    const started = Date.now();
+    await createChild(host);
+
+    expect(Date.now() - started).toBeLessThan(400);
+    expect(fake.lastShow()?.yaml).toContain('name: Billing');
+    expect(
+      fake.files.find(
+        file => file.path === '/repo/.archlens/blueprints/orders/billing/containers.yaml'
+      )?.content
+    ).toContain('name: Billing');
   });
 
   it('opens the diagram beside the blueprint in a trusted folder', async () => {
@@ -467,10 +569,6 @@ dependencies: []
 
     await openArchitectureMap(host);
 
-    expect(fake.calls).toContain('findFiles');
-    expect(fake.patterns).toEqual([
-      { base: '/repo', pattern: '.archlens/blueprints/**/*.{yaml,yml}' },
-    ]);
     expect(fake.calls).toContain('read:/repo/.archlens/blueprints/context.yaml');
     expect(fake.calls.some(call => call.startsWith('text:'))).toBe(false);
     expect(fake.calls).toContain('panel:2');
@@ -572,10 +670,6 @@ dependencies: []
 
     await openArchitectureMap(host);
 
-    expect(fake.patterns).toEqual([
-      { base: folder, pattern: '**/*.{yaml,yml}' },
-      { base: '/repo', pattern: '.archlens/blueprints/**/*.{yaml,yml}' },
-    ]);
     expect(fake.calls).toContain('read:/repo/.archlens/blueprints/context.yaml');
     expect(fake.html[0]).toContain('Checkout API');
   });
@@ -591,9 +685,6 @@ dependencies: []
     await openArchitectureMap(host);
 
     expect(fake.calls).toContain('read:/repo/.archlens/blueprints/context.yaml');
-    expect(fake.patterns).toEqual([
-      { base: '/repo', pattern: '.archlens/blueprints/**/*.{yaml,yml}' },
-    ]);
     expect(fake.html[0]).toContain('Checkout API');
   });
 
@@ -1504,6 +1595,57 @@ dependencies: []
 
     expect(fake.html.at(-1)).toContain('Checkout API');
     expect(fake.html.at(-1)).toContain('data-authoring="on"');
+  });
+
+  it('titles the map with the in-scope system name and system logo', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    fake.api.extensionUri = { fsPath: '/ext', toString: () => '/ext' };
+    const host = await createEditorHost(fake.api);
+
+    await openArchitectureMap(host);
+
+    expect(fake.panelTitle()).toBe('Checkout');
+    expect(fake.panelIcon()).toBe('layers');
+  });
+
+  it('retitles the map with the container name and container logo after drill', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [
+        { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
+        { path: '/repo/.archlens/blueprints/api.yaml', content: container },
+      ],
+    });
+    fake.api.extensionUri = { fsPath: '/ext', toString: () => '/ext' };
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
+
+    await fake.send({ type: 'drill', entityRef: 'checkout/api' });
+
+    expect(fake.panelTitle()).toBe('Checkout API');
+    expect(fake.panelIcon()).toBe('server');
+  });
+
+  it('retitles the map when a diagram edit changes the in-scope name', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    fake.api.extensionUri = { fsPath: '/ext', toString: () => '/ext' };
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+
+    await fake.send({
+      type: 'sync',
+      yaml: checkout.replace('name: Checkout', 'name: Payments'),
+    });
+
+    expect(fake.panelTitle()).toBe('Payments');
+    expect(fake.panelIcon()).toBe('layers');
   });
 
   it('opens the blueprint YAML in the editor when Edit schema is requested', async () => {

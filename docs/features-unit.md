@@ -1584,6 +1584,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should reset focusedCyclePath to null when initSchema is called
 - ✅ does not seed session layout cache before autolayout on load
 - ✅ respects saved YAML coordinates and skips dagre auto-layout
+- ✅ does not rewrite YAML while a node drag is still in progress
 
 ##### validation console logging
 
@@ -4474,7 +4475,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ builds personas, system anchors and third-party externals with synthesized edges
 - ✅ serializes a YAML seed with metadata description
 - ✅ derives names from entityRef when omitted
-- ❌ hydrates the committed ArchLens blueprints context seed
+- ✅ hydrates the committed ArchLens blueprints context seed
 
 ### contextHydration
 
@@ -6049,6 +6050,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ replaces the empty map with the diagram in the same panel slot
 - ✅ focuses a node on the open diagram without reading the blueprints again
 - ✅ reads blueprints again after a yaml file changes on disk
+- ✅ opens the architecture map while workspace search is still running
+- ✅ shows a newly created child diagram while workspace search is still running
 - ✅ opens the diagram beside the blueprint in a trusted folder
 - ✅ opens a new map after the architecture panel is disposed
 - ✅ closes the architecture map without reading a disposed webview

@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { parseSchemaFromYaml, serializeSchemaToYaml, type SystemSchema } from '@archlens/core';
+import {
+  parseSchemaFromYaml,
+  serializeSchemaToYaml,
+  type C4Level,
+  type SystemSchema,
+} from '@archlens/core';
 import {
   blueprintRelativeKey,
   DEFAULT_BLUEPRINTS_FOLDER,
@@ -64,7 +69,10 @@ function publishCanvasScope(path: string, entityRef?: string): void {
 
 export const panelPainters = new Map<number, () => void>();
 
-type MapPanel = Pick<WebviewPanel, 'webview' | 'reveal' | 'dispose' | 'onDidDispose'>;
+type MapPanel = Pick<
+  WebviewPanel,
+  'webview' | 'reveal' | 'dispose' | 'onDidDispose' | 'title' | 'iconPath'
+>;
 
 type ActiveMapPanel = {
   panel: MapPanel;
@@ -194,23 +202,53 @@ export async function listBlueprintFiles<Uri extends FileUri>(
 ): Promise<readonly BlueprintFile[]> {
   const catalogKey = trimTrailingSlashes(folderPath.replaceAll('\\', '/'));
   const cached = blueprintCatalogs.get(catalogKey);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const blueprintsFolder = configuredBlueprintsFolder(api);
-  const uris = await api.workspace.findFiles({
-    base: folderPath,
-    pattern: blueprintSearchPattern(folderPath, blueprintsFolder),
-  });
-  const insideUris = uris.filter(uri => isInsideEditorPath(uri.fsPath, folderPath));
-  const workspaceFiles = await Promise.all(insideUris.map(uri => readFile(api, uri)));
+  const walkRoot = blueprintWalkRoot(folderPath, blueprintsFolder);
+  const yamlPaths = await collectYamlPaths(api, walkRoot);
+  const insidePaths = yamlPaths.filter(filePath => isInsideEditorPath(filePath, folderPath));
+  const workspaceFiles = await Promise.all(
+    insidePaths.map(filePath => readFile(api, api.Uri.file(filePath)))
+  );
   blueprintCatalogs.set(catalogKey, workspaceFiles);
   return workspaceFiles;
 }
 
-function blueprintSearchPattern(folderPath: string, blueprintsFolder: string): string {
+function blueprintWalkRoot(folderPath: string, blueprintsFolder: string): string {
   const normalized = folderPath.replaceAll('\\', '/').replace(/\/+$/, '');
   const folder = blueprintsFolder.replaceAll('\\', '/').replace(/\/+$/, '');
-  if (normalized === folder || normalized.endsWith(`/${folder}`)) return '**/*.{yaml,yml}';
-  return `${blueprintsFolder}/**/*.{yaml,yml}`;
+  if (normalized === folder || normalized.endsWith(`/${folder}`)) return folderPath;
+  return path.join(folderPath, blueprintsFolder);
+}
+
+async function collectYamlPaths<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  directory: string
+): Promise<string[]> {
+  let entries: readonly (readonly [string, number])[];
+  try {
+    entries = await api.workspace.fs.readDirectory(api.Uri.file(directory));
+  } catch {
+    return [];
+  }
+  const yamlPaths: string[] = [];
+  for (const [name, type] of entries) {
+    const childPath = path.join(directory, name);
+    if ((type & api.FileType.Directory) !== 0) {
+      yamlPaths.push(...(await collectYamlPaths(api, childPath)));
+      continue;
+    }
+    if ((type & api.FileType.File) !== 0 && isYamlBlueprint(childPath)) {
+      yamlPaths.push(childPath);
+    }
+  }
+  return yamlPaths;
+}
+
+function isYamlBlueprint(filePath: string): boolean {
+  return filePath.endsWith('.yaml') || filePath.endsWith('.yml');
 }
 
 function configuredMapTheme<Uri extends FileUri>(
@@ -381,6 +419,7 @@ async function paintDiagram<Uri extends FileUri>(
     nextBlueprints?: readonly { name: string; content: string }[],
     focusEntityRef?: string
   ) => {
+    applyMapChrome(panel, readSessionView(shown.session)?.schema);
     if (nextBlueprints) {
       currentBlueprints = [...nextBlueprints];
     }
@@ -511,6 +550,7 @@ async function onPanelMessage<Uri extends FileUri>(
   if (!action) return;
   if (action.type === 'sync') {
     await writeSyncedBlueprint(api, shown, action.yaml);
+    applyMapChrome(panel, readSessionView(shown.session)?.schema);
     return;
   }
   if (action.type === 'saveBlueprint') {
@@ -602,6 +642,30 @@ async function onPanelMessage<Uri extends FileUri>(
   shown.synced = undefined;
   shown.path = decision.diagram.sourcePath;
   paint();
+}
+
+function applyMapChrome(panel: MapPanel, schema: SystemSchema | undefined): void {
+  const name = schema?.name.trim();
+  panel.title = name && name.length > 0 ? name : 'Architecture map';
+  if (!schema) return;
+  panel.iconPath = { id: scopeIconId(schema.level) };
+}
+
+function scopeIconId(level: C4Level): string {
+  switch (level) {
+    case 'context':
+      return 'layers';
+    case 'container':
+      return 'server';
+    case 'component':
+      return 'extensions';
+    case 'code':
+      return 'code';
+    default: {
+      const exhaustive: never = level;
+      return exhaustive;
+    }
+  }
 }
 
 function schemaFrom(content: string): SystemSchema | undefined {

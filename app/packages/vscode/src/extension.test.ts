@@ -117,6 +117,11 @@ vi.mock('vscode', () => {
           readPaths.push(uri.fsPath);
           return new TextEncoder().encode(blueprintYaml);
         },
+        readDirectory: async (uri: { fsPath: string }) => {
+          if (uri.fsPath === '/repo/.archlens/blueprints') return [['orders', 2]];
+          if (uri.fsPath === '/repo/.archlens/blueprints/orders') return [['context.yaml', 1]];
+          throw new Error(`missing ${uri.fsPath}`);
+        },
       },
       openTextDocument: async (uri: { fsPath: string }) => ({
         uri,
