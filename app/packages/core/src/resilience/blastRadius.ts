@@ -33,6 +33,21 @@ function safeguardsFor(
   return resolveNodeResilience(node);
 }
 
+function recordHeatAndHop(
+  heat: Map<EntityRef, number>,
+  heatHops: Map<EntityRef, number>,
+  nodeId: EntityRef,
+  severity: number,
+  hop: number
+): number {
+  const existing = heat.get(nodeId) ?? 0;
+  const merged = Math.min(1, Math.max(existing, severity));
+  heat.set(nodeId, merged);
+  const existingHop = heatHops.get(nodeId);
+  heatHops.set(nodeId, existingHop == null ? hop : Math.min(existingHop, hop));
+  return merged;
+}
+
 /**
  * Propagate failure impact upstream from a faulted dependency to its callers.
  * Heat decays with hop distance; safeguards can absorb or block propagation.
@@ -71,11 +86,7 @@ export function computeBlastRadius(
 
       if (callerSafeguards.circuitBreaker) {
         propagationStoppedAt.push(callerId);
-        const existing = heat.get(callerId) ?? 0;
-        const localSeverity = Math.max(existing, current.severity * HEAT_DECAY);
-        heat.set(callerId, localSeverity);
-        const existingHop = heatHops.get(callerId);
-        heatHops.set(callerId, existingHop == null ? nextHop : Math.min(existingHop, nextHop));
+        recordHeatAndHop(heat, heatHops, callerId, current.severity * HEAT_DECAY, nextHop);
         continue;
       }
 
@@ -89,11 +100,7 @@ export function computeBlastRadius(
         continue;
       }
 
-      const existing = heat.get(callerId) ?? 0;
-      const merged = Math.min(1, Math.max(existing, propagated));
-      heat.set(callerId, merged);
-      const existingHop = heatHops.get(callerId);
-      heatHops.set(callerId, existingHop == null ? nextHop : Math.min(existingHop, nextHop));
+      const merged = recordHeatAndHop(heat, heatHops, callerId, propagated, nextHop);
       queue.push({ nodeId: callerId, severity: merged, hops: nextHop });
     }
   }

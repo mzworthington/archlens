@@ -1,5 +1,5 @@
-import { handleMapAction } from '../../features/editorPreview/mapSession';
-import type { MapSessionHost } from '../../features/editorPreview/mapSession';
+import { handleMapAction } from '../../features/editorPreview/mapSession/handler';
+import type { MapSessionHost } from '../../features/editorPreview/mapSession/ports';
 import { readSessionView, showInSession as showDiagramInSession } from '../diagramSession';
 import type { FileUri, VsCodeHostLike as VsCodeLike, WebviewPanel } from '../vscodeTypes';
 import { listBlueprintFiles } from './catalog';

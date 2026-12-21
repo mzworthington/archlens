@@ -186,3 +186,17 @@ export function resolveRelativeImportPath(
 function optionsHasExtension(segment: string): boolean {
   return /\.[a-z0-9]+$/i.test(segment);
 }
+
+export function resolveRelativeComponentId(
+  fromRelativePath: string,
+  moduleSpecifier: string,
+  defaultExtension: string,
+  stripExtension: RegExp,
+  resolveComponent: (relativePath: string, baseName: string) => ComponentIdentity | null
+): string | null {
+  const targetPath = resolveRelativeImportPath(fromRelativePath, moduleSpecifier, defaultExtension);
+  if (!targetPath) return null;
+  const fileName = targetPath.split('/').pop() ?? '';
+  const baseName = fileName.replace(stripExtension, '');
+  return resolveComponent(targetPath, baseName)?.componentId ?? null;
+}

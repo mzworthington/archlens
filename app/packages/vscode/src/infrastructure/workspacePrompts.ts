@@ -39,16 +39,37 @@ export async function hasGitHistory<Uri extends FileUri>(
   }
 }
 
+export async function ensureParentDirectory<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  filePath: string
+): Promise<void> {
+  const parent = filePath.replace(/[/\\][^/\\]+$/, '');
+  if (!parent || parent === filePath) return;
+  try {
+    const stat = await api.workspace.fs.stat(api.Uri.file(parent));
+    if ((stat.type & api.FileType.Directory) !== 0) return;
+  } catch {
+    await api.workspace.fs.createDirectory(api.Uri.file(parent));
+  }
+}
+
+export async function readOptionalText<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  filePath: string
+): Promise<string | undefined> {
+  try {
+    const bytes = await api.workspace.fs.readFile(api.Uri.file(filePath));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function readGitignore<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   root: string
 ): Promise<string> {
-  try {
-    const bytes = await api.workspace.fs.readFile(api.Uri.file(path.join(root, '.gitignore')));
-    return new TextDecoder().decode(bytes);
-  } catch {
-    return '';
-  }
+  return (await readOptionalText(api, path.join(root, '.gitignore'))) ?? '';
 }
 
 export async function listSourceFiles<Uri extends FileUri>(

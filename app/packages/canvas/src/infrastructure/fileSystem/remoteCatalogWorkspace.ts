@@ -2,13 +2,12 @@ import {
   parseRemoteCatalogLatestPointer,
   parseWorkspaceCatalogJson,
   remoteCatalogLatestManifestKey,
-  TRACELENS_INDEX_PATH,
   type RemoteCatalogLatestPointer,
   type WorkspaceCatalogEntry,
 } from '@archlens/core';
 import { createHttpObjectStorage } from '@archlens/storage/http';
 import type { WorkspacePort } from '../../core';
-import { CATALOG_BLUEPRINT_FETCH_CONCURRENCY, mapPool } from './catalogNetworkFetch';
+import { normalizeCatalogBlueprintPath, readCatalogDirectoryFiles } from './catalogNetworkFetch';
 
 export type RemoteCatalogWorkspaceOptions = {
   baseUrl: string;
@@ -120,14 +119,12 @@ export function createRemoteCatalogWorkspaceAdapter(
   }
 
   async function fetchBlueprintContent(relativePath: string): Promise<string> {
-    const normalized = relativePath.replace(/\\/g, '/').replace(/^\.\//, '');
     const resolved = await resolveCatalog();
-    if (normalized !== TRACELENS_INDEX_PATH) {
-      const allowed = new Set(resolved.catalog.map(entry => entry.path));
-      if (!allowed.has(normalized)) {
-        throw new Error(`Remote catalog does not contain blueprint path: ${normalized}`);
-      }
-    }
+    const normalized = normalizeCatalogBlueprintPath(
+      relativePath,
+      resolved.catalog,
+      p => `Remote catalog does not contain blueprint path: ${p}`
+    );
 
     const storage = createHttpObjectStorage({
       provider: 'http',
@@ -146,17 +143,7 @@ export function createRemoteCatalogWorkspaceAdapter(
     getLoadedIdentity: () => loadedIdentity,
     invalidateCache,
     loadCatalog: async () => (await resolveCatalog()).catalog,
-    readDirectoryFiles: async (): Promise<Array<{ name: string; content: string }>> => {
-      const resolved = await resolveCatalog();
-      const paths = resolved.catalog.map(entry => entry.path);
-      const contents = await mapPool(paths, CATALOG_BLUEPRINT_FETCH_CONCURRENCY, async name =>
-        fetchBlueprintContent(name)
-      );
-      const entries = paths.map((name, index) => ({
-        name,
-        content: contents[index]!,
-      }));
-      return entries.sort((a, b) => a.name.localeCompare(b.name));
-    },
+    readDirectoryFiles: async () =>
+      readCatalogDirectoryFiles((await resolveCatalog()).catalog, fetchBlueprintContent),
   };
 }

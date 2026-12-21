@@ -1,6 +1,10 @@
-import type { ParsedSourceFile } from '../types';
 import { type SystemNode, slugify } from '@archlens/core';
-import type { LanguageAnalyzer, ContainerInfo } from './languageAnalyzer';
+import type { ParsedSourceFile } from '../types';
+import {
+  createDomainServiceNode,
+  type ContainerInfo,
+  type LanguageAnalyzer,
+} from './languageAnalyzer';
 
 export class GoAnalyzer implements LanguageAnalyzer {
   supports(fileExt: string): boolean {
@@ -8,16 +12,7 @@ export class GoAnalyzer implements LanguageAnalyzer {
   }
 
   createNode(sourceFile: ParsedSourceFile, cleanFileId: string, isTestFile: boolean): SystemNode {
-    return {
-      entityRef: cleanFileId,
-      type: 'background-worker',
-      name: `${sourceFile.baseName} Service`,
-      isTest: isTestFile,
-      properties: {
-        filepath: sourceFile.relativePath,
-        technology: 'Go Domain Service',
-      },
-    };
+    return createDomainServiceNode(sourceFile, cleanFileId, isTestFile, 'Go', false);
   }
 
   getContainerInfo(

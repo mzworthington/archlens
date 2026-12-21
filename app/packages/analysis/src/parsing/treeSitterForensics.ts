@@ -1,24 +1,28 @@
-import Parser from 'web-tree-sitter';
+import type Parser from 'web-tree-sitter';
 import {
   FUNCTION_ROOT_TYPES,
   type CyclomaticAstNode,
   type CyclomaticLanguage,
 } from '@archlens/core/forensics';
 
-export function collectCyclomaticAstNodes(root: Parser.SyntaxNode): CyclomaticAstNode[] {
+function walkCyclomaticNodes(
+  root: Parser.SyntaxNode,
+  shouldStop?: (node: Parser.SyntaxNode) => boolean
+): CyclomaticAstNode[] {
   const nodes: CyclomaticAstNode[] = [];
 
   const walk = (node: Parser.SyntaxNode) => {
+    if (shouldStop?.(node)) return;
+
     let operatorText: string | undefined;
     if (node.type === 'binary_expression') {
-      const operator = node.childForFieldName('operator');
-      operatorText = operator?.text;
+      operatorText = node.childForFieldName('operator')?.text;
     }
-
     nodes.push({ type: node.type, operatorText });
 
     for (let i = 0; i < node.childCount; i++) {
-      walk(node.child(i)!);
+      const child = node.child(i);
+      if (child) walk(child);
     }
   };
 
@@ -26,30 +30,8 @@ export function collectCyclomaticAstNodes(root: Parser.SyntaxNode): CyclomaticAs
   return nodes;
 }
 
-function collectFunctionBodyNodes(
-  fnNode: Parser.SyntaxNode,
-  language: CyclomaticLanguage
-): CyclomaticAstNode[] {
-  const roots = FUNCTION_ROOT_TYPES[language];
-  const nodes: CyclomaticAstNode[] = [];
-
-  const walk = (node: Parser.SyntaxNode) => {
-    if (node !== fnNode && roots.has(node.type)) return;
-
-    let operatorText: string | undefined;
-    if (node.type === 'binary_expression') {
-      const operator = node.childForFieldName('operator');
-      operatorText = operator?.text;
-    }
-    nodes.push({ type: node.type, operatorText });
-
-    for (let i = 0; i < node.childCount; i++) {
-      walk(node.child(i)!);
-    }
-  };
-
-  walk(fnNode);
-  return nodes;
+export function collectCyclomaticAstNodes(root: Parser.SyntaxNode): CyclomaticAstNode[] {
+  return walkCyclomaticNodes(root);
 }
 
 export function collectFunctionComplexitySlices(
@@ -61,10 +43,11 @@ export function collectFunctionComplexitySlices(
 
   const walk = (node: Parser.SyntaxNode) => {
     if (roots.has(node.type)) {
-      slices.push(collectFunctionBodyNodes(node, language));
+      slices.push(walkCyclomaticNodes(node, child => child !== node && roots.has(child.type)));
     }
     for (let i = 0; i < node.childCount; i++) {
-      walk(node.child(i)!);
+      const child = node.child(i);
+      if (child) walk(child);
     }
   };
 
@@ -120,38 +103,29 @@ export function extractRelativeImportsFromTree(ext: string, root: Parser.SyntaxN
           if (isRelativeSpecifier(spec)) imports.add(spec);
         }
       }
-    }
-
-    if (ext === '.py') {
+    } else if (ext === '.py') {
       if (node.type === 'import_from_statement') {
         const sourceNode =
           node.childForFieldName('module_name') ?? node.descendantsOfType('dotted_name')[0];
         if (sourceNode && isRelativeSpecifier(sourceNode.text)) imports.add(sourceNode.text);
-      }
-      if (node.type === 'import_statement') {
+      } else if (node.type === 'import_statement') {
         for (const n of node.descendantsOfType('dotted_name')) {
           if (isRelativeSpecifier(n.text)) imports.add(n.text);
         }
       }
-    }
-
-    if (ext === '.cs') {
+    } else if (ext === '.cs') {
       if (node.type === 'using_directive') {
         const nameNode =
           node.childForFieldName('name') ??
           node.descendantsOfType(['qualified_name', 'identifier'])[0];
         if (nameNode && isRelativeSpecifier(nameNode.text)) imports.add(nameNode.text);
       }
-    }
-
-    if (ext === '.java' || ext === '.kt' || ext === '.kts') {
+    } else if (ext === '.java' || ext === '.kt' || ext === '.kts') {
       if (node.type === 'import_declaration' || node.type === 'import_header') {
         const nameNode = node.descendantsOfType(['scoped_identifier', 'identifier'])[0];
         if (nameNode && isRelativeSpecifier(nameNode.text)) imports.add(nameNode.text);
       }
-    }
-
-    if (ext === '.go') {
+    } else if (ext === '.go') {
       if (node.type === 'import_spec') {
         const pathNode =
           node.childForFieldName('path') ?? node.descendantsOfType('interpreted_string_literal')[0];
@@ -160,15 +134,14 @@ export function extractRelativeImportsFromTree(ext: string, root: Parser.SyntaxN
           if (isRelativeSpecifier(spec)) imports.add(spec);
         }
       }
-    }
-
-    if (ext === '.rs') {
+    } else if (ext === '.rs') {
       const spec = extractRustRelativeSpecifier(node);
       if (spec) imports.add(spec);
     }
 
     for (let i = 0; i < node.childCount; i++) {
-      walk(node.child(i)!);
+      const child = node.child(i);
+      if (child) walk(child);
     }
   };
 

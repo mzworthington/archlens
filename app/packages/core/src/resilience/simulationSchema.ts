@@ -1,5 +1,5 @@
 import type { EntityRef, SystemSchema } from '../models/schema';
-import { expandEndpoints } from './graph';
+import { buildDependents } from './graph';
 import { expandSimulationSchemaThroughProxies } from './simulationProxyExpansion';
 import { positionExternalNodes } from '../rules/externalNodeLayout';
 import {
@@ -35,32 +35,15 @@ export function collectSimulationNeighborRefs(
   return refs;
 }
 
-/** Map dependency target → callers, including unresolved diagram endpoints. */
-function buildSimulationDependents(schema: SystemSchema): Map<EntityRef, EntityRef[]> {
-  const dependents = new Map<EntityRef, EntityRef[]>();
-
-  for (const dep of schema.dependencies ?? []) {
-    const sources = expandEndpoints(dep.from, schema);
-    const targets = expandEndpoints(dep.to, schema);
-
-    for (const target of targets) {
-      for (const source of sources) {
-        const list = dependents.get(target);
-        if (list) list.push(source);
-        else dependents.set(target, [source]);
-      }
-    }
-  }
-
-  return dependents;
-}
-
 /** All upstream callers reachable from fault targets (matches blast-radius propagation). */
 export function collectSimulationUpstreamRefs(
   schema: SystemSchema,
   faultTargets: EntityRef[]
 ): Set<EntityRef> {
-  const dependents = buildSimulationDependents(schema);
+  const dependents = buildDependents(schema, {
+    filterAvailability: false,
+    requireKnownNodes: false,
+  });
   const scope = new Set<EntityRef>();
 
   const queue = [...faultTargets];
@@ -266,16 +249,7 @@ export function materializeUnresolvedSimulationEndpoints(
   }
 
   const index = buildWorkspaceEntityIndex(loadedSystems);
-  const onDiagram = new Set(activeSchema.nodes.map(node => node.entityRef));
-  const toMaterialize: WorkspaceEntity[] = [];
-
-  for (const ref of unresolvedRefs) {
-    if (onDiagram.has(ref)) continue;
-    const entity = index.byRef.get(ref);
-    if (entity) toMaterialize.push(entity);
-  }
-
-  const materialized = toMaterialize.sort((a, b) => a.entityRef.localeCompare(b.entityRef));
+  const materialized = collectMissingWorkspaceEntities(activeSchema, unresolvedRefs, index);
   const enriched = enrichSchemaWithEntities(activeSchema, materialized);
 
   return {

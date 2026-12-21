@@ -1,3 +1,4 @@
+import { TRACELENS_INDEX_PATH, type WorkspaceCatalogEntry } from '@archlens/core';
 import { HTTP_TRANSIENT_FETCH_ATTEMPTS, httpTransientBackoffMs } from '@archlens/storage/http';
 
 export const CATALOG_BLUEPRINT_FETCH_CONCURRENCY = 24;
@@ -70,4 +71,27 @@ export async function mapPool<T, R>(
   const workerCount = Math.min(concurrency, items.length);
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
   return results;
+}
+
+export function normalizeCatalogBlueprintPath(
+  relativePath: string,
+  catalog: readonly WorkspaceCatalogEntry[],
+  missingMessage: (normalizedPath: string) => string
+): string {
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\.\//, '');
+  if (normalized !== TRACELENS_INDEX_PATH && !catalog.some(entry => entry.path === normalized)) {
+    throw new Error(missingMessage(normalized));
+  }
+  return normalized;
+}
+
+export async function readCatalogDirectoryFiles(
+  catalog: readonly WorkspaceCatalogEntry[],
+  fetchContent: (path: string) => Promise<string>
+): Promise<Array<{ name: string; content: string }>> {
+  const paths = catalog.map(entry => entry.path);
+  const contents = await mapPool(paths, CATALOG_BLUEPRINT_FETCH_CONCURRENCY, fetchContent);
+  return paths
+    .map((name, index) => ({ name, content: contents[index]! }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

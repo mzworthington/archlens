@@ -1,1 +1,0 @@
-export { deleteBlueprint } from './handler';

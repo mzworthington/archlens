@@ -1,5 +1,5 @@
 import { load as parseYaml } from 'js-yaml';
-import type { InfraEdge, InfraIR, InfraNode } from '../infra/infraIr';
+import { createEdgeAdder, type InfraEdge, type InfraIR, type InfraNode } from '../infra/infraIr';
 import { buildYamlEdges, pushNode, yamlResourcesToNodes } from './resourceMap';
 import {
   pulumiTypeToProviderType,
@@ -50,88 +50,98 @@ export function yamlDocumentToInfraIR(
   return { nodes, edges, warnings };
 }
 
-function splitDeclarationRegions(
-  source: string
-): Array<{ varName: string; start: number; end: number }> {
-  const declRe = /(?:const|let)\s+(\w+)\s*=\s*new\s+[\w.]+\(\s*["'][^"']+["']/g;
-  const regions: Array<{ varName: string; start: number; end: number }> = [];
-  let match: RegExpExecArray | null;
-  const starts: Array<{ varName: string; start: number }> = [];
-
-  while ((match = declRe.exec(source)) !== null) {
-    if (match[1]) starts.push({ varName: match[1], start: match.index });
-  }
-
-  for (let i = 0; i < starts.length; i++) {
-    const current = starts[i];
-    const next = starts[i + 1];
-    regions.push({
-      varName: current.varName,
-      start: current.start,
-      end: next ? next.start : source.length,
-    });
-  }
-
-  return regions;
+interface DeclarationRegion {
+  varName: string;
+  start: number;
+  end: number;
 }
 
-export function typescriptSourceToInfraIR(source: string, fileLabel: string): InfraIR {
-  const nodes: InfraNode[] = [];
-  const seen = new Map<string, string>();
-  const varToAddress = new Map<string, string>();
-  const warnings: string[] = [];
+function toDeclarationRegions(
+  starts: Array<{ varName: string; index: number }>,
+  sourceLength: number
+): DeclarationRegion[] {
+  return starts.map((current, i) => ({
+    varName: current.varName,
+    start: current.index,
+    end: starts[i + 1]?.index ?? sourceLength,
+  }));
+}
 
-  const declRe = /(?:const|let)\s+(\w+)\s*=\s*new\s+([\w.]+)\(\s*["']([^"']+)["']/g;
-  let match: RegExpExecArray | null;
-  while ((match = declRe.exec(source)) !== null) {
-    const varName = match[1];
-    const qualified = match[2];
-    const logicalName = match[3];
-    if (!varName || !qualified || !logicalName) continue;
+function registerImperativeResource(
+  nodes: InfraNode[],
+  seen: Map<string, string>,
+  varToAddress: Map<string, string>,
+  fileLabel: string,
+  varName: string,
+  pulumiType: string,
+  logicalName: string
+): void {
+  const address = `${pulumiType}.${logicalName}`;
+  pushNode(nodes, seen, fileLabel, {
+    address,
+    kind: 'resource',
+    providerType: pulumiTypeToProviderType(pulumiType),
+    name: logicalName,
+    hasExpansion: false,
+    body: {},
+  });
+  varToAddress.set(varName, address);
+}
 
-    const pulumiType = tsQualifiedNameToPulumiType(qualified);
-    const address = `${pulumiType}.${logicalName}`;
-    const providerType = pulumiTypeToProviderType(pulumiType);
-
-    pushNode(nodes, seen, fileLabel, {
-      address,
-      kind: 'resource',
-      providerType,
-      name: logicalName,
-      hasExpansion: false,
-      body: {},
-    });
-    varToAddress.set(varName, address);
-  }
-
-  const edges: InfraEdge[] = [];
-  const edgeKeys = new Set<string>();
-  const addressSet = new Set(nodes.map(n => n.address));
-
-  const addEdge = (from: string, to: string, via: string) => {
-    if (from === to) return;
-    if (!addressSet.has(to)) return;
-    const key = `${from}->${to}`;
-    if (edgeKeys.has(key)) return;
-    edgeKeys.add(key);
-    edges.push({ from, to, via });
-  };
-
-  const regions = splitDeclarationRegions(source);
+function buildVarRefEdges(
+  source: string,
+  nodes: InfraNode[],
+  regions: DeclarationRegion[],
+  varToAddress: Map<string, string>
+): InfraEdge[] {
+  const { edges, addEdge } = createEdgeAdder(nodes);
   for (const region of regions) {
     const fromAddress = varToAddress.get(region.varName);
     if (!fromAddress) continue;
     const chunk = source.slice(region.start, region.end);
     for (const [toVar, toAddress] of varToAddress) {
       if (toVar === region.varName) continue;
-      const refRe = new RegExp(`\\b${toVar}(?:\\.[\\w]+)?\\b`);
-      if (refRe.test(chunk)) {
+      if (new RegExp(`\\b${toVar}(?:\\.[\\w]+)?\\b`).test(chunk)) {
         addEdge(fromAddress, toAddress, toVar);
       }
     }
   }
+  return edges;
+}
 
-  return { nodes, edges, warnings };
+function splitDeclarationRegions(source: string): DeclarationRegion[] {
+  const declRe = /(?:const|let)\s+(\w+)\s*=\s*new\s+[\w.]+\(\s*["'][^"']+["']/g;
+  const starts: Array<{ varName: string; index: number }> = [];
+  let match: RegExpExecArray | null;
+  while ((match = declRe.exec(source)) !== null) {
+    if (match[1]) starts.push({ varName: match[1], index: match.index });
+  }
+  return toDeclarationRegions(starts, source.length);
+}
+
+export function typescriptSourceToInfraIR(source: string, fileLabel: string): InfraIR {
+  const nodes: InfraNode[] = [];
+  const seen = new Map<string, string>();
+  const varToAddress = new Map<string, string>();
+
+  const declRe = /(?:const|let)\s+(\w+)\s*=\s*new\s+([\w.]+)\(\s*["']([^"']+)["']/g;
+  let match: RegExpExecArray | null;
+  while ((match = declRe.exec(source)) !== null) {
+    const [, varName, qualified, logicalName] = match;
+    if (!varName || !qualified || !logicalName) continue;
+    registerImperativeResource(
+      nodes,
+      seen,
+      varToAddress,
+      fileLabel,
+      varName,
+      tsQualifiedNameToPulumiType(qualified),
+      logicalName
+    );
+  }
+
+  const edges = buildVarRefEdges(source, nodes, splitDeclarationRegions(source), varToAddress);
+  return { nodes, edges, warnings: [] };
 }
 
 function isIdentChar(char: string): boolean {
@@ -286,70 +296,32 @@ function findPythonResourceDeclarations(source: string): PythonResourceDeclarati
   return matches;
 }
 
-function splitPythonDeclarationRegions(
-  source: string
-): Array<{ varName: string; start: number; end: number }> {
-  const decls = findPythonResourceDeclarations(source);
-  return decls.map((decl, index) => ({
-    varName: decl.varName,
-    start: decl.index,
-    end: decls[index + 1]?.index ?? source.length,
-  }));
-}
-
 export function pythonSourceToInfraIR(source: string, fileLabel: string): InfraIR {
   const nodes: InfraNode[] = [];
   const seen = new Map<string, string>();
   const varToAddress = new Map<string, string>();
-  const warnings: string[] = [];
   const importMap = buildPythonImportMap(source);
+  const decls = findPythonResourceDeclarations(source);
 
-  for (const decl of findPythonResourceDeclarations(source)) {
-    const { varName, constructor, logicalName } = decl;
-
+  for (const { varName, constructor, logicalName } of decls) {
     const pulumiType = resolvePythonConstructor(constructor, importMap);
     if (!pulumiType.includes(':')) continue;
-
-    const address = `${pulumiType}.${logicalName}`;
-    const providerType = pulumiTypeToProviderType(pulumiType);
-
-    pushNode(nodes, seen, fileLabel, {
-      address,
-      kind: 'resource',
-      providerType,
-      name: logicalName,
-      hasExpansion: false,
-      body: {},
-    });
-    varToAddress.set(varName, address);
+    registerImperativeResource(
+      nodes,
+      seen,
+      varToAddress,
+      fileLabel,
+      varName,
+      pulumiType,
+      logicalName
+    );
   }
 
-  const edges: InfraEdge[] = [];
-  const edgeKeys = new Set<string>();
-  const addressSet = new Set(nodes.map(n => n.address));
-
-  const addEdge = (from: string, to: string, via: string) => {
-    if (from === to) return;
-    if (!addressSet.has(to)) return;
-    const key = `${from}->${to}`;
-    if (edgeKeys.has(key)) return;
-    edgeKeys.add(key);
-    edges.push({ from, to, via });
-  };
-
-  const regions = splitPythonDeclarationRegions(source);
-  for (const region of regions) {
-    const fromAddress = varToAddress.get(region.varName);
-    if (!fromAddress) continue;
-    const chunk = source.slice(region.start, region.end);
-    for (const [toVar, toAddress] of varToAddress) {
-      if (toVar === region.varName) continue;
-      const refRe = new RegExp(`\\b${toVar}(?:\\.[\\w]+)?\\b`);
-      if (refRe.test(chunk)) {
-        addEdge(fromAddress, toAddress, toVar);
-      }
-    }
-  }
-
-  return { nodes, edges, warnings };
+  const edges = buildVarRefEdges(
+    source,
+    nodes,
+    toDeclarationRegions(decls, source.length),
+    varToAddress
+  );
+  return { nodes, edges, warnings: [] };
 }

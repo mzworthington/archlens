@@ -7,7 +7,8 @@ import {
   type S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import type { S3CompatibleStorageConfig } from '../config/objectStorageConfig';
-import { joinObjectKey, normalizeObjectKeyPrefix } from '../lib/objectKey';
+import { defaultSleep } from '../lib/httpTransientRetry';
+import { joinObjectKey, normalizeObjectKeyPrefix, stripObjectKeyPrefix } from '../lib/objectKey';
 import { toBodyBytes } from '../lib/toBodyBytes';
 import { isTransientObjectStorageError } from '../lib/transientObjectStorageError';
 import type {
@@ -15,12 +16,12 @@ import type {
   ObjectStoragePort,
   ObjectStoragePutRequest,
 } from '../ports/objectStoragePort';
-import { ObjectStoragePreconditionFailedError } from '../ports/objectStoragePort';
-
-function normalizeEtag(etag: string | undefined): string | undefined {
-  if (!etag) return undefined;
-  return etag.replaceAll('"', '');
-}
+import {
+  buildBaseObjectReaders,
+  concatByteChunks,
+  normalizeEtag,
+  withPreconditionCheck,
+} from './adapterHelpers';
 
 async function streamToBytes(body: unknown): Promise<Uint8Array> {
   if (!body) return new Uint8Array();
@@ -36,14 +37,7 @@ async function streamToBytes(body: unknown): Promise<Uint8Array> {
   for await (const chunk of body as AsyncIterable<Uint8Array>) {
     chunks.push(chunk);
   }
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return merged;
+  return concatByteChunks(chunks);
 }
 
 /**
@@ -55,20 +49,6 @@ async function streamToBytes(body: unknown): Promise<Uint8Array> {
  * backoff. Caps near ~30s of sleep across a single send.
  */
 const R2_TRANSIENT_SEND_ATTEMPTS = 8;
-
-function isPreconditionFailed(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const record = error as { name?: string; $metadata?: { httpStatusCode?: number } };
-  return (
-    record.name === 'PreconditionFailed' ||
-    record.name === '412' ||
-    record.$metadata?.httpStatusCode === 412
-  );
-}
-
-async function sleep(ms: number): Promise<void> {
-  await new Promise(resolve => setTimeout(resolve, ms));
-}
 
 /** Exposed for unit tests. */
 export function r2TransientBackoffMs(failedAttempts: number): number {
@@ -126,40 +106,29 @@ export function createS3ObjectStorage(
         withR2TransientRetry(
           () => rawSend(command, options),
           R2_TRANSIENT_SEND_ATTEMPTS,
-          deps.sleep ?? sleep
+          deps.sleep ?? defaultSleep
         )) as S3Client['send'])
     : rawSend;
   const prefix = normalizeObjectKeyPrefix(config.keyPrefix);
-
   const resolveKey = (key: string): string => joinObjectKey(prefix, key);
 
-  const stripPrefix = (fullKey: string): string => {
-    if (!prefix) return fullKey;
-    const withSlash = `${prefix}/`;
-    return fullKey.startsWith(withSlash) ? fullKey.slice(withSlash.length) : fullKey;
+  const getObjectWithMeta = async (key: string): Promise<ObjectStorageObjectMeta> => {
+    const response = await send(
+      new GetObjectCommand({
+        Bucket: config.bucket,
+        Key: resolveKey(key),
+      })
+    );
+    return {
+      body: await streamToBytes(response.Body),
+      etag: normalizeEtag(response.ETag),
+    };
   };
 
   return {
     provider: config.provider,
-    async getObject(key: string): Promise<Uint8Array> {
-      return (await this.getObjectWithMeta(key)).body;
-    },
-    async getObjectText(key: string): Promise<string> {
-      const bytes = await this.getObject(key);
-      return new TextDecoder().decode(bytes);
-    },
-    async getObjectWithMeta(key: string): Promise<ObjectStorageObjectMeta> {
-      const response = await send(
-        new GetObjectCommand({
-          Bucket: config.bucket,
-          Key: resolveKey(key),
-        })
-      );
-      return {
-        body: await streamToBytes(response.Body),
-        etag: normalizeEtag(response.ETag),
-      };
-    },
+    ...buildBaseObjectReaders(getObjectWithMeta),
+    getObjectWithMeta,
     async listObjectKeys(listPrefix: string): Promise<string[]> {
       const fullPrefix = resolveKey(listPrefix);
       const keys: string[] = [];
@@ -173,14 +142,14 @@ export function createS3ObjectStorage(
           })
         );
         for (const item of response.Contents ?? []) {
-          if (item.Key) keys.push(stripPrefix(item.Key));
+          if (item.Key) keys.push(stripObjectKeyPrefix(prefix, item.Key));
         }
         continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
       } while (continuationToken);
       return keys.sort((a, b) => a.localeCompare(b));
     },
     async putObject(request: ObjectStoragePutRequest): Promise<void> {
-      try {
+      await withPreconditionCheck(request.key, async () => {
         await send(
           new PutObjectCommand({
             Bucket: config.bucket,
@@ -192,12 +161,7 @@ export function createS3ObjectStorage(
             ...(request.ifNoneMatch ? { IfNoneMatch: request.ifNoneMatch } : {}),
           })
         );
-      } catch (error) {
-        if (isPreconditionFailed(error)) {
-          throw new ObjectStoragePreconditionFailedError(request.key);
-        }
-        throw error;
-      }
+      });
     },
     async deleteObject(key: string): Promise<void> {
       await send(

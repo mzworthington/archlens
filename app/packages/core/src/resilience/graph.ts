@@ -35,23 +35,32 @@ export function expandEndpoints(ref: EntityRef, schema: GraphKernel): EntityRef[
   return children.length > 0 ? children : [ref];
 }
 
+export interface BuildDependentsOptions {
+  filterAvailability?: boolean;
+  requireKnownNodes?: boolean;
+}
+
 /**
  * Map dependency target → callers (upstream), expanding group boundaries on edges.
- * Skips non-runtime edges (e.g. `provisions`) so IaC declarations are not blast-radius callers.
+ * Skips non-runtime edges (e.g. `provisions`) by default so IaC declarations are not blast-radius callers.
  */
-export function buildDependents(schema: GraphKernel): Map<EntityRef, EntityRef[]> {
-  const nodeIds = new Set(schema.nodes.map(n => n.entityRef));
+export function buildDependents(
+  schema: GraphKernel,
+  options: BuildDependentsOptions = {}
+): Map<EntityRef, EntityRef[]> {
+  const { filterAvailability = true, requireKnownNodes = true } = options;
+  const nodeIds = requireKnownNodes ? new Set(schema.nodes.map(n => n.entityRef)) : null;
   const dependents = new Map<EntityRef, EntityRef[]>();
 
   for (const dep of schema.dependencies) {
-    if (!isAvailabilityPropagatingDependency(dep.type)) continue;
+    if (filterAvailability && !isAvailabilityPropagatingDependency(dep.type)) continue;
     const sources = expandEndpoints(dep.from, schema);
     const targets = expandEndpoints(dep.to, schema);
 
     for (const target of targets) {
-      if (!nodeIds.has(target)) continue;
+      if (nodeIds && !nodeIds.has(target)) continue;
       for (const source of sources) {
-        if (!nodeIds.has(source)) continue;
+        if (nodeIds && !nodeIds.has(source)) continue;
         const list = dependents.get(target);
         if (list) list.push(source);
         else dependents.set(target, [source]);
@@ -64,9 +73,7 @@ export function buildDependents(schema: GraphKernel): Map<EntityRef, EntityRef[]
 
 /** When faulting a group, apply the fault to each child service (matches Go engine). */
 export function resolveFaultTargets(nodeId: EntityRef, schema: GraphKernel): EntityRef[] {
-  if (!isGroup(schema, nodeId)) return [nodeId];
-  const children = childrenOfGroup(nodeId, schema);
-  return children.length > 0 ? children : [nodeId];
+  return expandEndpoints(nodeId, schema);
 }
 
 /** True when the schema has group nodes used in dependency expansion. */
@@ -74,8 +81,29 @@ export function schemaHasGroupNodes(schema: GraphKernel): boolean {
   return schema.nodes.some(n => n.type === 'group');
 }
 
-function dependencyMatchesType(type: DependencyType, depType: DependencyType): boolean {
-  return type === depType;
+function collectAsyncEndpoints(
+  schema: GraphKernel,
+  endpointId: EntityRef,
+  matchSide: 'from' | 'to',
+  depType: DependencyType
+): EntityRef[] {
+  if (!isAsyncStreamDependency(depType)) return [];
+
+  const nodeIds = new Set(schema.nodes.map(n => n.entityRef));
+  const collected = new Set<EntityRef>();
+
+  for (const dep of schema.dependencies) {
+    if (dep.type !== depType) continue;
+    const matchEndpoints = expandEndpoints(matchSide === 'to' ? dep.to : dep.from, schema);
+    if (!matchEndpoints.includes(endpointId)) continue;
+
+    const otherEndpoints = expandEndpoints(matchSide === 'to' ? dep.from : dep.to, schema);
+    for (const other of otherEndpoints) {
+      if (nodeIds.has(other)) collected.add(other);
+    }
+  }
+
+  return [...collected];
 }
 
 /**
@@ -86,22 +114,7 @@ export function pubSubPeersOnBroker(
   brokerId: EntityRef,
   depType: DependencyType = 'publish-subscribe'
 ): EntityRef[] {
-  if (!isAsyncStreamDependency(depType)) return [];
-
-  const nodeIds = new Set(schema.nodes.map(n => n.entityRef));
-  const peers = new Set<EntityRef>();
-
-  for (const dep of schema.dependencies) {
-    if (!dependencyMatchesType(depType, dep.type)) continue;
-    const targets = expandEndpoints(dep.to, schema);
-    if (!targets.includes(brokerId)) continue;
-
-    for (const source of expandEndpoints(dep.from, schema)) {
-      if (nodeIds.has(source)) peers.add(source);
-    }
-  }
-
-  return [...peers];
+  return collectAsyncEndpoints(schema, brokerId, 'to', depType);
 }
 
 /** Brokers targeted by publish-subscribe edges where `publisherId` is the `from` endpoint. */
@@ -110,22 +123,7 @@ export function pubSubBrokersForPublisher(
   publisherId: EntityRef,
   depType: DependencyType = 'publish-subscribe'
 ): EntityRef[] {
-  if (!isAsyncStreamDependency(depType)) return [];
-
-  const nodeIds = new Set(schema.nodes.map(n => n.entityRef));
-  const brokers = new Set<EntityRef>();
-
-  for (const dep of schema.dependencies) {
-    if (!dependencyMatchesType(depType, dep.type)) continue;
-    const sources = expandEndpoints(dep.from, schema);
-    if (!sources.includes(publisherId)) continue;
-
-    for (const target of expandEndpoints(dep.to, schema)) {
-      if (nodeIds.has(target)) brokers.add(target);
-    }
-  }
-
-  return [...brokers];
+  return collectAsyncEndpoints(schema, publisherId, 'from', depType);
 }
 
 /** Brokers that `nodeId` attaches to as `to` on publish-subscribe edges (faulted broker role). */
@@ -135,20 +133,12 @@ export function pubSubBrokersAttachedToNode(
   depType: DependencyType = 'publish-subscribe'
 ): EntityRef[] {
   if (!isAsyncStreamDependency(depType)) return [];
+  if (!schema.nodes.some(n => n.entityRef === nodeId)) return [];
 
-  const nodeIds = new Set(schema.nodes.map(n => n.entityRef));
-  if (!nodeIds.has(nodeId)) return [];
-
-  const brokers = new Set<EntityRef>();
-
-  for (const dep of schema.dependencies) {
-    if (!dependencyMatchesType(depType, dep.type)) continue;
-    const targets = expandEndpoints(dep.to, schema);
-    if (!targets.includes(nodeId)) continue;
-    brokers.add(nodeId);
-  }
-
-  return [...brokers];
+  const attached = schema.dependencies.some(
+    dep => dep.type === depType && expandEndpoints(dep.to, schema).includes(nodeId)
+  );
+  return attached ? [nodeId] : [];
 }
 
 /**

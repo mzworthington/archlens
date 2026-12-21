@@ -1,4 +1,10 @@
-import { pushNode, type InfraEdge, type InfraIR, type InfraNode } from '../infra/infraIr';
+import {
+  createEdgeAdder,
+  pushNode,
+  type InfraEdge,
+  type InfraIR,
+  type InfraNode,
+} from '../infra/infraIr';
 import { collectExpressionSources, extractAddressesFromExpression } from './expressions';
 import { detectFormat, parseDocument } from './format';
 import type { TerraformFormat } from './types';
@@ -14,47 +20,39 @@ function hasExpansionMeta(body: Record<string, unknown>): boolean {
   return 'for_each' in body || 'count' in body;
 }
 
+function extractTypedBlocks(
+  blocks: unknown,
+  kind: 'resource' | 'data',
+  addressPrefix: string,
+  fileLabel: string,
+  nodes: InfraNode[],
+  seen: Map<string, string>
+): void {
+  if (typeof blocks !== 'object' || blocks === null) return;
+  for (const [providerType, byName] of Object.entries(blocks as Record<string, unknown>)) {
+    if (typeof byName !== 'object' || byName === null) continue;
+    for (const [name, rawBody] of Object.entries(byName as Record<string, unknown>)) {
+      const body = asBody(rawBody);
+      pushNode(nodes, seen, fileLabel, {
+        address: `${addressPrefix}${providerType}.${name}`,
+        kind,
+        providerType,
+        name,
+        hasExpansion: hasExpansionMeta(body),
+        body,
+      });
+    }
+  }
+}
+
 function extractFromDocument(
   doc: Record<string, unknown>,
   fileLabel: string,
   nodes: InfraNode[],
   seen: Map<string, string>
 ): void {
-  const resources = doc.resource;
-  if (typeof resources === 'object' && resources !== null) {
-    for (const [providerType, byName] of Object.entries(resources as Record<string, unknown>)) {
-      if (typeof byName !== 'object' || byName === null) continue;
-      for (const [name, rawBody] of Object.entries(byName as Record<string, unknown>)) {
-        const body = asBody(rawBody);
-        pushNode(nodes, seen, fileLabel, {
-          address: `${providerType}.${name}`,
-          kind: 'resource',
-          providerType,
-          name,
-          hasExpansion: hasExpansionMeta(body),
-          body,
-        });
-      }
-    }
-  }
-
-  const data = doc.data;
-  if (typeof data === 'object' && data !== null) {
-    for (const [providerType, byName] of Object.entries(data as Record<string, unknown>)) {
-      if (typeof byName !== 'object' || byName === null) continue;
-      for (const [name, rawBody] of Object.entries(byName as Record<string, unknown>)) {
-        const body = asBody(rawBody);
-        pushNode(nodes, seen, fileLabel, {
-          address: `data.${providerType}.${name}`,
-          kind: 'data',
-          providerType,
-          name,
-          hasExpansion: hasExpansionMeta(body),
-          body,
-        });
-      }
-    }
-  }
+  extractTypedBlocks(doc.resource, 'resource', '', fileLabel, nodes, seen);
+  extractTypedBlocks(doc.data, 'data', 'data.', fileLabel, nodes, seen);
 
   const modules = doc.module;
   if (typeof modules === 'object' && modules !== null) {
@@ -75,21 +73,7 @@ function extractFromDocument(
 }
 
 function buildEdges(nodes: InfraNode[], warnings: string[]): InfraEdge[] {
-  const addressSet = new Set(nodes.map(n => n.address));
-  const edges: InfraEdge[] = [];
-  const edgeKeys = new Set<string>();
-
-  const addEdge = (from: string, to: string, via: string) => {
-    if (from === to) return;
-    if (!addressSet.has(to)) {
-      warnings.push(`unresolved-ref:${via}`);
-      return;
-    }
-    const key = `${from}->${to}`;
-    if (edgeKeys.has(key)) return;
-    edgeKeys.add(key);
-    edges.push({ from, to, via });
-  };
+  const { edges, addEdge } = createEdgeAdder(nodes, warnings);
 
   for (const node of nodes) {
     const sources: string[] = [];

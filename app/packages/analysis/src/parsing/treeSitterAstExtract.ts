@@ -60,3 +60,11 @@ export function extractParsedSourceFileFromTree({
     ...collectors,
   };
 }
+
+export {
+  collectCyclomaticAstNodes,
+  collectFunctionComplexitySlices,
+  extractRelativeImportsFromTree,
+  TreeSitterScanCache,
+  type CachedTreeParse,
+} from './treeSitterForensics';

@@ -26,6 +26,13 @@ export function joinObjectKey(prefix: string, key: string): string {
   return `${normalizedPrefix}/${normalizedKey}`;
 }
 
+export function stripObjectKeyPrefix(prefix: string, fullKey: string): string {
+  const normalizedPrefix = normalizeObjectKeyPrefix(prefix);
+  if (!normalizedPrefix) return fullKey;
+  const withSlash = `${normalizedPrefix}/`;
+  return fullKey.startsWith(withSlash) ? fullKey.slice(withSlash.length) : fullKey;
+}
+
 export function normalizePublicBaseUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim();
   if (!trimmed) {

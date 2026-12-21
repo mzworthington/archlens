@@ -1,5 +1,5 @@
 import type { SystemDependency, SystemNode } from '@archlens/core';
-import { EntityRef, slugify } from '@archlens/core';
+import { slugify } from '@archlens/core';
 import {
   componentMapKey,
   resolveContainerFromPath,
@@ -10,7 +10,7 @@ import {
   meaningfulDirSegments,
   type ComponentIdentity,
 } from './folderComponentRollup';
-import { pushUniqueDependency } from './modelExtractorHelpers';
+import { pushContainerDependency, pushUniqueDependency } from './modelExtractorHelpers';
 import { dependencyTypeForTarget } from './nodeTypeHydrator';
 import type { ParsedImport, ParsedSourceFile } from './types';
 
@@ -547,26 +547,6 @@ export function buildPythonModuleIndex(
   }
 
   return index;
-}
-
-function pushContainerDependency(
-  containerDependencies: SystemDependency[],
-  parentRef: string,
-  fromContainerId: string,
-  toContainerId: string
-) {
-  if (!fromContainerId || !toContainerId || fromContainerId === toContainerId) return;
-
-  const fromRef = EntityRef.child(parentRef, fromContainerId);
-  const toRef = EntityRef.child(parentRef, toContainerId);
-  const exists = containerDependencies.some(d => d.from === fromRef && d.to === toRef);
-  if (exists) return;
-
-  containerDependencies.push({
-    from: fromRef,
-    to: toRef,
-    type: 'inter-container',
-  });
 }
 
 export function extractPythonDependencies(

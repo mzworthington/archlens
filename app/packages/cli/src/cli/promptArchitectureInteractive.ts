@@ -4,7 +4,7 @@ import {
   shouldPromptForGit,
   type InteractiveGitChoice,
 } from './interactive/interactiveGitChoice';
-import { DEFAULT_FORENSICS_OPTIONS } from '../forensics/domain/options';
+import { DEFAULT_FORENSICS_OPTIONS } from '@archlens/analysis/forensics';
 import type { ArchlensCliPlan } from './parseArchlensArgv';
 import { renderCliBanner, renderCliIntroNote, renderCliQuickTips } from './cliBanner';
 import { getArchlensVersion } from './version';

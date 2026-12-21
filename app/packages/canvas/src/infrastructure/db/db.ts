@@ -94,6 +94,10 @@ function systemNodeFromDb(n: DbNode): SystemSchema['nodes'][number] {
   return node;
 }
 
+function resolveRef(ref: string, systemId: string, nodeRefMap: Record<string, string>): string {
+  return ref.includes('/') ? ref : nodeRefMap[ref] || `${systemId}/${ref}`;
+}
+
 function toDbNode(
   node: SystemSchema['nodes'][number],
   filePath: string,
@@ -101,19 +105,13 @@ function toDbNode(
   nodeRefMap: Record<string, string>
 ): DbNode {
   const key = node.entityRef || '';
-  const entityRef =
-    node.entityRef && node.entityRef.includes('/')
-      ? node.entityRef
-      : nodeRefMap[key] || `${systemId}/${key}`;
+  const entityRef = resolveRef(key, systemId, nodeRefMap);
   const refParts = entityRef.split('/');
   const containerId = refParts.length > 2 ? refParts[1] : undefined;
   const localId = refParts[refParts.length - 1];
   const position = getNodePosition(node);
-  const rawParent = node.parentEntityRef;
-  const parentEntityRef = rawParent
-    ? rawParent.includes('/')
-      ? rawParent
-      : nodeRefMap[rawParent] || `${systemId}/${rawParent}`
+  const parentEntityRef = node.parentEntityRef
+    ? resolveRef(node.parentEntityRef, systemId, nodeRefMap)
     : undefined;
 
   return {
@@ -141,9 +139,8 @@ function toDbDependency(
   systemId: string,
   nodeRefMap: Record<string, string>
 ): DbDependency {
-  const fromRef =
-    nodeRefMap[dep.from] || (dep.from.includes('/') ? dep.from : `${systemId}/${dep.from}`);
-  const toRef = nodeRefMap[dep.to] || (dep.to.includes('/') ? dep.to : `${systemId}/${dep.to}`);
+  const fromRef = nodeRefMap[dep.from] || resolveRef(dep.from, systemId, nodeRefMap);
+  const toRef = nodeRefMap[dep.to] || resolveRef(dep.to, systemId, nodeRefMap);
   const type = dep.type || 'direct-call';
   return {
     id: `${fromRef}->${toRef}:${type}`,
@@ -155,75 +152,77 @@ function toDbDependency(
   };
 }
 
+type SchemaTableSet = {
+  nodes: Table<DbNode, [string, string]>;
+  dependencies: Table<DbDependency, string>;
+  meta: Table<DbSchemaMeta, string>;
+};
+
+async function saveSchemaToTables(
+  filePath: string,
+  schema: SystemSchema,
+  systemId: string,
+  nodeRefMap: Record<string, string>,
+  tables: SchemaTableSet
+): Promise<void> {
+  await db.transaction('rw', [tables.nodes, tables.dependencies, tables.meta], async () => {
+    await tables.nodes.where('filePath').equals(filePath).delete();
+    await tables.dependencies.where('filePath').equals(filePath).delete();
+    await tables.meta.put({ filePath, source: schema.source });
+
+    const dbNodes = schema.nodes.map(node => toDbNode(node, filePath, systemId, nodeRefMap));
+    if (dbNodes.length > 0) await tables.nodes.bulkPut(dbNodes);
+
+    const dbDeps = (schema.dependencies || []).map(dep =>
+      toDbDependency(dep, filePath, systemId, nodeRefMap)
+    );
+    if (dbDeps.length > 0) await tables.dependencies.bulkPut(dbDeps);
+  });
+}
+
 /**
  * Saves a parsed baseline schema to the original tables.
  */
-export async function saveBaselineSchema(
+export function saveBaselineSchema(
   filePath: string,
   schema: SystemSchema,
   systemId: string,
   nodeRefMap: Record<string, string>
 ) {
-  await db.transaction(
-    'rw',
-    [db.originalNodes, db.originalDependencies, db.originalMeta],
-    async () => {
-      await db.originalNodes.where('filePath').equals(filePath).delete();
-      await db.originalDependencies.where('filePath').equals(filePath).delete();
-      await db.originalMeta.put({ filePath, source: schema.source });
-
-      const dbNodes: DbNode[] = schema.nodes.map(node =>
-        toDbNode(node, filePath, systemId, nodeRefMap)
-      );
-
-      if (dbNodes.length > 0) {
-        await db.originalNodes.bulkPut(dbNodes);
-      }
-
-      const dbDeps: DbDependency[] = (schema.dependencies || []).map(dep =>
-        toDbDependency(dep, filePath, systemId, nodeRefMap)
-      );
-
-      if (dbDeps.length > 0) {
-        await db.originalDependencies.bulkPut(dbDeps);
-      }
-    }
-  );
+  return saveSchemaToTables(filePath, schema, systemId, nodeRefMap, {
+    nodes: db.originalNodes,
+    dependencies: db.originalDependencies,
+    meta: db.originalMeta,
+  });
 }
 
 /**
  * Saves the active working state schema to the working tables.
  */
-export async function saveWorkingSchema(
+export function saveWorkingSchema(
   filePath: string,
   schema: SystemSchema,
   systemId: string,
   nodeRefMap: Record<string, string>
 ) {
-  await db.transaction(
-    'rw',
-    [db.workingNodes, db.workingDependencies, db.workingMeta],
-    async () => {
-      await db.workingNodes.where('filePath').equals(filePath).delete();
-      await db.workingDependencies.where('filePath').equals(filePath).delete();
-      await db.workingMeta.put({ filePath, source: schema.source });
+  return saveSchemaToTables(filePath, schema, systemId, nodeRefMap, {
+    nodes: db.workingNodes,
+    dependencies: db.workingDependencies,
+    meta: db.workingMeta,
+  });
+}
 
-      const dbNodes: DbNode[] = schema.nodes.map(node =>
-        toDbNode(node, filePath, systemId, nodeRefMap)
-      );
-
-      if (dbNodes.length > 0) {
-        await db.workingNodes.bulkPut(dbNodes);
-      }
-
-      const dbDeps: DbDependency[] = (schema.dependencies || []).map(dep =>
-        toDbDependency(dep, filePath, systemId, nodeRefMap)
-      );
-
-      if (dbDeps.length > 0) {
-        await db.workingDependencies.bulkPut(dbDeps);
-      }
-    }
+function hasDbNodeChanged(original: DbNode, current: DbNode): boolean {
+  return (
+    current.name !== original.name ||
+    current.type !== original.type ||
+    current.x !== original.x ||
+    current.y !== original.y ||
+    current.external !== original.external ||
+    current.isTest !== original.isTest ||
+    current.parentEntityRef !== original.parentEntityRef ||
+    JSON.stringify(current.properties) !== JSON.stringify(original.properties) ||
+    JSON.stringify(current.resilience) !== JSON.stringify(original.resilience)
   );
 }
 
@@ -259,30 +258,8 @@ export async function computeSchemaDiff(filePath: string): Promise<SchemaDiff> {
     const original = originalNodeMap.get(entityRef);
     if (!original) {
       diff.nodes.added.push(current);
-    } else {
-      const nameChanged = current.name !== original.name;
-      const typeChanged = current.type !== original.type;
-      const propertiesChanged =
-        JSON.stringify(current.properties) !== JSON.stringify(original.properties);
-      const positionChanged = current.x !== original.x || current.y !== original.y;
-      const externalChanged = current.external !== original.external;
-      const isTestChanged = current.isTest !== original.isTest;
-      const parentChanged = current.parentEntityRef !== original.parentEntityRef;
-      const resilienceChanged =
-        JSON.stringify(current.resilience) !== JSON.stringify(original.resilience);
-
-      if (
-        nameChanged ||
-        typeChanged ||
-        propertiesChanged ||
-        positionChanged ||
-        externalChanged ||
-        isTestChanged ||
-        parentChanged ||
-        resilienceChanged
-      ) {
-        diff.nodes.modified.push({ original, current });
-      }
+    } else if (hasDbNodeChanged(original, current)) {
+      diff.nodes.modified.push({ original, current });
     }
   }
 
@@ -311,6 +288,31 @@ export async function computeSchemaDiff(filePath: string): Promise<SchemaDiff> {
   return diff;
 }
 
+function buildSchemaFromDb(
+  nodes: DbNode[],
+  deps: DbDependency[],
+  meta: DbSchemaMeta | undefined,
+  name: string,
+  systemVersion?: string,
+  systemLevel?: string,
+  systemEntityRef?: string
+): SystemSchema {
+  return {
+    name,
+    version: systemVersion || '1.0.0',
+    level: parseC4Level(systemLevel),
+    entityRef: systemEntityRef,
+    nodes: nodes.map(systemNodeFromDb),
+    dependencies: deps.map(d => ({
+      from: d.fromRef,
+      to: d.toRef,
+      type: parseDependencyType(d.type),
+      description: d.description,
+    })),
+    ...(meta?.source !== undefined ? { source: meta.source } : {}),
+  };
+}
+
 /**
  * Reverts draft changes in working tables back to baseline (original) records.
  * Returns the baseline SystemSchema.
@@ -322,24 +324,21 @@ export async function revertWorkingSchema(
   systemLevel?: string,
   systemEntityRef?: string
 ): Promise<SystemSchema> {
-  const originalNodes = await db.originalNodes.where('filePath').equals(filePath).toArray();
-  const originalDeps = await db.originalDependencies.where('filePath').equals(filePath).toArray();
-  const originalMeta = await db.originalMeta.get(filePath);
+  const [originalNodes, originalDeps, originalMeta] = await Promise.all([
+    db.originalNodes.where('filePath').equals(filePath).toArray(),
+    db.originalDependencies.where('filePath').equals(filePath).toArray(),
+    db.originalMeta.get(filePath),
+  ]);
 
-  const originalSchema: SystemSchema = {
-    name: systemName || 'Restored Schema',
-    version: systemVersion || '1.0.0',
-    level: parseC4Level(systemLevel),
-    entityRef: systemEntityRef,
-    nodes: originalNodes.map(systemNodeFromDb),
-    dependencies: originalDeps.map(d => ({
-      from: d.fromRef,
-      to: d.toRef,
-      type: parseDependencyType(d.type),
-      description: d.description,
-    })),
-    ...(originalMeta?.source !== undefined ? { source: originalMeta.source } : {}),
-  };
+  const originalSchema = buildSchemaFromDb(
+    originalNodes,
+    originalDeps,
+    originalMeta,
+    systemName || 'Restored Schema',
+    systemVersion,
+    systemLevel,
+    systemEntityRef
+  );
 
   await db.transaction(
     'rw',
@@ -384,25 +383,22 @@ export async function loadWorkingSchema(
   systemLevel?: string,
   systemEntityRef?: string
 ): Promise<SystemSchema | null> {
-  const workingNodes = await db.workingNodes.where('filePath').equals(filePath).toArray();
-  const workingMeta = await db.workingMeta.get(filePath);
+  const [workingNodes, workingMeta] = await Promise.all([
+    db.workingNodes.where('filePath').equals(filePath).toArray(),
+    db.workingMeta.get(filePath),
+  ]);
   if (workingNodes.length === 0 && !workingMeta) {
     return null;
   }
   const workingDeps = await db.workingDependencies.where('filePath').equals(filePath).toArray();
 
-  return {
-    name: systemName || 'Working Schema',
-    version: systemVersion || '1.0.0',
-    level: parseC4Level(systemLevel),
-    entityRef: systemEntityRef,
-    nodes: workingNodes.map(systemNodeFromDb),
-    dependencies: workingDeps.map(d => ({
-      from: d.fromRef,
-      to: d.toRef,
-      type: parseDependencyType(d.type),
-      description: d.description,
-    })),
-    ...(workingMeta?.source !== undefined ? { source: workingMeta.source } : {}),
-  };
+  return buildSchemaFromDb(
+    workingNodes,
+    workingDeps,
+    workingMeta,
+    systemName || 'Working Schema',
+    systemVersion,
+    systemLevel,
+    systemEntityRef
+  );
 }

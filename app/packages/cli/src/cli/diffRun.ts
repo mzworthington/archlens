@@ -7,7 +7,7 @@ import {
 import { NodeFileSystemAdapter } from '../analysis/adapters/nodeFileSystem';
 import { ConsoleLogger } from '../analysis/adapters/consoleLogger';
 import type { DiffCliPlan } from './parseArchlensArgv';
-import { loadBlueprintTree } from './blueprintLoader';
+import { loadBlueprintTree } from './publish/blueprintLoader';
 import { formatBlueprintTreeDiff } from './format/formatBlueprintTreeDiff';
 
 export async function executeDiffRun(plan: DiffCliPlan): Promise<void> {

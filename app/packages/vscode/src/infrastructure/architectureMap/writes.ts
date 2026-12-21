@@ -10,7 +10,7 @@ import {
 import type { BlueprintDocument, ReviewRow } from '../../features/editorPreview/ports';
 import { setSessionSchema } from '../diagramSession';
 import type { FileUri, VsCodeHostLike as VsCodeLike } from '../vscodeTypes';
-import { showReview } from '../workspacePrompts';
+import { ensureParentDirectory, readOptionalText, showReview } from '../workspacePrompts';
 import { forgetBlueprintCatalog, listBlueprintFiles } from './catalog';
 import { configuredBlueprintsFolder } from './settings';
 import { workspaceRootFor } from './workspaceRoot';
@@ -59,15 +59,25 @@ function resolveBlueprintWritePath(
   return `${root}/${normalized}`;
 }
 
+async function writeUtf8<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  filePath: string,
+  content: string
+): Promise<boolean> {
+  const writeFile = api.workspace.fs.writeFile;
+  if (!writeFile) return false;
+  await ensureParentDirectory(api, filePath);
+  await writeFile(api.Uri.file(filePath), new TextEncoder().encode(content));
+  return true;
+}
+
 export async function writeWorkspaceBlueprint<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   filePath: string,
   yaml: string,
   shownPath?: string
 ): Promise<boolean> {
-  if (!api.workspace.isTrusted) return false;
-  const writeFile = api.workspace.fs.writeFile;
-  if (!writeFile) return false;
+  if (!api.workspace.isTrusted || !api.workspace.fs.writeFile) return false;
   const workspaceRoot =
     (shownPath ? workspaceRootFor(api, shownPath) : workspaceRootFor(api, filePath)) ??
     api.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -78,13 +88,7 @@ export async function writeWorkspaceBlueprint<Uri extends FileUri>(
     configuredBlueprintsFolder(api)
   );
   if (!isInsideEditorPath(targetPath, workspaceRoot)) return false;
-  const parent = targetPath.replace(/[/\\][^/\\]+$/, '');
-  try {
-    await api.workspace.fs.stat(api.Uri.file(parent));
-  } catch {
-    await api.workspace.fs.createDirectory(api.Uri.file(parent));
-  }
-  await writeFile(api.Uri.file(targetPath), new TextEncoder().encode(yaml));
+  if (!(await writeUtf8(api, targetPath, yaml))) return false;
   forgetBlueprintCatalog();
   return true;
 }
@@ -94,9 +98,7 @@ export async function writeReviewedBlueprints<Uri extends FileUri>(
   files: readonly { path: string; yaml: string }[],
   shownPath?: string
 ): Promise<boolean> {
-  if (!api.workspace.isTrusted || files.length === 0) return false;
-  const writeFile = api.workspace.fs.writeFile;
-  if (!writeFile) return false;
+  if (!api.workspace.isTrusted || files.length === 0 || !api.workspace.fs.writeFile) return false;
   const workspaceRoot =
     (shownPath ? workspaceRootFor(api, shownPath) : workspaceRootFor(api, files[0]?.path ?? '')) ??
     api.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -107,12 +109,7 @@ export async function writeReviewedBlueprints<Uri extends FileUri>(
   for (const file of files) {
     const targetPath = resolveBlueprintWritePath(file.path, workspaceRoot, blueprintsFolder);
     if (!isInsideEditorPath(targetPath, workspaceRoot)) continue;
-    let prior: string | undefined;
-    try {
-      prior = new TextDecoder().decode(await api.workspace.fs.readFile(api.Uri.file(targetPath)));
-    } catch {
-      prior = undefined;
-    }
+    const prior = await readOptionalText(api, targetPath);
     documents.push({ path: targetPath, content: file.yaml });
     rows.push({
       status: prior === undefined ? 'Added' : 'Changed',
@@ -123,13 +120,7 @@ export async function writeReviewedBlueprints<Uri extends FileUri>(
   if ((await showReview(api, rows)) !== 'write') return false;
   for (const document of documents) {
     if (document.content === undefined) continue;
-    const parent = document.path.replace(/[/\\][^/\\]+$/, '');
-    try {
-      await api.workspace.fs.stat(api.Uri.file(parent));
-    } catch {
-      await api.workspace.fs.createDirectory(api.Uri.file(parent));
-    }
-    await writeFile(api.Uri.file(document.path), new TextEncoder().encode(document.content));
+    await writeUtf8(api, document.path, document.content);
   }
   forgetBlueprintCatalog();
   return true;
@@ -147,12 +138,10 @@ export async function refreshAuthoringMap<Uri extends FileUri>(
     workspaceRootFor(api, shown.path) ?? api.workspace.workspaceFolders?.[0]?.uri.fsPath;
   if (!workspaceRoot) return;
   const listed = await listBlueprintFiles(api, workspaceRoot).catch(() => []);
-  let yaml = '';
-  try {
-    yaml = new TextDecoder().decode(await api.workspace.fs.readFile(api.Uri.file(shown.path)));
-  } catch {
-    yaml = listed.find(file => sameEditorPath(file.path, shown.path))?.content ?? '';
-  }
+  const yaml =
+    (await readOptionalText(api, shown.path)) ??
+    listed.find(file => sameEditorPath(file.path, shown.path))?.content ??
+    '';
   if (!yaml) return;
   const schema = schemaFrom(yaml);
   if (schema) setSessionSchema(shown.session, schema);
@@ -198,10 +187,7 @@ export async function writeSyncedBlueprint<Uri extends FileUri>(
         return;
       }
     }
-    await ensureSyncedParent(api, targetPath);
-    const writeFile = api.workspace.fs.writeFile;
-    if (!writeFile) return;
-    await writeFile(uri, new TextEncoder().encode(yaml));
+    if (!(await writeUtf8(api, targetPath, yaml))) return;
     shown.path = targetPath;
     shown.synced = yaml;
     setSessionSchema(shown.session, schema);
@@ -236,17 +222,4 @@ export async function writeSyncedBlueprint<Uri extends FileUri>(
   shown.path = targetPath;
   setSessionSchema(shown.session, schema);
   forgetBlueprintCatalog();
-}
-
-async function ensureSyncedParent<Uri extends FileUri>(
-  api: VsCodeLike<Uri>,
-  filePath: string
-): Promise<void> {
-  const parent = filePath.replace(/[/\\][^/\\]+$/, '');
-  if (!parent || parent === filePath) return;
-  try {
-    await api.workspace.fs.stat(api.Uri.file(parent));
-  } catch {
-    await api.workspace.fs.createDirectory(api.Uri.file(parent));
-  }
 }

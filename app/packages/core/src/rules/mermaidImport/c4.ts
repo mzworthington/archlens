@@ -1,5 +1,4 @@
 import type { C4Level, NodeType } from '../../models/schema';
-import { systemSchemaPublicUrl } from '../../models/schemaVersion';
 import { slugify } from '../../lib/slug';
 import type {
   MermaidFormat,
@@ -8,7 +7,7 @@ import type {
   ParsedEdge,
   ParsedNode,
 } from './types';
-import { scopeSchema } from './types';
+import { buildMermaidSchema } from './types';
 
 function parseC4Element(line: string): ParsedNode | null {
   const patterns: Array<{
@@ -103,28 +102,14 @@ export function parseC4(
     }
   }
 
-  const schema = {
-    name: 'Imported C4 Diagram',
-    version: systemSchemaPublicUrl(),
-    level: levelMap[format] ?? options.targetLevel,
-    nodes: nodes.map(n => ({
-      entityRef: n.id,
-      type: n.type,
-      name: n.name,
-      external: n.external,
-    })),
-    dependencies: edges
-      .filter(e => nodeIds.has(e.from) && nodeIds.has(e.to))
-      .map(e => ({
-        from: e.from,
-        to: e.to,
-        type: e.type,
-        description: e.description,
-      })),
-  };
-
   return {
-    schema: scopeSchema(schema, options.parentEntityRef),
+    schema: buildMermaidSchema(
+      'Imported C4 Diagram',
+      levelMap[format] ?? options.targetLevel,
+      nodes,
+      edges,
+      options.parentEntityRef
+    ),
     format,
     warnings,
   };

@@ -5,17 +5,17 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_MAP_COPY } from '../../features/editorPreview/domain';
 import { createChild, openArchitectureMap } from '../../features/editorPreview';
 
+import { blueprintYaml } from '../../features/editorPreview/testHost';
 import { createEditorHost } from '../vscodeHost';
-import { checkout, editor } from '../vscodeHostFake';
+import { checkout, editor, fakeHost } from '../vscodeHostFake';
 import { onBlueprintDiskChange } from './catalog';
 
 describe('editor host', () => {
   it('reads blueprints again after a yaml file changes on disk', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     const readsBefore = fake.calls.filter(
       call => call === 'read:/repo/.archlens/blueprints/context.yaml'
@@ -31,12 +31,11 @@ describe('editor host', () => {
   });
 
   it('opens the architecture map while workspace search is still running', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       findFilesDelayMs: 1500,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
 
     const started = Date.now();
     await openArchitectureMap(host);
@@ -46,24 +45,17 @@ describe('editor host', () => {
   });
 
   it('shows a newly created child diagram while workspace search is still running', async () => {
-    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
-level: context
-metadata:
-  name: Orders
-  entityRef: orders
-nodes: []
-dependencies: []
-`;
-    const fake = editor({
-      trusted: true,
-      diagramName: 'Billing',
-      findFilesDelayMs: 1500,
-      files: [{ path: '/repo/.archlens/blueprints/orders/context.yaml', content: parent }],
-      writeBlueprint: true,
-    });
-    const host = await createEditorHost(fake.api, {
-      fsPath: '/repo/.archlens/blueprints/orders/context.yaml',
-    });
+    const parent = blueprintYaml({ level: 'context', entityRef: 'orders', name: 'Orders' });
+    const { fake, host } = await fakeHost(
+      {
+        trusted: true,
+        diagramName: 'Billing',
+        findFilesDelayMs: 1500,
+        files: [{ path: '/repo/.archlens/blueprints/orders/context.yaml', content: parent }],
+        writeBlueprint: true,
+      },
+      { fsPath: '/repo/.archlens/blueprints/orders/context.yaml' }
+    );
 
     await openArchitectureMap(host);
     fake.send({ type: 'ready' });
@@ -81,12 +73,14 @@ dependencies: []
 
   it('reads blueprints in the folder that was right-clicked', async () => {
     const folder = '/repo/.archlens/blueprints';
-    const fake = editor({
-      trusted: true,
-      directory: folder,
-      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
-    });
-    const host = await createEditorHost(fake.api, { fsPath: folder, toString: () => folder });
+    const { fake, host } = await fakeHost(
+      {
+        trusted: true,
+        directory: folder,
+        files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+      },
+      { fsPath: folder, toString: () => folder }
+    );
 
     await openArchitectureMap(host);
 
@@ -95,12 +89,11 @@ dependencies: []
   });
 
   it('opens the YAML file that is already focused', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       activePath: '/repo/.archlens/blueprints/context.yaml',
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
 
     await openArchitectureMap(host);
 
@@ -109,12 +102,11 @@ dependencies: []
   });
 
   it('ignores a blueprint path outside the chosen folder', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
       leaked: [{ path: '/other/secret.yaml', content: checkout.replace('Checkout API', 'Secret') }],
     });
-    const host = await createEditorHost(fake.api);
 
     await openArchitectureMap(host);
 
@@ -124,11 +116,10 @@ dependencies: []
   });
 
   it('does not resend unchanged blueprints when the open map shows another diagram', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
     fake.posted.length = 0;

@@ -1,4 +1,5 @@
 import {
+  resolveRelativeComponentId,
   resolveRelativeImportPath,
   resolveTrailingFolderComponent,
   type ComponentIdentity,
@@ -118,10 +119,11 @@ export function resolveRustImportComponentId(
   fromRelativePath: string,
   moduleSpecifier: string
 ): string | null {
-  const targetPath = resolveRustImportPath(fromRelativePath, moduleSpecifier);
-  if (!targetPath) return null;
-
-  const fileName = targetPath.split('/').pop() ?? '';
-  const baseName = fileName.replace(STRIP_EXTENSION, '');
-  return resolveRustComponent(targetPath, baseName)?.componentId ?? null;
+  return resolveRelativeComponentId(
+    fromRelativePath,
+    moduleSpecifier,
+    '.rs',
+    STRIP_EXTENSION,
+    resolveRustComponent
+  );
 }

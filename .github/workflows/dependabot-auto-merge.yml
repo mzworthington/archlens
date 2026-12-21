@@ -3,7 +3,8 @@ name: Dependabot auto-merge
 # Squash-merge Dependabot development-dependency pull requests after every
 # reported check has passed. Production, GitHub Actions, and mixed groups stay
 # manual. pull_request_target runs this policy from the base branch so a pull
-# request cannot rewrite the merge rules. Do not check out the pull request head.
+# request cannot rewrite the merge rules. Check out the base SHA only; never
+# the pull request head. Eligibility lives in the tested script, not in YAML.
 
 on:
   pull_request_target:
@@ -31,8 +32,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check out base branch for uv manifests
-        if: steps.metadata.outputs.package-ecosystem == 'uv'
+      - name: Check out base branch for trusted scripts
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -45,90 +45,7 @@ jobs:
           PACKAGE_ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
           UPDATED_DEPENDENCIES_JSON: ${{ steps.metadata.outputs.updated-dependencies-json }}
           MANIFEST_DIR: ${{ steps.metadata.outputs.directory }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import pathlib
-          import sys
-
-          dependency_type = os.environ.get("DEPENDENCY_TYPE", "")
-          ecosystem = os.environ.get("PACKAGE_ECOSYSTEM", "")
-          updated_raw = os.environ.get("UPDATED_DEPENDENCIES_JSON", "") or "[]"
-          manifest_dir = os.environ.get("MANIFEST_DIR", "/") or "/"
-
-          def write(eligible: bool, reason: str) -> None:
-              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
-                  handle.write(f"eligible={'true' if eligible else 'false'}\n")
-              print(reason)
-
-          def package_name(spec: str) -> str:
-              token = spec.split(";", 1)[0].strip()
-              for separator in ("[", ">", "<", "=", "~", "!"):
-                  token = token.split(separator, 1)[0]
-              return token.strip().lower()
-
-          if dependency_type == "direct:development":
-              write(True, "Dependabot classified this pull request as direct:development")
-              sys.exit(0)
-
-          if ecosystem != "uv":
-              write(False, f"Skipping auto-merge: dependency-type={dependency_type or 'unknown'}")
-              sys.exit(0)
-
-          # uv currently reports development packages as production, so classify
-          # from the base-branch pyproject.toml instead.
-          try:
-              import tomllib
-          except ImportError:
-              write(False, "Skipping auto-merge: tomllib unavailable")
-              sys.exit(0)
-
-          root = pathlib.Path("." if manifest_dir in ("/", "") else manifest_dir.lstrip("/"))
-          pyproject = root / "pyproject.toml"
-          if not pyproject.is_file():
-              write(False, f"Skipping auto-merge: {pyproject} not found on base branch")
-              sys.exit(0)
-
-          data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-          production = {
-              package_name(spec)
-              for spec in (data.get("project", {}).get("dependencies", []) or [])
-          }
-          development: set[str] = set()
-          optional = data.get("project", {}).get("optional-dependencies", {}) or {}
-          for specs in optional.values():
-              development.update(package_name(spec) for spec in (specs or []))
-          for specs in (data.get("dependency-groups", {}) or {}).values():
-              development.update(
-                  package_name(spec) for spec in (specs or []) if isinstance(spec, str)
-              )
-          development -= production
-
-          try:
-              updated = json.loads(updated_raw)
-          except json.JSONDecodeError:
-              write(False, "Skipping auto-merge: could not parse updated dependencies")
-              sys.exit(0)
-
-          names = [
-              str(item.get("dependencyName", "")).strip().lower()
-              for item in updated
-              if item.get("dependencyName")
-          ]
-          if not names:
-              write(False, "Skipping auto-merge: no updated dependency names")
-              sys.exit(0)
-
-          if all(name in development for name in names):
-              write(True, "uv pull request only updates development packages: " + ", ".join(names))
-          else:
-              write(
-                  False,
-                  "Skipping auto-merge: uv pull request includes production packages: "
-                  + ", ".join(names),
-              )
-          PY
+        run: python3 .github/scripts/dependabot_eligibility.py
 
       - name: Wait for checks and squash-merge
         if: steps.eligible.outputs.eligible == 'true'

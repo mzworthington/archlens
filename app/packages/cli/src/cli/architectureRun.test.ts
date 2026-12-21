@@ -10,11 +10,15 @@ vi.mock('../forensics/collectFileMetrics', () => ({
   collectFileMetrics: (...args: unknown[]) => mockCollectFileMetrics(...args),
 }));
 
-vi.mock('../analysis/adapters/parsing/treeSitterForensics', () => ({
-  TreeSitterScanCache: class {
-    dispose = mockDispose;
-  },
-}));
+vi.mock('@archlens/analysis/tree-sitter-extract', async importOriginal => {
+  const actual = await importOriginal<typeof import('@archlens/analysis/tree-sitter-extract')>();
+  return {
+    ...actual,
+    TreeSitterScanCache: class {
+      dispose = mockDispose;
+    },
+  };
+});
 
 describe('resolveArchitectureState', () => {
   it('defaults the scan output directory to .archlens/blueprints', async () => {

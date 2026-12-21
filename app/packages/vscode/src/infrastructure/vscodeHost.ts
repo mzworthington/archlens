@@ -29,9 +29,11 @@ import {
   askGenerateInterest,
   askScanGlob,
   askScanScope,
+  ensureParentDirectory,
   hasGitHistory,
   listSourceFiles,
   readGitignore,
+  readOptionalText,
   showReview,
 } from './workspacePrompts';
 
@@ -105,13 +107,7 @@ export async function createEditorHost<Uri extends FileUri>(
       panelPainters.get(visible.id)?.();
     },
     listSourceFiles: (root, glob) => listSourceFiles(api, root, glob),
-    readSource: async filePath => {
-      try {
-        return (await readFile(api, api.Uri.file(filePath))).content;
-      } catch {
-        return null;
-      }
-    },
+    readSource: async filePath => (await readOptionalText(api, filePath)) ?? null,
     readGitignore: root => readGitignore(api, root),
     askScanScope: found => askScanScope(api, found),
     askScanGlob: () => askScanGlob(api),
@@ -265,19 +261,5 @@ async function restoreBlueprintDocument<Uri extends FileUri>(
     await api.workspace.fs.writeFile(api.Uri.file(filePath), bytes);
   } catch {
     return;
-  }
-}
-
-async function ensureParentDirectory<Uri extends FileUri>(
-  api: VsCodeLike<Uri>,
-  filePath: string
-): Promise<void> {
-  const parent = filePath.replace(/[/\\][^/\\]+$/, '');
-  if (!parent || parent === filePath) return;
-  try {
-    const stat = await api.workspace.fs.stat(api.Uri.file(parent));
-    if ((stat.type & api.FileType.Directory) !== 0) return;
-  } catch {
-    await api.workspace.fs.createDirectory(api.Uri.file(parent));
   }
 }

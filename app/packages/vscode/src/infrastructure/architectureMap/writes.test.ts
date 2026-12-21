@@ -2,16 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { NO_LOWER_COPY } from '../../features/editorPreview/domain';
 import { newDiagram, openArchitectureMap } from '../../features/editorPreview';
 
-import { createEditorHost } from '../vscodeHost';
-import { checkout, container, editor } from '../vscodeHostFake';
+import { blueprintYaml } from '../../features/editorPreview/testHost';
+import { checkout, container, fakeHost } from '../vscodeHostFake';
 
 describe('editor host', () => {
   it('writes a diagram edit into the open blueprint without reloading the map', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     const panels = fake.html.length;
     const next = checkout.replace('name: Billing', 'name: Payments');
@@ -27,20 +26,16 @@ describe('editor host', () => {
   });
 
   it('writes a Create zoom child sync to the child file and leaves the parent blueprint', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/checkout/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
-    const childYaml = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
-level: container
-metadata:
-  entityRef: checkout/api
-  name: Checkout API Containers
-nodes: []
-dependencies: []
-`;
+    const childYaml = blueprintYaml({
+      level: 'container',
+      entityRef: 'checkout/api',
+      name: 'Checkout API Containers',
+    });
 
     await fake.send({
       type: 'sync',
@@ -60,20 +55,16 @@ dependencies: []
   });
 
   it('does not overwrite the open parent when a child sync has no file path', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/checkout/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
-    const childYaml = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
-level: container
-metadata:
-  entityRef: checkout/api
-  name: Checkout API Containers
-nodes: []
-dependencies: []
-`;
+    const childYaml = blueprintYaml({
+      level: 'container',
+      entityRef: 'checkout/api',
+      name: 'Checkout API Containers',
+    });
 
     await fake.send({ type: 'sync', yaml: childYaml });
 
@@ -84,11 +75,10 @@ dependencies: []
   });
 
   it('redraws the synced diagram when the map page loads again', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
     const next = checkout.replace('name: Billing', 'name: Payments');
@@ -102,14 +92,13 @@ dependencies: []
   });
 
   it('drills into a child diagram and returns with Alt+Left', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [
         { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/.archlens/blueprints/api.yaml', content: container },
       ],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
@@ -127,11 +116,10 @@ dependencies: []
   });
 
   it('stays on the diagram when Enter has no child', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
 
     await fake.send({ type: 'drill', entityRef: 'checkout/billing' });
@@ -142,14 +130,13 @@ dependencies: []
   });
 
   it('opens a workspace source file on openSource and reports opened=false when missing or outside workspace', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [
         { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/infra/envResolve.ts', content: 'export const x = 1;' },
       ],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
 
     await fake.send({ type: 'openSource', requestId: 'req-1', filepath: 'infra/envResolve.ts' });
@@ -177,12 +164,11 @@ dependencies: []
   });
 
   it('writes a Create zoom child into the workspace blueprints folder', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       diagramName: 'Orders',
       writeBlueprint: true,
     });
-    const host = await createEditorHost(fake.api);
     await newDiagram(host);
 
     await fake.send({
@@ -199,11 +185,10 @@ dependencies: []
   });
 
   it('opens the blueprint YAML in the editor when Edit schema is requested', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
 
     await fake.send({ type: 'editSchema' });
@@ -212,12 +197,11 @@ dependencies: []
   });
 
   it('writes nothing when a save is requested in an untrusted workspace', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: false,
       diagramName: 'Orders',
       writeBlueprint: true,
     });
-    const host = await createEditorHost(fake.api);
 
     await newDiagram(host);
     await fake.send({
@@ -235,11 +219,10 @@ dependencies: []
   });
 
   it('does not mutate shown state when applyTextDocument fails during sync', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
     const failingApi = {
@@ -264,11 +247,10 @@ dependencies: []
   });
 
   it('does not update shown state when saveTextDocument fails', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
     const failingApi = {
@@ -293,7 +275,7 @@ dependencies: []
   });
 
   it('guards entityRef/level mismatch on new unsaved files without path', async () => {
-    const fake = editor({
+    const { fake } = await fakeHost({
       trusted: true,
       files: [],
     });

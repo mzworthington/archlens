@@ -6,12 +6,13 @@ import {
   isCancellationError,
   throwIfAborted,
 } from '@archlens/analysis/cancellation';
-import { GIT_LOG_RECORD_SEP, parseGitLogOutput } from '@archlens/analysis/forensics';
-import type { ForensicsOptions } from '../domain/options';
-import type { GitHistoryPort } from '../domain/ports';
-import type { GitCommit } from '../domain/types';
-
-export { parseGitLogOutput } from '@archlens/analysis/forensics';
+import {
+  GIT_LOG_RECORD_SEP,
+  parseGitLogOutput,
+  type ForensicsOptions,
+  type GitHistoryPort,
+} from '@archlens/analysis/forensics';
+import type { GitCommit } from '@archlens/core/forensics';
 
 const execFileAsync = promisify(execFile);
 

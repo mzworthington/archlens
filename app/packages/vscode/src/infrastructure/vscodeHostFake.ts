@@ -1,7 +1,8 @@
 import { resetDiagramSession } from './diagramSession';
 import { forgetBlueprintCatalog } from './architectureMap';
 import { resetMapScope } from './mapScope';
-import type { VsCodeLike } from './vscodeHost';
+import { createEditorHost, type VsCodeLike } from './vscodeHost';
+import type { FileUri } from './vscodeTypes';
 
 export const checkout = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
 level: context
@@ -33,6 +34,12 @@ nodes:
 dependencies: []
 `;
 
+export async function fakeHost(input: Parameters<typeof editor>[0], resource?: FileUri) {
+  const fake = editor(input);
+  const host = await createEditorHost(fake.api, resource);
+  return { fake, host };
+}
+
 export function editor(input: {
   trusted: boolean;
   choice?: string;
@@ -51,6 +58,7 @@ export function editor(input: {
   dirtyText?: string;
   diagramName?: string;
   findFilesDelayMs?: number;
+  extensionUri?: string;
 }) {
   const calls: string[] = [];
   const html: string[] = [];
@@ -71,6 +79,9 @@ export function editor(input: {
   resetMapScope();
   const files = input.files ?? [];
   const api: VsCodeLike = {
+    ...(input.extensionUri
+      ? { extensionUri: { fsPath: input.extensionUri, toString: () => input.extensionUri ?? '' } }
+      : {}),
     FileType: { File: 1, Directory: 2 },
     ViewColumn: { Active: 1, Beside: 2, One: 3 },
     Uri: {

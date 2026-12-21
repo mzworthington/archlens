@@ -1,5 +1,9 @@
 import type { FileSystemPort, WorkspacePort } from '../../core';
 
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError';
+}
+
 function hasSaveFilePicker(
   win: Window
 ): win is Window & { showSaveFilePicker: NonNullable<Window['showSaveFilePicker']> } {
@@ -58,9 +62,7 @@ export const BrowserFileSystemAdapter: FileSystemPort = {
         return { fileName, content: yamlContent };
       }
     } catch (e) {
-      if ((e as Error).name === 'AbortError') {
-        return null;
-      }
+      if (isAbortError(e)) return null;
       throw e;
     }
   },
@@ -111,15 +113,33 @@ export const BrowserFileSystemAdapter: FileSystemPort = {
         });
       }
     } catch (e) {
-      if ((e as Error).name === 'AbortError') {
-        return null;
-      }
+      if (isAbortError(e)) return null;
       throw e;
     }
   },
 };
 
 let activeDirectoryHandle: FileSystemDirectoryHandle | null = null;
+
+async function resolveWorkspaceFileHandle(
+  relativePath: string,
+  create: boolean
+): Promise<FileSystemFileHandle> {
+  if (!activeDirectoryHandle) {
+    throw new Error('No workspace directory active');
+  }
+  const parts = relativePath.split('/').filter(p => p && p !== '.');
+  let currentHandle: FileSystemDirectoryHandle = activeDirectoryHandle;
+
+  for (let i = 0; i < parts.length - 1; i++) {
+    const part = parts[i];
+    if (part === '..') continue;
+    currentHandle = await currentHandle.getDirectoryHandle(part!, { create });
+  }
+
+  const fileName = parts[parts.length - 1];
+  return currentHandle.getFileHandle(fileName!, { create });
+}
 
 /**
  * Concrete implementation of WorkspacePort using native File System Access API
@@ -135,50 +155,20 @@ export const BrowserWorkspaceAdapter: WorkspacePort = {
       }
       return false;
     } catch (e) {
-      if ((e as Error).name === 'AbortError') {
-        return false;
-      }
+      if (isAbortError(e)) return false;
       throw e;
     }
   },
 
   readFile: async (relativePath: string): Promise<string> => {
-    if (!activeDirectoryHandle) {
-      throw new Error('No workspace directory active');
-    }
-    const parts = relativePath.split('/').filter(p => p && p !== '.');
-    let currentHandle: FileSystemDirectoryHandle = activeDirectoryHandle;
-
-    for (let i = 0; i < parts.length - 1; i++) {
-      const part = parts[i];
-      if (part === '..') {
-        continue;
-      }
-      currentHandle = await currentHandle.getDirectoryHandle(part, { create: false });
-    }
-
-    const fileName = parts[parts.length - 1];
-    const fileHandle = await currentHandle.getFileHandle(fileName!, { create: false });
+    const fileHandle = await resolveWorkspaceFileHandle(relativePath, false);
     const file = await fileHandle.getFile();
-    return await file.text();
+    return file.text();
   },
 
   writeFile: async (relativePath: string, content: string): Promise<boolean> => {
-    if (!activeDirectoryHandle) {
-      throw new Error('No workspace directory active');
-    }
     try {
-      const parts = relativePath.split('/').filter(p => p && p !== '.');
-      let currentHandle: FileSystemDirectoryHandle = activeDirectoryHandle;
-
-      for (let i = 0; i < parts.length - 1; i++) {
-        const part = parts[i];
-        if (part === '..') continue;
-        currentHandle = await currentHandle.getDirectoryHandle(part!, { create: true });
-      }
-
-      const fileName = parts[parts.length - 1];
-      const fileHandle = await currentHandle.getFileHandle(fileName!, { create: true });
+      const fileHandle = await resolveWorkspaceFileHandle(relativePath, true);
       const writable = await fileHandle.createWritable();
       await writable.write(content);
       await writable.close();

@@ -8,7 +8,7 @@ import {
 import { NodeFileSystemAdapter } from '../analysis/adapters/nodeFileSystem';
 import { ConsoleLogger } from '../analysis/adapters/consoleLogger';
 import type { ValidateCliPlan } from './parseArchlensArgv';
-import { loadBlueprintTree } from './blueprintLoader';
+import { loadBlueprintTree } from './publish/blueprintLoader';
 import { formatArchitectureHealthResult } from './format/formatArchitectureHealth';
 import { materializeGitBaselineBlueprints } from './materializeGitBaseline';
 

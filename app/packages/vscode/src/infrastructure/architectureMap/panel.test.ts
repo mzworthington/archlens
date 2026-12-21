@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_MAP_COPY } from '../../features/editorPreview/domain';
 import { newDiagram, openArchitectureMap } from '../../features/editorPreview';
 
-import { createEditorHost } from '../vscodeHost';
-import { checkout, container, editor } from '../vscodeHostFake';
+import { checkout, container, fakeHost } from '../vscodeHostFake';
 import { subscribeMapScope } from '../mapScope';
 
 import { bindTraceLensView, bindWorkspaceDisplayView } from '../traceLensView';
@@ -11,8 +10,7 @@ import { onBlueprintDiskChange } from './catalog';
 
 describe('editor host', () => {
   it('opens an empty map panel when the trusted folder has no blueprint', async () => {
-    const fake = editor({ trusted: true, files: [] });
-    const host = await createEditorHost(fake.api);
+    const { fake, host } = await fakeHost({ trusted: true, files: [] });
 
     await openArchitectureMap(host);
 
@@ -28,8 +26,7 @@ describe('editor host', () => {
   });
 
   it('replaces the empty map with the diagram in the same panel slot', async () => {
-    const fake = editor({ trusted: true, files: [] });
-    const host = await createEditorHost(fake.api);
+    const { fake, host } = await fakeHost({ trusted: true, files: [] });
     await openArchitectureMap(host);
 
     fake.files.push({
@@ -44,11 +41,10 @@ describe('editor host', () => {
   });
 
   it('opens the diagram beside the blueprint in a trusted folder', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
 
     await openArchitectureMap(host);
 
@@ -68,11 +64,10 @@ describe('editor host', () => {
   });
 
   it('opens a new map after the architecture panel is disposed', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     fake.disposeOpenPanel();
 
@@ -83,11 +78,10 @@ describe('editor host', () => {
   });
 
   it('closes the architecture map without reading a disposed webview', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
 
     expect(() => fake.disposeOpenPanel()).not.toThrow();
@@ -113,11 +107,10 @@ describe('editor host', () => {
       theme: 'light',
       nonce: 'display',
     });
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     fake.send({ type: 'ready' });
     sidebar.disposed = true;
@@ -143,11 +136,10 @@ describe('editor host', () => {
   });
 
   it('tells the open map to use a progress cursor while host work is in progress', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
 
     let busyDuringTask = false;
@@ -168,11 +160,10 @@ describe('editor host', () => {
   });
 
   it('keeps the booting map page and sends the latest diagram once it is ready', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await openArchitectureMap(host);
 
@@ -186,11 +177,10 @@ describe('editor host', () => {
   });
 
   it('marks the open map busy before it reads the next diagram', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     fake.send({ type: 'ready' });
     fake.posted.length = 0;
@@ -204,11 +194,10 @@ describe('editor host', () => {
   });
 
   it('refreshes the diagram when the save path uses backslashes', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
@@ -221,11 +210,10 @@ describe('editor host', () => {
   });
 
   it('keeps the diagram when a save is no longer a blueprint', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     const before = fake.html.length;
 
@@ -236,11 +224,10 @@ describe('editor host', () => {
   });
 
   it('refreshes the diagram when the blueprint is saved', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
@@ -254,11 +241,10 @@ describe('editor host', () => {
   });
 
   it('keeps the canvas page and posts the next diagram once the map is ready', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
     const pages = fake.html.length;
@@ -278,14 +264,13 @@ describe('editor host', () => {
     const stop = subscribeMapScope(scope => {
       scopes.push(scope);
     });
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [
         { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/.archlens/blueprints/api.yaml', content: container },
       ],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
@@ -306,12 +291,11 @@ describe('editor host', () => {
   });
 
   it('opens a new diagram from the workspace file', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       diagramName: 'Orders',
       writeBlueprint: true,
     });
-    const host = await createEditorHost(fake.api);
 
     await newDiagram(host);
 
@@ -320,11 +304,10 @@ describe('editor host', () => {
   });
 
   it('opens an existing architecture map for editing', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
 
     await openArchitectureMap(host);
 
@@ -333,12 +316,11 @@ describe('editor host', () => {
   });
 
   it('titles the map with the in-scope system name and system logo', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
+      extensionUri: '/ext',
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    fake.api.extensionUri = { fsPath: '/ext', toString: () => '/ext' };
-    const host = await createEditorHost(fake.api);
 
     await openArchitectureMap(host);
 
@@ -347,15 +329,14 @@ describe('editor host', () => {
   });
 
   it('retitles the map with the container name and container logo after drill', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
+      extensionUri: '/ext',
       files: [
         { path: '/repo/.archlens/blueprints/context.yaml', content: checkout },
         { path: '/repo/.archlens/blueprints/api.yaml', content: container },
       ],
     });
-    fake.api.extensionUri = { fsPath: '/ext', toString: () => '/ext' };
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
 
@@ -366,12 +347,11 @@ describe('editor host', () => {
   });
 
   it('retitles the map when a diagram edit changes the in-scope name', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
+      extensionUri: '/ext',
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    fake.api.extensionUri = { fsPath: '/ext', toString: () => '/ext' };
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
 
     await fake.send({
@@ -384,11 +364,10 @@ describe('editor host', () => {
   });
 
   it('does not repaint the map when a canvas sync saves the open blueprint', async () => {
-    const fake = editor({
+    const { fake, host } = await fakeHost({
       trusted: true,
       files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
     });
-    const host = await createEditorHost(fake.api);
     await openArchitectureMap(host);
     await fake.send({ type: 'ready' });
     fake.posted.length = 0;

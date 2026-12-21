@@ -113,6 +113,22 @@ export interface UiState {
   setIsLoading: (loading: boolean | string) => void;
 }
 
+function updateExternalFlags(
+  state: UiStoreSlice,
+  patch: Partial<Pick<UiState, 'showUpstreamExternals' | 'showDownstreamExternals'>>
+): Partial<UiStoreSlice> {
+  const showUpstreamExternals = patch.showUpstreamExternals ?? state.showUpstreamExternals;
+  const showDownstreamExternals = patch.showDownstreamExternals ?? state.showDownstreamExternals;
+  return {
+    ...patch,
+    dependencyViewMode: dependencyModeForExternalToggles(
+      state.dependencyViewMode,
+      showUpstreamExternals,
+      showDownstreamExternals
+    ),
+  };
+}
+
 export const createUiState = (
   set: {
     bivarianceHack(
@@ -175,47 +191,17 @@ export const createUiState = (
   },
   toggleShowTests: () => set(state => ({ showTests: !state.showTests })),
   toggleShowUpstreamExternals: () =>
-    set(state => {
-      const showUpstreamExternals = !state.showUpstreamExternals;
-      return {
-        showUpstreamExternals,
-        dependencyViewMode: dependencyModeForExternalToggles(
-          state.dependencyViewMode,
-          showUpstreamExternals,
-          state.showDownstreamExternals
-        ),
-      };
-    }),
+    set(state =>
+      updateExternalFlags(state, { showUpstreamExternals: !state.showUpstreamExternals })
+    ),
   toggleShowDownstreamExternals: () =>
-    set(state => {
-      const showDownstreamExternals = !state.showDownstreamExternals;
-      return {
-        showDownstreamExternals,
-        dependencyViewMode: dependencyModeForExternalToggles(
-          state.dependencyViewMode,
-          state.showUpstreamExternals,
-          showDownstreamExternals
-        ),
-      };
-    }),
+    set(state =>
+      updateExternalFlags(state, { showDownstreamExternals: !state.showDownstreamExternals })
+    ),
   setShowUpstreamExternals: show =>
-    set(state => ({
-      showUpstreamExternals: show,
-      dependencyViewMode: dependencyModeForExternalToggles(
-        state.dependencyViewMode,
-        show,
-        state.showDownstreamExternals
-      ),
-    })),
+    set(state => updateExternalFlags(state, { showUpstreamExternals: show })),
   setShowDownstreamExternals: show =>
-    set(state => ({
-      showDownstreamExternals: show,
-      dependencyViewMode: dependencyModeForExternalToggles(
-        state.dependencyViewMode,
-        state.showUpstreamExternals,
-        show
-      ),
-    })),
+    set(state => updateExternalFlags(state, { showDownstreamExternals: show })),
   setDependencyViewMode: mode =>
     set({
       dependencyViewMode: mode,

@@ -55,13 +55,17 @@ function domainFromEntityRef(ref: EntityRef): string {
   return EntityRefUtil.getImpactedDomainGroup(ref);
 }
 
+function roundTenth(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
 function computeOverallIntegrity(integrityHeat: Map<EntityRef, number>): number {
   const impacted = [...integrityHeat.entries()].filter(([, intensity]) => intensity > 0);
   if (impacted.length === 0) return 100;
 
   const scores = impacted.map(([, intensity]) => (1 - intensity) * 100);
   const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
-  return Math.round(mean * 10) / 10;
+  return roundTenth(mean);
 }
 
 /**
@@ -72,6 +76,21 @@ function mergeHeatHops(dst: Map<EntityRef, number>, src: Map<EntityRef, number>)
     const existing = dst.get(nodeId);
     dst.set(nodeId, existing == null ? hop : Math.min(existing, hop));
   }
+}
+
+function mergeMaxHeat(dst: Map<EntityRef, number>, src: Map<EntityRef, number>): void {
+  for (const [nodeId, intensity] of src) {
+    const existing = dst.get(nodeId) ?? 0;
+    dst.set(nodeId, Math.min(1, Math.max(existing, intensity)));
+  }
+}
+
+function extractImpacted(heat: Map<EntityRef, number>): {
+  nodes: EntityRef[];
+  domains: string[];
+} {
+  const nodes = [...heat.entries()].filter(([, intensity]) => intensity > 0).map(([id]) => id);
+  return { nodes, domains: [...new Set(nodes.map(domainFromEntityRef))] };
 }
 
 /** Hop distances for ripple animation (same propagation order as blast radius). */
@@ -125,17 +144,11 @@ export function runResilienceSimulation(schema: SystemSchema, spec: ChaosSpec): 
         }
       );
       for (const stopped of blast.propagationStoppedAt) propagationStoppedAt.add(stopped);
-      for (const [nodeId, intensity] of blast.heat) {
-        const existing = mergedHeat.get(nodeId) ?? 0;
-        mergedHeat.set(nodeId, Math.min(1, Math.max(existing, intensity)));
-      }
+      mergeMaxHeat(mergedHeat, blast.heat);
       mergeHeatHops(mergedHeatHops, blast.heatHops);
 
       const integrity = computeIntegrityRadius(schema, { ...fault, nodeId: targetId });
-      for (const [nodeId, intensity] of integrity.integrityHeat) {
-        const existing = mergedIntegrityHeat.get(nodeId) ?? 0;
-        mergedIntegrityHeat.set(nodeId, Math.min(1, Math.max(existing, intensity)));
-      }
+      mergeMaxHeat(mergedIntegrityHeat, integrity.integrityHeat);
     }
   }
 
@@ -143,25 +156,18 @@ export function runResilienceSimulation(schema: SystemSchema, spec: ChaosSpec): 
   const entryPointSlas: Record<EntityRef, number> = {};
   for (const entry of entryPoints) {
     const impact = mergedHeat.get(entry) ?? 0;
-    entryPointSlas[entry] = Math.round((1 - impact) * 1000) / 10;
+    entryPointSlas[entry] = roundTenth((1 - impact) * 100);
   }
 
   const slaValues = Object.values(entryPointSlas);
   const overallSla =
     slaValues.length > 0
-      ? Math.round((slaValues.reduce((a, b) => a + b, 0) / slaValues.length) * 10) / 10
+      ? roundTenth(slaValues.reduce((a, b) => a + b, 0) / slaValues.length)
       : 100;
 
-  const impactedNodes = [...mergedHeat.entries()]
-    .filter(([, intensity]) => intensity > 0)
-    .map(([id]) => id);
-
-  const integrityImpactedNodes = [...mergedIntegrityHeat.entries()]
-    .filter(([, intensity]) => intensity > 0)
-    .map(([id]) => id);
-
-  const impactedDomains = [...new Set(impactedNodes.map(domainFromEntityRef))];
-  const integrityImpactedDomains = [...new Set(integrityImpactedNodes.map(domainFromEntityRef))];
+  const { nodes: impactedNodes, domains: impactedDomains } = extractImpacted(mergedHeat);
+  const { nodes: integrityImpactedNodes, domains: integrityImpactedDomains } =
+    extractImpacted(mergedIntegrityHeat);
 
   const spofs = detectSpofs(schema);
   const overallIntegrity = computeOverallIntegrity(mergedIntegrityHeat);

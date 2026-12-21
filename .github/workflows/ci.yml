@@ -64,6 +64,9 @@ jobs:
         run: pnpm lint
         working-directory: app
 
+      - name: Pipeline scripts
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+
       - name: Typecheck
         run: pnpm typecheck
         working-directory: app

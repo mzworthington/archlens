@@ -1,10 +1,9 @@
 import { throwIfAborted } from '@archlens/analysis/cancellation';
-import type { ForensicsOptions } from '../domain/options';
-import type { ImportGraphPort } from '../domain/ports';
+import type { ForensicsOptions, ImportGraphPort } from '@archlens/analysis/forensics';
 import {
   extractRelativeImportsFromTree,
   type TreeSitterScanCache,
-} from '../../analysis/adapters/parsing/treeSitterForensics';
+} from '@archlens/analysis/tree-sitter-extract';
 import path from 'path';
 import fs from 'fs';
 import Parser from 'web-tree-sitter';

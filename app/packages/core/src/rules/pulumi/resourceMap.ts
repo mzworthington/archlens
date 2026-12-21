@@ -1,4 +1,4 @@
-import { pushNode, type InfraEdge, type InfraNode } from '../infra/infraIr';
+import { createEdgeAdder, pushNode, type InfraEdge, type InfraNode } from '../infra/infraIr';
 import { pulumiTypeToProviderType } from './typeMap';
 
 export { pushNode };
@@ -70,21 +70,7 @@ export function buildYamlEdges(
   keyToAddress: Map<string, string>,
   warnings: string[]
 ): InfraEdge[] {
-  const edges: InfraEdge[] = [];
-  const edgeKeys = new Set<string>();
-  const addressSet = new Set(nodes.map(n => n.address));
-
-  const addEdge = (from: string, to: string, via: string) => {
-    if (from === to) return;
-    if (!addressSet.has(to)) {
-      warnings.push(`unresolved-ref:${via}`);
-      return;
-    }
-    const key = `${from}->${to}`;
-    if (edgeKeys.has(key)) return;
-    edgeKeys.add(key);
-    edges.push({ from, to, via });
-  };
+  const { edges, addEdge } = createEdgeAdder(nodes, warnings);
 
   for (const node of nodes) {
     const refs = new Set<string>();

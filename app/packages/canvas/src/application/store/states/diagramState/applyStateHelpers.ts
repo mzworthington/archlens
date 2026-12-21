@@ -10,7 +10,6 @@ import {
   DEPENDENCY_EDGE_STROKE,
   dependencyArrowMarker,
   getClosestHandles,
-  rebuildSchemaFromCanvas,
   relationshipLabelChrome,
 } from '../../layoutUtils';
 import type { BlueprintRFNode, BlueprintRFEdge } from '../../layoutUtils';
@@ -59,6 +58,10 @@ export function resolveWorkspaceName(
   return workspaceName;
 }
 
+function toFqn(ref: string, fileRefMap: Record<string, string>, systemId: string): string {
+  return ref.includes('/') ? ref : fileRefMap[ref] || `${systemId}/${ref}`;
+}
+
 export function mapSchemaToFqns(
   nextSchema: SystemSchema,
   fileRefMap: Record<string, string>,
@@ -68,22 +71,13 @@ export function mapSchemaToFqns(
     ...nextSchema,
     nodes: nextSchema.nodes.map((node: SystemNode) => ({
       ...node,
-      entityRef:
-        node.entityRef && node.entityRef.includes('/')
-          ? node.entityRef
-          : fileRefMap[node.entityRef || ''] || `${systemId}/${node.entityRef || ''}`,
+      entityRef: toFqn(node.entityRef || '', fileRefMap, systemId),
     })),
-    dependencies: nextSchema.dependencies.map((dep: SystemDependency) => {
-      const fromFQN = dep.from.includes('/')
-        ? dep.from
-        : fileRefMap[dep.from] || `${systemId}/${dep.from}`;
-      const toFQN = dep.to.includes('/') ? dep.to : fileRefMap[dep.to] || `${systemId}/${dep.to}`;
-      return {
-        ...dep,
-        from: fromFQN,
-        to: toFQN,
-      };
-    }),
+    dependencies: nextSchema.dependencies.map((dep: SystemDependency) => ({
+      ...dep,
+      from: toFqn(dep.from, fileRefMap, systemId),
+      to: toFqn(dep.to, fileRefMap, systemId),
+    })),
   };
 }
 
@@ -100,12 +94,8 @@ export function highlightEdgesForValidation(
   );
 
   return edgesWithHandles.map(edge => {
-    const sourceRef =
-      fileRefMap[edge.source] ||
-      (edge.source.includes('/') ? edge.source : `${systemId}/${edge.source}`);
-    const targetRef =
-      fileRefMap[edge.target] ||
-      (edge.target.includes('/') ? edge.target : `${systemId}/${edge.target}`);
+    const sourceRef = fileRefMap[edge.source] || toFqn(edge.source, fileRefMap, systemId);
+    const targetRef = fileRefMap[edge.target] || toFqn(edge.target, fileRefMap, systemId);
     const isCycleEdge = cycleNodes.has(sourceRef) && cycleNodes.has(targetRef);
     const stroke = isCycleEdge
       ? '#ef4444'
@@ -145,26 +135,4 @@ export function resolveCanvasNodeEntityRefs(
       },
     };
   });
-}
-
-export function buildNextSchemaFromCanvas(
-  name: string,
-  version: string,
-  level: C4Level,
-  nextNodes: BlueprintRFNode[],
-  edgesWithHandles: BlueprintRFEdge[],
-  entityRef: string | undefined,
-  source?: SystemSchema['source'],
-  persistLayoutCoordinates = true
-): SystemSchema {
-  return rebuildSchemaFromCanvas(
-    name,
-    version,
-    level,
-    nextNodes,
-    edgesWithHandles,
-    entityRef,
-    source,
-    persistLayoutCoordinates
-  );
 }

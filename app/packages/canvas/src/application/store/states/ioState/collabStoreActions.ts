@@ -93,6 +93,24 @@ export function createCollabStoreActions(
     return comments.filter(comment => ids.has(comment.id));
   };
 
+  const syncRoomCommentsToSidecar = (
+    flushPath: string,
+    live: NodeComment[],
+    seen: ReadonlySet<string>,
+    basePersisted: readonly NodeComment[],
+    updateStore: boolean
+  ) => {
+    const { isWorkspaceOpen, isSampleWorkspace, workspacePort, logger } = get();
+    if (!isWorkspaceOpen || isSampleWorkspace || !flushPath) return;
+    if (live.length === 0 && seen.size === 0) return;
+    const persistedDoc: CollabCommentDocument = {
+      comments: Object.fromEntries(basePersisted.map(comment => [comment.id, comment])),
+    };
+    const merged = projectRoomComments(persistedDoc, live, seen);
+    if (updateStore) set({ persistedComments: Object.values(merged.comments) });
+    void flushCommentSidecar(flushPath, merged, workspacePort, logger);
+  };
+
   const scheduleRoomSidecarSync = () => {
     const generation = roomSyncGeneration;
     const flushPath = get().currentFilePath;
@@ -101,18 +119,10 @@ export function createCollabStoreActions(
     const seenAtSchedule = new Set(roomCommentIdsSeen);
     setTimeout(() => {
       if (generation !== roomSyncGeneration || !flushPath) return;
-      const { isWorkspaceOpen, isSampleWorkspace, workspacePort, logger } = get();
-      if (!isWorkspaceOpen || isSampleWorkspace) return;
       const stillHere = get().currentFilePath === flushPath;
       const live = commentsForDiagram(flushPath, stillHere ? get().collabComments : liveAtSchedule);
-      if (live.length === 0 && seenAtSchedule.size === 0) return;
       const base = stillHere ? get().persistedComments : persistedAtSchedule;
-      const persistedDoc: CollabCommentDocument = {
-        comments: Object.fromEntries(base.map(comment => [comment.id, comment])),
-      };
-      const merged = projectRoomComments(persistedDoc, live, seenAtSchedule);
-      if (stillHere) set({ persistedComments: Object.values(merged.comments) });
-      void flushCommentSidecar(flushPath, merged, workspacePort, logger);
+      syncRoomCommentsToSidecar(flushPath, live, seenAtSchedule, base, stillHere);
     }, 0);
   };
 
@@ -253,25 +263,12 @@ export function createCollabStoreActions(
     flushOpenRoomComments: () => {
       const flushPath = get().currentFilePath;
       if (!flushPath || !get().collabSessionPort.isActive()) return;
-      const {
-        isWorkspaceOpen,
-        isSampleWorkspace,
-        workspacePort,
-        logger,
-        persistedComments,
-        collabComments,
-      } = get();
-      if (!isWorkspaceOpen || isSampleWorkspace) return;
+      const { persistedComments, collabComments } = get();
       const snapshot = commentsForDiagram(flushPath, collabComments);
       const seen = new Set(roomCommentIdsSeen);
       if (snapshot.length === 0 && seen.size === 0) return;
       roomSyncGeneration += 1;
-      const existingDoc: CollabCommentDocument = {
-        comments: Object.fromEntries(persistedComments.map(comment => [comment.id, comment])),
-      };
-      const merged = projectRoomComments(existingDoc, snapshot, seen);
-      set({ persistedComments: Object.values(merged.comments) });
-      void flushCommentSidecar(flushPath, merged, workspacePort, logger);
+      syncRoomCommentsToSidecar(flushPath, snapshot, seen, persistedComments, true);
     },
 
     leaveCollabRoom: () => {
@@ -280,22 +277,7 @@ export function createCollabStoreActions(
       const seen = new Set(roomCommentIdsSeen);
       roomSyncGeneration += 1;
       get().collabSessionPort.leave();
-
-      const { isWorkspaceOpen, isSampleWorkspace, workspacePort, logger, persistedComments } =
-        get();
-      if (
-        isWorkspaceOpen &&
-        !isSampleWorkspace &&
-        flushPath &&
-        (snapshot.length > 0 || seen.size > 0)
-      ) {
-        const existingDoc: CollabCommentDocument = {
-          comments: Object.fromEntries(persistedComments.map(comment => [comment.id, comment])),
-        };
-        const merged = projectRoomComments(existingDoc, snapshot, seen);
-        set({ persistedComments: Object.values(merged.comments) });
-        void flushCommentSidecar(flushPath, merged, workspacePort, logger);
-      }
+      syncRoomCommentsToSidecar(flushPath, snapshot, seen, get().persistedComments, true);
       roomCommentIdsSeen.clear();
       commentIdsByDiagram.clear();
 

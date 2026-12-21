@@ -10,6 +10,7 @@ import type {
   ObjectStoragePort,
   ObjectStoragePutRequest,
 } from '../ports/objectStoragePort';
+import { buildBaseObjectReaders, normalizeEtag } from './adapterHelpers';
 
 export { HTTP_TRANSIENT_FETCH_ATTEMPTS, httpTransientBackoffMs } from '../lib/httpTransientRetry';
 
@@ -29,8 +30,10 @@ async function fetchBytes(
     try {
       const response = await fetchImpl(url);
       if (response.ok) {
-        const etag = response.headers.get('etag')?.replaceAll('"', '') ?? undefined;
-        return { body: new Uint8Array(await response.arrayBuffer()), etag };
+        return {
+          body: new Uint8Array(await response.arrayBuffer()),
+          etag: normalizeEtag(response.headers.get('etag')),
+        };
       }
       if (response.status >= 400 && response.status < 500 && response.status !== 429) {
         throw new Error(`HTTP ${response.status} for ${url}`);
@@ -60,18 +63,14 @@ export function createHttpObjectStorage(config: HttpObjectStorageConfig): Object
   const fetchImpl = config.fetchImpl ?? fetch;
   const sleep = config.sleep ?? defaultSleep;
 
+  const getObjectWithMeta = async (key: string): Promise<ObjectStorageObjectMeta> => {
+    return fetchBytes(joinPublicBaseUrl(baseUrl, key), fetchImpl, sleep);
+  };
+
   return {
     provider: 'http',
-    async getObject(key: string): Promise<Uint8Array> {
-      return (await this.getObjectWithMeta(key)).body;
-    },
-    async getObjectText(key: string): Promise<string> {
-      const bytes = await this.getObject(key);
-      return new TextDecoder().decode(bytes);
-    },
-    async getObjectWithMeta(key: string): Promise<ObjectStorageObjectMeta> {
-      return fetchBytes(joinPublicBaseUrl(baseUrl, key), fetchImpl, sleep);
-    },
+    ...buildBaseObjectReaders(getObjectWithMeta),
+    getObjectWithMeta,
     async listObjectKeys(_prefix: string): Promise<string[]> {
       throw new Error('HTTP object storage does not support listing');
     },

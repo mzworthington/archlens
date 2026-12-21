@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { TRUST_COPY } from '../domain';
-import { host } from '../testHost';
+import { blueprintYaml, host } from '../testHost';
 import { createChild, newDiagram } from './handler';
+
+const ordersContext = blueprintYaml({ level: 'context', entityRef: 'orders', name: 'Orders' });
 
 describe('new diagram command', () => {
   it('writes a new diagram into the workspace blueprints folder', async () => {
@@ -24,19 +26,11 @@ describe('new diagram command', () => {
   });
 
   it('creates a child when a diagram in the list is already selected', async () => {
-    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
-level: context
-metadata:
-  name: Orders
-  entityRef: orders
-nodes: []
-dependencies: []
-`;
     const editor = host({
       trusted: true,
       diagramName: 'Billing',
       selectedPath: '/repo/blueprints/orders/context.yaml',
-      files: [{ path: '/repo/blueprints/orders/context.yaml', content: parent }],
+      files: [{ path: '/repo/blueprints/orders/context.yaml', content: ordersContext }],
     });
 
     await newDiagram(editor);
@@ -64,19 +58,11 @@ dependencies: []
 
 describe('create child command', () => {
   it('writes a container diagram under a system', async () => {
-    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
-level: context
-metadata:
-  name: Orders
-  entityRef: orders
-nodes: []
-dependencies: []
-`;
     const editor = host({
       trusted: true,
       diagramName: 'Billing',
       selectedPath: '/repo/blueprints/orders/context.yaml',
-      files: [{ path: '/repo/blueprints/orders/context.yaml', content: parent }],
+      files: [{ path: '/repo/blueprints/orders/context.yaml', content: ordersContext }],
     });
 
     await createChild(editor);
@@ -94,19 +80,11 @@ dependencies: []
   });
 
   it('names the parent map node after the child diagram', async () => {
-    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
-level: context
-metadata:
-  name: Orders
-  entityRef: orders
-nodes: []
-dependencies: []
-`;
     const editor = host({
       trusted: true,
       diagramName: 'Billing',
       selectedPath: '/repo/blueprints/orders/context.yaml',
-      files: [{ path: '/repo/blueprints/orders/context.yaml', content: parent }],
+      files: [{ path: '/repo/blueprints/orders/context.yaml', content: ordersContext }],
     });
 
     await createChild(editor);
@@ -122,14 +100,7 @@ dependencies: []
   });
 
   it('writes a component diagram under a container', async () => {
-    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
-level: container
-metadata:
-  name: Orders
-  entityRef: orders
-nodes: []
-dependencies: []
-`;
+    const parent = blueprintYaml({ level: 'container', entityRef: 'orders', name: 'Orders' });
     const editor = host({
       trusted: true,
       diagramName: 'API',
@@ -153,14 +124,11 @@ dependencies: []
   });
 
   it('writes a component diagram under a component', async () => {
-    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
-level: component
-metadata:
-  name: Orders API
-  entityRef: orders/api
-nodes: []
-dependencies: []
-`;
+    const parent = blueprintYaml({
+      level: 'component',
+      entityRef: 'orders/api',
+      name: 'Orders API',
+    });
     const editor = host({
       trusted: true,
       diagramName: 'Handler',

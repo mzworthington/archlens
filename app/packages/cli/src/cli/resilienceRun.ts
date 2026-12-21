@@ -11,7 +11,7 @@ import {
 import { NodeFileSystemAdapter } from '../analysis/adapters/nodeFileSystem';
 import { ConsoleLogger } from '../analysis/adapters/consoleLogger';
 import type { ResilienceCliPlan, ResilienceOutputFormat } from './parseArchlensArgv';
-import { loadBlueprintTree } from './blueprintLoader';
+import { loadBlueprintTree } from './publish/blueprintLoader';
 import { formatEstateResilienceResult } from './format/formatEstateResilienceResult';
 
 async function listYamlFiles(rootDir: string): Promise<string[]> {

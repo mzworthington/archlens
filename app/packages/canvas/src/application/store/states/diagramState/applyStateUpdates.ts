@@ -16,9 +16,8 @@ import {
   mapSchemaToFqns,
   highlightEdgesForValidation,
   resolveCanvasNodeEntityRefs,
-  buildNextSchemaFromCanvas,
 } from './applyStateHelpers';
-import { sortNodesForReactFlow } from '../../layoutUtils';
+import { rebuildSchemaFromCanvas, sortNodesForReactFlow } from '../../layoutUtils';
 import { setSessionLayout, schemaLayoutFingerprint } from '../../sessionLayoutCache';
 import type { BlueprintStoreSet } from '../../store';
 import type { CollabSessionPort, LoggerPort, WorkingCopyPort } from '../../../../core';
@@ -91,7 +90,7 @@ export function applyStateUpdates(
   const orderedNodes = sortNodesForReactFlow(nextNodes);
   const edgesWithHandles = attachClosestHandles(orderedNodes, nextEdges);
   const source = preservedSource !== undefined ? preservedSource : currentSchema.source;
-  const nextSchema = buildNextSchemaFromCanvas(
+  const nextSchema = rebuildSchemaFromCanvas(
     name,
     version,
     level,

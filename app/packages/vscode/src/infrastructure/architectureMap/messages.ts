@@ -1,4 +1,4 @@
-import type { MapPanelAction } from '../../features/editorPreview/mapSession';
+import type { MapPanelAction } from '../../features/editorPreview/mapSession/ports';
 
 export function panelAction(message: unknown): MapPanelAction | undefined {
   if (!isRecord(message)) return undefined;

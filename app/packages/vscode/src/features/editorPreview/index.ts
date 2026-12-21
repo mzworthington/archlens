@@ -1,7 +1,10 @@
-export { openArchitectureMap, openBlueprintFile } from './openArchitectureMap';
-export { newDiagram, createChild } from './newDiagram';
-export { generateFromWorkspace, compareWithScan } from './generateFromWorkspace';
-export { copyDiagram } from './copyDiagram';
-export { revealNodeInMap, followActiveFile } from './revealNode';
-export { showHotspots } from './showHotspots';
-export { deleteBlueprint } from './deleteBlueprint';
+export { openArchitectureMap, openBlueprintFile } from './openArchitectureMap/handler';
+export { newDiagram, createChild } from './newDiagram/handler';
+export { generateFromWorkspace, compareWithScan } from './generateFromWorkspace/handler';
+export {
+  copyDiagram,
+  deleteBlueprint,
+  followActiveFile,
+  revealNodeInMap,
+  showHotspots,
+} from './mapCommands';

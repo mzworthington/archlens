@@ -171,21 +171,7 @@ export function parseIacToSchema(
   path: string,
   options: IacImportOptions
 ): IacParseResult {
-  const kind = resolveKind(path, source, options.kind);
-  const vendor = vendorForKind(kind);
-
-  if (vendor === 'terraform') {
-    const format = kind === 'terraform-json' ? 'json' : 'hcl';
-    const result = parseTerraformBatchToSchema(
-      [{ path, content: source, sourceFormat: format }],
-      options
-    );
-    return { schema: result.schema, vendor, format: result.format, warnings: result.warnings };
-  }
-
-  const format = pulumiFormatForKind(kind);
-  const result = parsePulumiFiles([{ path, content: source, sourceFormat: format }], options);
-  return { schema: result.schema, vendor, format: result.format, warnings: result.warnings };
+  return parseIacBatchToSchema([{ path, content: source }], options);
 }
 
 export function parseIacBatchToSchema(
@@ -194,7 +180,10 @@ export function parseIacBatchToSchema(
 ): IacParseResult {
   if (files.length === 0) {
     const kind = options.kind && options.kind !== 'auto' ? options.kind : 'terraform-hcl';
-    return parseIacToSchema('', defaultPathForKind(kind), { ...options, kind });
+    return parseIacBatchToSchema([{ path: defaultPathForKind(kind), content: '' }], {
+      ...options,
+      kind,
+    });
   }
 
   const kinds = files.map(file => resolveKind(file.path, file.content, options.kind));
@@ -206,20 +195,19 @@ export function parseIacBatchToSchema(
   const vendor = [...vendors][0];
 
   if (vendor === 'terraform') {
-    const tfFiles: TerraformSourceFile[] = files.map(file => ({
+    const tfFiles: TerraformSourceFile[] = files.map((file, i) => ({
       path: file.path,
       content: file.content,
-      sourceFormat:
-        resolveKind(file.path, file.content, options.kind) === 'terraform-json' ? 'json' : 'hcl',
+      sourceFormat: kinds[i] === 'terraform-json' ? 'json' : 'hcl',
     }));
     const result = parseTerraformBatchToSchema(tfFiles, options);
     return { schema: result.schema, vendor, format: result.format, warnings: result.warnings };
   }
 
-  const pulumiFiles: PulumiSourceFile[] = files.map(file => ({
+  const pulumiFiles: PulumiSourceFile[] = files.map((file, i) => ({
     path: file.path,
     content: file.content,
-    sourceFormat: pulumiFormatForKind(resolveKind(file.path, file.content, options.kind)),
+    sourceFormat: pulumiFormatForKind(kinds[i]),
   }));
   const result = parsePulumiFiles(pulumiFiles, options);
   return { schema: result.schema, vendor, format: result.format, warnings: result.warnings };

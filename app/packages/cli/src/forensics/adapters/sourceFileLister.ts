@@ -1,7 +1,6 @@
 import { createSourcePathFilter } from '../../analysis/adapters/pathFilter/sourcePathFilter';
 import { throwIfAborted } from '@archlens/analysis/cancellation';
-import type { ForensicsOptions } from '../domain/options';
-import type { SourceFileListerPort } from '../domain/ports';
+import type { ForensicsOptions, SourceFileListerPort } from '@archlens/analysis/forensics';
 import { listFilesForGlob } from './sourceFileWalk';
 
 export class SourceFileListerAdapter implements SourceFileListerPort {

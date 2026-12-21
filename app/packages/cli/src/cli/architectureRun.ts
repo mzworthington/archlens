@@ -10,7 +10,7 @@ import { IacAnalyzer } from '@archlens/analysis/iac';
 import { isCancellationError } from '@archlens/analysis/cancellation';
 import { DEFAULT_SCAN_GLOB } from '@archlens/analysis/options';
 import { assessArchitectureHealth, DEFAULT_BLUEPRINTS_DIR } from '@archlens/core';
-import { loadBlueprintTree } from './blueprintLoader';
+import { loadBlueprintTree } from './publish/blueprintLoader';
 import { writeTraceLensIndexFile } from './writeTraceLensIndex';
 import {
   loadAnalysisConfig,
@@ -19,10 +19,10 @@ import {
 } from '../analysis/adapters/loadAnalysisConfig';
 import { createCliCancellation, type CliCancellation } from '../analysis/adapters/cliCancellation';
 import { collectFileMetrics } from '../forensics/collectFileMetrics';
-import { TreeSitterScanCache } from '../analysis/adapters/parsing/treeSitterForensics';
+import { TreeSitterScanCache } from '@archlens/analysis/tree-sitter-extract';
 import { collectGitProvenance } from '../analysis/adapters/gitProvenance';
 import type { InteractiveGitChoice } from './interactive/interactiveGitChoice';
-import type { FileMetrics } from '../forensics/domain/types';
+import type { FileMetrics } from '@archlens/analysis/forensics';
 import type { ArchlensCliPlan } from './parseArchlensArgv';
 import { formatAnalysisSpinnerMessage, formatSuccessOutro } from './cliBanner';
 import { promptArchitectureInteractive } from './promptArchitectureInteractive';

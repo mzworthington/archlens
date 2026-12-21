@@ -1,8 +1,7 @@
 import type { NodeType } from '../../models/schema';
-import { systemSchemaPublicUrl } from '../../models/schemaVersion';
 import { slugify } from '../../lib/slug';
 import type { MermaidImportOptions, MermaidParseResult, ParsedEdge, ParsedNode } from './types';
-import { defaultTypeForLevel, scopeSchema, stripComments } from './types';
+import { buildMermaidSchema, defaultTypeForLevel, stripComments } from './types';
 
 function inferTypeFromShape(shape: string, fallback: NodeType): NodeType {
   if (shape === 'database') return 'relational-database';
@@ -109,31 +108,17 @@ function parseFlowchartNode(line: string, defaultType: NodeType): ParsedNode | n
 }
 
 function parseFlowchartEdge(line: string): ParsedEdge | null {
-  const dotted = line.match(
-    /^([\w]+)(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?\s*-\.->\s*(?:\|"([^"]*)"\|\s*)?([\w]+)(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?\s*$/
+  const match = line.match(
+    /^([\w]+)(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?\s*(-\.->|-->)\s*(?:\|"([^"]*)"\|\s*)?([\w]+)(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?\s*$/
   );
-  if (dotted) {
-    return {
-      from: slugify(dotted[1]),
-      to: slugify(dotted[3]),
-      type: 'publish-subscribe',
-      description: dotted[2]?.trim(),
-    };
-  }
+  if (!match) return null;
 
-  const solid = line.match(
-    /^([\w]+)(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?\s*-->\s*(?:\|"([^"]*)"\|\s*)?([\w]+)(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?\s*$/
-  );
-  if (solid) {
-    return {
-      from: slugify(solid[1]),
-      to: slugify(solid[3]),
-      type: 'direct-call',
-      description: solid[2]?.trim(),
-    };
-  }
-
-  return null;
+  return {
+    from: slugify(match[1]),
+    to: slugify(match[4]),
+    type: match[2] === '-.->' ? 'publish-subscribe' : 'direct-call',
+    description: match[3]?.trim(),
+  };
 }
 
 function extractNodesFromEdgeLine(line: string, defaultType: NodeType): ParsedNode[] {
@@ -196,19 +181,14 @@ export function parseFlowchart(source: string, options: MermaidImportOptions): M
           registerParsedNode(nodeMap, n, currentParentGroupId());
         }
       }
-      if (!nodeMap.has(edge.from)) {
-        registerParsedNode(
-          nodeMap,
-          { id: edge.from, name: edge.from, type: defaultType },
-          currentParentGroupId()
-        );
-      }
-      if (!nodeMap.has(edge.to)) {
-        registerParsedNode(
-          nodeMap,
-          { id: edge.to, name: edge.to, type: defaultType },
-          currentParentGroupId()
-        );
+      for (const endpointId of [edge.from, edge.to]) {
+        if (!nodeMap.has(endpointId)) {
+          registerParsedNode(
+            nodeMap,
+            { id: endpointId, name: endpointId, type: defaultType },
+            currentParentGroupId()
+          );
+        }
       }
       continue;
     }
@@ -219,32 +199,14 @@ export function parseFlowchart(source: string, options: MermaidImportOptions): M
     }
   }
 
-  const nodes = [...nodeMap.values()];
-  const nodeIds = new Set(nodes.map(n => n.id));
-
-  const schema = {
-    name: 'Imported Flowchart',
-    version: systemSchemaPublicUrl(),
-    level: options.targetLevel,
-    nodes: nodes.map(n => ({
-      entityRef: n.id,
-      type: n.type,
-      name: n.name,
-      external: n.external,
-      ...(n.parentGroupId ? { parentEntityRef: n.parentGroupId } : {}),
-    })),
-    dependencies: edges
-      .filter(e => nodeIds.has(e.from) && nodeIds.has(e.to))
-      .map(e => ({
-        from: e.from,
-        to: e.to,
-        type: e.type,
-        description: e.description,
-      })),
-  };
-
   return {
-    schema: scopeSchema(schema, options.parentEntityRef),
+    schema: buildMermaidSchema(
+      'Imported Flowchart',
+      options.targetLevel,
+      [...nodeMap.values()],
+      edges,
+      options.parentEntityRef
+    ),
     format: 'flowchart',
     warnings,
   };

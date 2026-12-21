@@ -1,7 +1,6 @@
 import type { SystemSchema } from '../../models/schema';
 import { infraIrToSchema, type InfraImportOptions } from '../infra/infraSchemaMap';
 import type { InfraEdge, InfraIR, InfraNode } from '../infra/infraIr';
-import { buildYamlEdges, yamlResourcesToNodes } from './resourceMap';
 import {
   detectFormat,
   parseYamlDocument,
@@ -117,23 +116,7 @@ export function parsePulumiBatchToSchema(
 
   const parts: InfraIR[] = [];
   if (yamlDocs.length > 0) {
-    const nodes: InfraNode[] = [];
-    const seen = new Map<string, string>();
-    const allKeyToAddress = new Map<string, string>();
-    const warnings: string[] = [];
-
-    for (const { label, doc } of yamlDocs) {
-      const keyToAddress = yamlResourcesToNodes(doc, label, nodes, seen);
-      for (const [key, address] of keyToAddress) {
-        allKeyToAddress.set(key, address);
-      }
-    }
-
-    parts.push({
-      nodes,
-      edges: buildYamlEdges(nodes, allKeyToAddress, warnings),
-      warnings,
-    });
+    parts.push(yamlDocumentToInfraIR(yamlDocs));
   }
 
   for (const file of tsFiles) {

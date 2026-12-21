@@ -5,7 +5,7 @@ import {
   DEFAULT_FORENSICS_OPTIONS,
   mergeForensicsOptions,
   type ForensicsOptions,
-} from '../domain/options';
+} from '@archlens/analysis/forensics';
 
 export type LoadedForensicsConfig = Partial<ForensicsOptions> & {
   configPath?: string;

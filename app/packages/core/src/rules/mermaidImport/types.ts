@@ -1,4 +1,5 @@
 import type { C4Level, NodeType, SystemDependency, SystemSchema } from '../../models/schema';
+import { systemSchemaPublicUrl } from '../../models/schemaVersion';
 import { resolveShortEntityRef } from '../../lib/entityRef';
 
 export type MermaidFormat =
@@ -54,7 +55,7 @@ function scopeNodeRef(ref: string, parentEntityRef?: string): string {
   return resolveShortEntityRef(ref, parentEntityRef, undefined);
 }
 
-export function scopeSchema(schema: SystemSchema, parentEntityRef?: string): SystemSchema {
+function scopeSchema(schema: SystemSchema, parentEntityRef?: string): SystemSchema {
   if (!parentEntityRef) return schema;
   return {
     ...schema,
@@ -68,4 +69,37 @@ export function scopeSchema(schema: SystemSchema, parentEntityRef?: string): Sys
       to: scopeNodeRef(d.to, parentEntityRef),
     })),
   };
+}
+
+export function buildMermaidSchema(
+  name: string,
+  level: C4Level,
+  nodes: ParsedNode[],
+  edges: ParsedEdge[],
+  parentEntityRef?: string
+): SystemSchema {
+  const nodeIds = new Set(nodes.map(n => n.id));
+  return scopeSchema(
+    {
+      name,
+      version: systemSchemaPublicUrl(),
+      level,
+      nodes: nodes.map(n => ({
+        entityRef: n.id,
+        type: n.type,
+        name: n.name,
+        external: n.external,
+        ...(n.parentGroupId ? { parentEntityRef: n.parentGroupId } : {}),
+      })),
+      dependencies: edges
+        .filter(e => nodeIds.has(e.from) && nodeIds.has(e.to))
+        .map(e => ({
+          from: e.from,
+          to: e.to,
+          type: e.type,
+          description: e.description,
+        })),
+    },
+    parentEntityRef
+  );
 }

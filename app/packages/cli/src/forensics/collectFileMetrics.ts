@@ -1,14 +1,24 @@
 import path from 'path';
 import { ConsoleLogger } from '../analysis/adapters/consoleLogger';
-import { collectFileMetricsFromPorts, type ForensicsOptions } from '@archlens/analysis/forensics';
-import type { FileMetrics } from './domain/types';
+import {
+  collectFileMetricsFromPorts,
+  type FileMetrics,
+  type ForensicsOptions,
+} from '@archlens/analysis/forensics';
 import { GitLogHistoryAdapter } from './adapters/gitLogHistory';
 import { TreeSitterImportGraphAdapter } from './adapters/treeSitterImportGraph';
-import type { TreeSitterScanCache } from '../analysis/adapters/parsing/treeSitterForensics';
+import type { TreeSitterScanCache } from '@archlens/analysis/tree-sitter-extract';
 import { loadForensicsConfig, resolveForensicsOptions } from './adapters/loadForensicsConfig';
 import { SourceFileListerAdapter } from './adapters/sourceFileLister';
 import { TreeSitterComplexityAdapter } from './adapters/treeSitterComplexity';
-import type { GitForensicsCliFlags } from './domain/options';
+
+export interface GitForensicsCliFlags {
+  sinceDays: number | undefined;
+  maxCouplingCommitFiles: number | undefined;
+  glob: string | undefined;
+  ignore: string[];
+  targetPath: string;
+}
 
 /**
  * Collect per-file forensics metrics for attaching onto architecture nodes.

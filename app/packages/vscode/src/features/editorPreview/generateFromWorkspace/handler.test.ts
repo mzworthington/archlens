@@ -10,7 +10,7 @@ import {
 
 import { checkout, host } from '../testHost';
 
-import { openArchitectureMap } from '../openArchitectureMap';
+import { openArchitectureMap } from '../openArchitectureMap/handler';
 import { generateFromWorkspace } from './handler';
 
 describe('generate diagram command', () => {

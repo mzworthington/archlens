@@ -1,5 +1,5 @@
 import {
-  resolveRelativeImportPath,
+  resolveRelativeComponentId,
   resolveTrailingFolderComponent,
   type ComponentIdentity,
 } from './folderComponentRollup';
@@ -33,10 +33,11 @@ export function resolveGoImportComponentId(
   fromRelativePath: string,
   moduleSpecifier: string
 ): string | null {
-  const targetPath = resolveRelativeImportPath(fromRelativePath, moduleSpecifier, '.go');
-  if (!targetPath) return null;
-
-  const fileName = targetPath.split('/').pop() ?? '';
-  const baseName = fileName.replace(STRIP_EXTENSION, '');
-  return resolveGoComponent(targetPath, baseName)?.componentId ?? null;
+  return resolveRelativeComponentId(
+    fromRelativePath,
+    moduleSpecifier,
+    '.go',
+    STRIP_EXTENSION,
+    resolveGoComponent
+  );
 }

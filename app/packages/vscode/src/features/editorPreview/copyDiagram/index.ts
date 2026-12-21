@@ -1,1 +1,0 @@
-export { copyDiagram } from './handler';

@@ -1,5 +1,6 @@
 import {
   resolveFolderRolledComponent,
+  resolveRelativeComponentId,
   resolveRelativeImportPath,
   type ComponentIdentity,
 } from './folderComponentRollup';
@@ -64,10 +65,11 @@ export function resolveTypeScriptImportComponentId(
   fromRelativePath: string,
   moduleSpecifier: string
 ): string | null {
-  const targetPath = resolveRelativeTypeScriptImportPath(fromRelativePath, moduleSpecifier);
-  if (!targetPath) return null;
-
-  const fileName = targetPath.split('/').pop() ?? '';
-  const baseName = fileName.replace(STRIP_EXTENSION, '');
-  return resolveTypeScriptComponent(targetPath, baseName)?.componentId ?? null;
+  return resolveRelativeComponentId(
+    fromRelativePath,
+    moduleSpecifier,
+    '.ts',
+    STRIP_EXTENSION,
+    resolveTypeScriptComponent
+  );
 }

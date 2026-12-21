@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CancellationError } from '@archlens/analysis/cancellation';
-import { GitLogHistoryAdapter, parseGitLogOutput, relativizeCommitPaths } from './gitLogHistory';
+import { parseGitLogOutput } from '@archlens/analysis/forensics';
+import { GitLogHistoryAdapter, relativizeCommitPaths } from './gitLogHistory';
 
 const SEP = '\x1e';
 

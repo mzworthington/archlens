@@ -6,7 +6,7 @@ import {
   TRACELENS_INDEX_PATH,
 } from '@archlens/core';
 import type { NodeFileSystemAdapter } from '../analysis/adapters/nodeFileSystem';
-import { loadBlueprintTree } from './blueprintLoader';
+import { loadBlueprintTree } from './publish/blueprintLoader';
 
 export async function writeTraceLensIndexFile(
   rootDir: string,

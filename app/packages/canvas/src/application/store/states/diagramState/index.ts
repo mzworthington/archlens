@@ -29,6 +29,25 @@ export type { DiagramState } from './types';
 
 const initial = createDiagramInitialState();
 
+function importSchemaText(
+  set: BlueprintStoreSet,
+  get: () => DiagramStateDeps,
+  content: string,
+  format: 'YAML' | 'JSON',
+  parse: (raw: string) => ReturnType<typeof parseSchemaFromYaml>
+): boolean {
+  try {
+    return importSchemaContent(set, get, parse(content), format);
+  } catch (e: unknown) {
+    const errorMsg =
+      (e instanceof Error ? e.message : undefined) ||
+      `Failed to import ${format} schema configuration`;
+    set({ lastError: errorMsg });
+    get().logger.error(`Failed to import ${format} schema configuration`, e);
+    return false;
+  }
+}
+
 export const createDiagramState = (
   set: BlueprintStoreSet,
   get: () => DiagramStateDeps
@@ -115,33 +134,9 @@ export const createDiagramState = (
       applyStateUpdates(set, get, get().nodes, get().edges, undefined, level);
     },
 
-    importYaml: yamlContent => {
-      try {
-        const schema = parseSchemaFromYaml(yamlContent);
-        return importSchemaContent(set, get, schema, 'YAML');
-      } catch (e: unknown) {
-        const errorMsg =
-          (e instanceof Error ? e.message : undefined) ||
-          'Failed to import YAML schema configuration';
-        set({ lastError: errorMsg });
-        get().logger.error('Failed to import YAML schema configuration', e);
-        return false;
-      }
-    },
+    importYaml: yamlContent => importSchemaText(set, get, yamlContent, 'YAML', parseSchemaFromYaml),
 
-    importJson: jsonContent => {
-      try {
-        const schema = parseSchemaFromJson(jsonContent);
-        return importSchemaContent(set, get, schema, 'JSON');
-      } catch (e: unknown) {
-        const errorMsg =
-          (e instanceof Error ? e.message : undefined) ||
-          'Failed to import JSON schema configuration';
-        set({ lastError: errorMsg });
-        get().logger.error('Failed to import JSON schema configuration', e);
-        return false;
-      }
-    },
+    importJson: jsonContent => importSchemaText(set, get, jsonContent, 'JSON', parseSchemaFromJson),
 
     previewMermaidImport: async mermaid => {
       const { previewMermaidImport } = await import('./import/importMermaid');

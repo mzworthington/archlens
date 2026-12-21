@@ -28,10 +28,33 @@ dependencies:
     type: direct-call
 `;
 
+export interface ShownDiagramRecord {
+  sourcePath: string;
+  focusEntityRef?: string;
+  preserveFocus?: boolean;
+}
+
+export function blueprintYaml(input: {
+  level: 'context' | 'container' | 'component';
+  entityRef: string;
+  name: string;
+  nodes?: string;
+}): string {
+  return `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: ${input.level}
+metadata:
+  name: ${input.name}
+  entityRef: ${input.entityRef}
+${input.nodes ? `nodes:\n${input.nodes}` : 'nodes: []'}
+dependencies: []
+`;
+}
+
 export interface RecordedHost extends EditorHost {
   readonly calls: string[];
   readonly messages: string[];
   readonly diagrams: string[];
+  readonly shownDiagrams: ShownDiagramRecord[];
   readonly discussions: string[];
   readonly clipboard: string[];
   readonly reviews: ReviewRow[][];
@@ -71,6 +94,7 @@ export function host(input: {
   const calls: string[] = [];
   const messages: string[] = [];
   const diagrams: string[] = [];
+  const shownDiagrams: ShownDiagramRecord[] = [];
   const discussions: string[] = [];
   const clipboard: string[] = [];
   const reviews: ReviewRow[][] = [];
@@ -81,6 +105,7 @@ export function host(input: {
     calls,
     messages,
     diagrams,
+    shownDiagrams,
     discussions,
     clipboard,
     reviews,
@@ -118,8 +143,13 @@ export function host(input: {
     showMessage: message => {
       messages.push(message);
     },
-    showDiagram: async diagram => {
+    showDiagram: async (diagram, options) => {
       diagrams.push(diagram.systems.map(system => system.name).join(', '));
+      shownDiagrams.push({
+        sourcePath: diagram.sourcePath,
+        ...(options?.focusEntityRef ? { focusEntityRef: options.focusEntityRef } : {}),
+        ...(options?.preserveFocus !== undefined ? { preserveFocus: options.preserveFocus } : {}),
+      });
       calls.push(`diagram:${diagram.sourcePath}`);
     },
     showBlueprintFile: async filePath => {

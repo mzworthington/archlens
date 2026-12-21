@@ -7,8 +7,7 @@ import {
   type ResolveContainerOptions,
 } from './containerGrouping';
 import type { ParsedSourceFile } from './types';
-import { pushUniqueDependency } from './modelExtractorHelpers';
-import { dependencyTypeForTarget } from './nodeTypeHydrator';
+import { emitTargetDependencyEdges, hasSetIntersection } from './modelExtractorHelpers';
 import { isCSharpSourcePath, resolveCSharpComponent } from './csharpGrouping';
 
 const FRAMEWORK_NAMESPACE_PREFIXES = [
@@ -133,26 +132,6 @@ export function extractCsprojContainerDependencies(
   return deps;
 }
 
-function pushContainerDependency(
-  containerDependencies: SystemDependency[],
-  parentRef: string,
-  fromContainerId: string,
-  toContainerId: string
-) {
-  if (!fromContainerId || !toContainerId || fromContainerId === toContainerId) return;
-
-  const fromRef = EntityRef.child(parentRef, fromContainerId);
-  const toRef = EntityRef.child(parentRef, toContainerId);
-  const exists = containerDependencies.some(d => d.from === fromRef && d.to === toRef);
-  if (exists) return;
-
-  containerDependencies.push({
-    from: fromRef,
-    to: toRef,
-    type: 'inter-container',
-  });
-}
-
 export function extractCSharpDependencies(
   parentRef: string,
   sourceFiles: ParsedSourceFile[],
@@ -237,13 +216,6 @@ export function extractCSharpDependencies(
     return { referencedTypes, calledMethods };
   };
 
-  const hasSetIntersection = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => {
-    for (const item of b) {
-      if (a.has(item)) return true;
-    }
-    return false;
-  };
-
   const matchesTargetFile = (
     referencedTypes: Set<string>,
     calledMethods: Set<string>,
@@ -251,6 +223,14 @@ export function extractCSharpDependencies(
   ): boolean =>
     hasSetIntersection(referencedTypes, target.declaredTypes) ||
     hasSetIntersection(calledMethods, target.declaredExtensionMethods);
+
+  const emitCtx = {
+    parentRef,
+    componentNodesMap,
+    componentDependencies,
+    containerDependencies,
+    fileLevelDependencies,
+  };
 
   const emitTargetEdges = (
     fromContainerId: string,
@@ -264,46 +244,16 @@ export function extractCSharpDependencies(
     },
     sourceBaseTypes: ReadonlySet<string>,
     referencedTypes: ReadonlySet<string>
-  ) => {
-    const toComponent = componentNodesMap.get(
-      componentMapKey(target.containerId, target.componentId)
+  ) =>
+    emitTargetDependencyEdges(
+      emitCtx,
+      fromContainerId,
+      fromComponent,
+      fromFileRef,
+      target,
+      sourceBaseTypes,
+      referencedTypes
     );
-    if (!toComponent) return;
-
-    const implementsInterface =
-      target.declaredInterfaces !== undefined &&
-      hasSetIntersection(sourceBaseTypes, target.declaredInterfaces);
-    const usesDeclaredInterface =
-      !implementsInterface &&
-      target.declaredInterfaces !== undefined &&
-      hasSetIntersection(referencedTypes, target.declaredInterfaces);
-    const folderEdge = implementsInterface
-      ? { type: 'implements' as const, description: 'Implements interface' }
-      : dependencyTypeForTarget(toComponent);
-    const fileEdge = usesDeclaredInterface
-      ? { type: 'direct-call' as const, description: 'Calls module / service' }
-      : folderEdge;
-    const toFileRef = target.fileEntityRef ?? toComponent.entityRef;
-    if (fromFileRef && toFileRef && fromFileRef !== toFileRef) {
-      pushUniqueDependency(fileLevelDependencies, {
-        from: fromFileRef,
-        to: toFileRef,
-        type: fileEdge.type,
-        description: fileEdge.description,
-      });
-    }
-
-    if (fromComponent.entityRef !== toComponent.entityRef) {
-      pushUniqueDependency(componentDependencies, {
-        from: fromComponent.entityRef,
-        to: toComponent.entityRef,
-        type: folderEdge.type,
-        description: folderEdge.description,
-      });
-    }
-
-    pushContainerDependency(containerDependencies, parentRef, fromContainerId, target.containerId);
-  };
 
   for (const file of sourceFiles) {
     if (!isCSharpSourcePath(file.relativePath)) continue;

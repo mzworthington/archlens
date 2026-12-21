@@ -58,3 +58,27 @@ export interface InfraIR {
   edges: InfraEdge[];
   warnings: string[];
 }
+
+/** Create a deduplicating edge collector bound to a set of declared node addresses. */
+export function createEdgeAdder(
+  nodes: InfraNode[],
+  warnings?: string[]
+): { edges: InfraEdge[]; addEdge: (from: string, to: string, via: string) => void } {
+  const addressSet = new Set(nodes.map(n => n.address));
+  const edges: InfraEdge[] = [];
+  const edgeKeys = new Set<string>();
+
+  const addEdge = (from: string, to: string, via: string): void => {
+    if (from === to) return;
+    if (!addressSet.has(to)) {
+      warnings?.push(`unresolved-ref:${via}`);
+      return;
+    }
+    const key = `${from}->${to}`;
+    if (edgeKeys.has(key)) return;
+    edgeKeys.add(key);
+    edges.push({ from, to, via });
+  };
+
+  return { edges, addEdge };
+}

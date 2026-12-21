@@ -9,16 +9,18 @@ import {
 import { extensionToTreeSitterLanguage } from '@archlens/core';
 import type { LoggerPort } from '@archlens/analysis/ports';
 import { throwIfAborted } from '@archlens/analysis/cancellation';
-import type { ForensicsOptions } from '../domain/options';
-import type { ComplexityAnalyzerPort } from '../domain/ports';
-import type { StructuralMetrics } from '../domain/types';
+import type {
+  ComplexityAnalyzerPort,
+  ForensicsOptions,
+  StructuralMetrics,
+} from '@archlens/analysis/forensics';
 import { TreeSitterWasmLoader } from '../../analysis/adapters/parsing/treeSitterLoader';
 import {
   collectCyclomaticAstNodes,
   collectFunctionComplexitySlices,
   type CachedTreeParse,
   type TreeSitterScanCache,
-} from '../../analysis/adapters/parsing/treeSitterForensics';
+} from '@archlens/analysis/tree-sitter-extract';
 
 function extensionOf(relativePath: string): string {
   const dot = relativePath.lastIndexOf('.');

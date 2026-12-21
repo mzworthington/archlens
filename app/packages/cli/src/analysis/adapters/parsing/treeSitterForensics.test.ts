@@ -5,7 +5,7 @@ import {
   collectFunctionComplexitySlices,
   extractRelativeImportsFromTree,
   TreeSitterScanCache,
-} from './treeSitterForensics';
+} from '@archlens/analysis/tree-sitter-extract';
 
 async function parseSource(
   ext: string,
