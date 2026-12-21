@@ -29,6 +29,9 @@ export class TreeSitterWasmLoader {
               `or reinstall so tree-sitter.wasm is copied beside the binary.`
           );
         },
+      }).catch(error => {
+        this.initPromise = null;
+        throw error;
       });
     }
     await this.initPromise;

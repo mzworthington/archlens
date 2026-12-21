@@ -550,4 +550,45 @@ impl Catalog for Basket {
     expect(parsed.baseTypes).toContain('Catalog');
     expect(parsed.declaredInterfaces ?? []).not.toContain('Catalog');
   });
+
+  it('walks deeply nested ASTs iteratively without overflowing the call stack', () => {
+    const depth = 25_000;
+    const leafCall = {
+      type: 'call_expression',
+      text: 'deepCall()',
+      childCount: 0,
+      child: () => null,
+      childForFieldName: (field: string) =>
+        field === 'function'
+          ? {
+              type: 'identifier',
+              text: 'deepCall',
+              childCount: 0,
+              child: () => null,
+              childForFieldName: () => null,
+            }
+          : null,
+    };
+
+    let current: Record<string, unknown> = leafCall;
+    for (let i = 0; i < depth; i++) {
+      const child = current;
+      current = {
+        type: 'parenthesized_expression',
+        text: '',
+        childCount: 1,
+        child: (idx: number) => (idx === 0 ? child : null),
+        childForFieldName: () => null,
+      };
+    }
+
+    const fakeTree = { rootNode: current } as unknown as Parser.Tree;
+    const parsed = extractParsedSourceFileFromTree({
+      filePath: '/repo/src/deep.ts',
+      relativePath: 'src/deep.ts',
+      tree: fakeTree,
+    });
+
+    expect(parsed.callExpressions).toContain('deepCall');
+  });
 });

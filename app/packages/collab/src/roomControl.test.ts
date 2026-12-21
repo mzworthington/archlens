@@ -24,6 +24,22 @@ describe('roomControl', () => {
     });
   });
 
+  it('preserves non-finite expiresAtMs so applyClaim rejects invalid-expiry', async () => {
+    const { applyClaim } = await import('./roomPolicy');
+    const parsed = parseClientControl(
+      '{"v":1,"op":"claim","access":"open","hostToken":"host-token-1234","expiresAtMs":1e309}'
+    );
+    expect(parsed).toMatchObject({ op: 'claim', expiresAtMs: Number.POSITIVE_INFINITY });
+    expect(parsed?.op).toBe('claim');
+    if (parsed?.op !== 'claim') return;
+    const result = await applyClaim(null, {
+      hostToken: parsed.hostToken,
+      access: parsed.access,
+      expiresAtMs: parsed.expiresAtMs,
+    });
+    expect(result).toEqual({ ok: false, reason: 'invalid-expiry' });
+  });
+
   it('rejects malformed control text', () => {
     expect(parseClientControl('not-json')).toBeNull();
     expect(parseClientControl(JSON.stringify({ v: 1, op: 'nope' }))).toBeNull();

@@ -193,4 +193,65 @@ describe('watchAndRerun', () => {
     await vi.waitFor(() => expect(onExit).toHaveBeenCalledWith(0));
     expect(process.listenerCount('SIGINT')).toBe(sigintCountBefore);
   });
+
+  it('serializes rerun queuing when two debounced triggers wait on the same in-flight run', async () => {
+    const watcher = new FakeWatcher();
+    const state = frozenState();
+    let activeRuns = 0;
+    let maxConcurrentRuns = 0;
+    const resolvers: Array<() => void> = [];
+    let callCount = 0;
+
+    const executeRun = vi.fn(async () => {
+      callCount += 1;
+      const myCall = callCount;
+      activeRuns += 1;
+      maxConcurrentRuns = Math.max(maxConcurrentRuns, activeRuns);
+      if (myCall >= 2) {
+        await new Promise<void>(resolve => {
+          resolvers.push(resolve);
+        });
+      }
+      activeRuns -= 1;
+    });
+
+    void watchAndRerun(
+      parseArchlensArgv(['--headless', '--watch', '--output=blueprints']),
+      { scanRoot: '/repo', outputDir: 'blueprints', debounceMs: 50 },
+      {
+        watch: () => watcher as unknown as import('chokidar').FSWatcher,
+        log: () => undefined,
+        resolveState: async () => state,
+        executeRun,
+      }
+    );
+
+    await vi.waitFor(() => expect(executeRun).toHaveBeenCalledTimes(1));
+
+    // Trigger run 2
+    watcher.emit('all', 'change', '/repo/src/a.ts');
+    await vi.advanceTimersByTimeAsync(50);
+    await vi.waitFor(() => expect(executeRun).toHaveBeenCalledTimes(2));
+
+    // Trigger 3 while run 2 is in-flight
+    watcher.emit('all', 'change', '/repo/src/b.ts');
+    await vi.advanceTimersByTimeAsync(50);
+
+    // Trigger 4 while run 2 is still in-flight
+    watcher.emit('all', 'change', '/repo/src/c.ts');
+    await vi.advanceTimersByTimeAsync(50);
+
+    // Finish run 2: only ONE of trigger 3 or 4 may start, never both concurrently
+    resolvers.shift()!();
+    await vi.waitFor(() => expect(executeRun).toHaveBeenCalledTimes(3));
+    expect(maxConcurrentRuns).toBe(1);
+    expect(executeRun).toHaveBeenCalledTimes(3);
+
+    // Finish run 3 -> run 4 starts
+    resolvers.shift()!();
+    await vi.waitFor(() => expect(executeRun).toHaveBeenCalledTimes(4));
+    expect(maxConcurrentRuns).toBe(1);
+
+    resolvers.shift()!();
+  });
 });

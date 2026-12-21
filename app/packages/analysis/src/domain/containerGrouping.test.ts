@@ -83,6 +83,25 @@ describe('containerGrouping', () => {
     });
   });
 
+  it('does not suppress default workspace roots when nested config rootPath entries are provided', () => {
+    expect(
+      resolveContainerFromPath('packages/auth/src/domain/service.ts', {
+        workspacePackageRoots: ['services/billing'],
+      })
+    ).toEqual({
+      containerId: 'auth',
+      displayName: 'auth',
+    });
+    expect(
+      resolveContainerFromPath('apps/web/src/components/App.tsx', {
+        workspacePackageRoots: ['services/billing'],
+      })
+    ).toEqual({
+      containerId: 'web',
+      displayName: 'web',
+    });
+  });
+
   it('keeps .NET test projects as the container even under nested Domain folders', () => {
     expect(
       resolveContainerFromPath('tests/Ordering.UnitTests/Domain/SeedWork/ValueObjectTests.cs')

@@ -73,7 +73,7 @@ export function computeChurnByWeek(
 
   for (const commit of commits) {
     if (!commit.paths.includes(path)) continue;
-    if (commit.authorDate < windowStart) continue;
+    if (commit.authorDate < windowStart || commit.authorDate > referenceDate) continue;
     const weekIndex = Math.min(
       weekCount - 1,
       Math.floor((commit.authorDate.getTime() - windowStart.getTime()) / MS_PER_WEEK)
@@ -122,8 +122,6 @@ export function aggregateFileHistory(
     }
   }
 
-  const referenceDateForWeeks = options.referenceDate ?? new Date();
-
   return paths.map(path => {
     const entry = byPath.get(path)!;
     const churn = entry.hashes.size;
@@ -138,7 +136,7 @@ export function aggregateFileHistory(
     }
     const churnByWeek =
       options.sinceDays != null
-        ? computeChurnByWeek(commits, path, options.sinceDays, referenceDateForWeeks)
+        ? computeChurnByWeek(effectiveCommits, path, options.sinceDays, referenceDate)
         : undefined;
     const authors = [...entry.authors.entries()]
       .map(([email, commits]) => ({ email, commits }))

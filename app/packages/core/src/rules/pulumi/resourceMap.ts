@@ -1,30 +1,13 @@
-import { normalizeIacSourceFilePath, type InfraEdge, type InfraNode } from '../infra/infraIr';
+import { pushNode, type InfraEdge, type InfraNode } from '../infra/infraIr';
 import { pulumiTypeToProviderType } from './typeMap';
+
+export { pushNode };
 
 interface PulumiYamlResource {
   type?: string;
   properties?: Record<string, unknown>;
   options?: Record<string, unknown>;
   get?: Record<string, unknown>;
-}
-
-export function pushNode(
-  nodes: InfraNode[],
-  seen: Map<string, string>,
-  fileLabel: string,
-  node: InfraNode
-): void {
-  const prior = seen.get(node.address);
-  if (prior) {
-    throw new Error(
-      `duplicate-address: ${node.address} declared in both ${prior} and ${fileLabel}`
-    );
-  }
-  seen.set(node.address, fileLabel);
-  nodes.push({
-    ...node,
-    sourceFile: normalizeIacSourceFilePath(fileLabel),
-  });
 }
 
 function collectPulumiInterpolationRefs(value: unknown, out: Set<string>): void {

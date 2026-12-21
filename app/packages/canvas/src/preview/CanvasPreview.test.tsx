@@ -608,6 +608,21 @@ dependencies: []
     expect(childSyncs.every(message => message.path?.includes('billing-service'))).toBe(true);
   });
 
+  it('omits path in sync message when currentFilePath is empty', async () => {
+    const messages = installPreviewHost() as Record<string, unknown>[];
+    render(<CanvasPreview yaml={blueprint} authoring />);
+    expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+    act(() => {
+      useBlueprintStore.setState({ currentFilePath: '' });
+      useBlueprintStore.getState().addNode('container', { x: 20, y: 20 });
+    });
+
+    const sync = messages.find(message => message.type === 'sync');
+    expect(sync).toBeDefined();
+    expect('path' in (sync ?? {})).toBe(false);
+  });
+
   it('tells the extension which canvas node is selected', async () => {
     const messages = installPreviewHost() as { type?: string; entityRef?: string }[];
     render(<CanvasPreview yaml={blueprint} />);

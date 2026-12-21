@@ -10,11 +10,11 @@ import {
   isContextFile,
   isInsideEditorPath,
   joinEditorPath,
+  normalizeEditorPath,
   readableBlueprint,
   renderBlueprint,
   safeBlueprintsFolder,
   trimTrailingSeparators,
-  trimTrailingSlashes,
   workspaceSlug,
 } from './copyConstants';
 import type { BlueprintDocument, NamedSystem } from './workspaceScan';
@@ -39,7 +39,7 @@ function scannedSystemFolders(
 }
 
 function nestedFolderName(folderPath: string, filePath: string): string | undefined {
-  const folder = trimTrailingSlashes(folderPath.replaceAll('\\', '/'));
+  const folder = normalizeEditorPath(folderPath);
   const file = filePath.replaceAll('\\', '/');
   const prefix = `${folder}/`;
   if (!file.startsWith(prefix)) return undefined;

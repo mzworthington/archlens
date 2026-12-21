@@ -329,4 +329,147 @@ describe('CollabRoom', () => {
     );
     expect(response.status).toBe(400);
   });
+
+  it('does not mutate in-memory doc or broadcast when persist fails', async () => {
+    const harness = createHarness();
+    const room = harness.createRoom();
+    const host = createFakeSocket();
+    const guest = createFakeSocket();
+    harness.sockets.push(host.ws, guest.ws);
+
+    await room.webSocketMessage(
+      host.ws,
+      JSON.stringify({ v: 1, op: 'claim', hostToken: 'host-token-123456', access: 'open' })
+    );
+    await room.webSocketMessage(guest.ws, JSON.stringify({ v: 1, op: 'join' }));
+    guest.sent.length = 0;
+
+    const origPut = harness.storage.put.bind(harness.storage);
+    let failNextPut = true;
+    harness.storage.put = async (keyOrEntries, value) => {
+      if (failNextPut) {
+        failNextPut = false;
+        throw new Error('storage write failed');
+      }
+      return origPut(keyOrEntries, value);
+    };
+
+    const doc = new Y.Doc();
+    doc.getText('diagram').insert(0, 'unpersisted');
+    await expect(
+      room.webSocketMessage(
+        host.ws,
+        encodeCollabFrame(COLLAB_MSG_UPDATE, Y.encodeStateAsUpdate(doc)).slice().buffer
+      )
+    ).rejects.toThrow('storage write failed');
+
+    expect(guest.sent).toHaveLength(0);
+
+    // A newly joining peer should still see an empty doc (no unpersisted update in snapshot)
+    const lateGuest = createFakeSocket();
+    harness.sockets.push(lateGuest.ws);
+    await room.webSocketMessage(lateGuest.ws, JSON.stringify({ v: 1, op: 'join' }));
+    const syncFrame = lateGuest.sent[1];
+    expect(syncFrame).toBeInstanceOf(Uint8Array);
+    const lateDoc = new Y.Doc();
+    Y.applyUpdate(lateDoc, (syncFrame as Uint8Array).slice(1));
+    expect(lateDoc.getText('diagram').toString()).toBe('');
+  });
+
+  it('swallows ws.send errors on control replies and snapshots', async () => {
+    const harness = createHarness();
+    const room = harness.createRoom();
+    const host = createFakeSocket();
+    harness.sockets.push(host.ws);
+
+    await room.webSocketMessage(
+      host.ws,
+      JSON.stringify({ v: 1, op: 'claim', hostToken: 'host-token-123456', access: 'open' })
+    );
+    const doc = new Y.Doc();
+    doc.getText('diagram').insert(0, 'hello');
+    await room.webSocketMessage(
+      host.ws,
+      encodeCollabFrame(COLLAB_MSG_UPDATE, Y.encodeStateAsUpdate(doc)).slice().buffer
+    );
+
+    const flaky = createFakeSocket();
+    (flaky.ws as unknown as { send: () => void }).send = () => {
+      throw new Error('closed');
+    };
+    harness.sockets.push(flaky.ws);
+
+    await expect(room.webSocketMessage(flaky.ws, 'not-json')).resolves.toBeUndefined();
+    await expect(
+      room.webSocketMessage(flaky.ws, JSON.stringify({ v: 1, op: 'join' }))
+    ).resolves.toBeUndefined();
+  });
+
+  it('skips rewriting policy or syncing alarm when control actions are rejected', async () => {
+    const harness = createHarness();
+    const room = harness.createRoom();
+    const host = createFakeSocket();
+    const guest = createFakeSocket();
+    harness.sockets.push(host.ws, guest.ws);
+
+    await room.webSocketMessage(
+      host.ws,
+      JSON.stringify({
+        v: 1,
+        op: 'claim',
+        hostToken: 'host-token-123456',
+        access: 'secret',
+        secret: 'correct-horse-battery',
+      })
+    );
+
+    const putSpy = vi.spyOn(harness.storage, 'put');
+    const deleteAlarmSpy = vi.spyOn(harness.storage, 'deleteAlarm');
+
+    await room.webSocketMessage(
+      guest.ws,
+      JSON.stringify({ v: 1, op: 'join', secret: 'wrong-secret' })
+    );
+    await room.webSocketMessage(
+      guest.ws,
+      JSON.stringify({ v: 1, op: 'claim', hostToken: 'other-token-1234', access: 'open' })
+    );
+
+    expect(putSpy).not.toHaveBeenCalled();
+    expect(deleteAlarmSpy).not.toHaveBeenCalled();
+  });
+
+  it('serializes persist and purgeDocStorage per room', async () => {
+    const harness = createHarness();
+    const room = harness.createRoom();
+    const host = createFakeSocket();
+    harness.sockets.push(host.ws);
+
+    await room.webSocketMessage(
+      host.ws,
+      JSON.stringify({ v: 1, op: 'claim', hostToken: 'host-token-123456', access: 'open' })
+    );
+
+    const origPut = harness.storage.put.bind(harness.storage);
+    harness.storage.put = async (keyOrEntries, value) => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return origPut(keyOrEntries, value);
+    };
+
+    const doc = new Y.Doc();
+    doc.getText('diagram').insert(0, 'concurrent');
+    await Promise.all([
+      room.webSocketMessage(
+        host.ws,
+        encodeCollabFrame(COLLAB_MSG_UPDATE, Y.encodeStateAsUpdate(doc)).slice().buffer
+      ),
+      room.webSocketMessage(
+        host.ws,
+        JSON.stringify({ v: 1, op: 'end', hostToken: 'host-token-123456' })
+      ),
+    ]);
+
+    expect(harness.storage.data.has('ydoc:chunks')).toBe(false);
+    expect(harness.storage.data.has('ydoc:0')).toBe(false);
+  });
 });

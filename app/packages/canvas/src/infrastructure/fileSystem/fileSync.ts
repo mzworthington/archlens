@@ -88,18 +88,26 @@ export const BrowserFileSystemAdapter: FileSystemPort = {
           const input = document.createElement('input');
           input.type = 'file';
           input.accept = '.yaml,.yml';
-          input.onchange = async (event: Event) => {
-            const target = event.target as HTMLInputElement;
-            if (target.files && target.files.length > 0) {
-              const file = target.files[0];
-              const content = await file.text();
-              resolve(content);
-            } else {
-              resolve(null);
-            }
+          let settled = false;
+          const finish = (value: string | null) => {
+            if (settled) return;
+            settled = true;
+            resolve(value);
           };
+          input.addEventListener('change', async () => {
+            const file = input.files?.[0];
+            if (!file) {
+              finish(null);
+              return;
+            }
+            try {
+              finish(await file.text());
+            } catch {
+              finish(null);
+            }
+          });
+          input.addEventListener('cancel', () => finish(null));
           input.click();
-          resolve(null);
         });
       }
     } catch (e) {

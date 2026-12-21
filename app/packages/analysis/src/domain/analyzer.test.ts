@@ -361,4 +361,36 @@ describe('CodebaseAnalyzer Domain Service', () => {
     ).rejects.toMatchObject({ name: 'CancellationError' });
     expect(mockContextWriteSystems).not.toHaveBeenCalled();
   });
+
+  it('does not suppress default workspace package roots when a nested config rootPath is configured', async () => {
+    fileSystem.existingFiles.add('/workspace/services/billing/packages/auth/package.json');
+    parser.files = [
+      {
+        filePath: '/workspace/services/billing/packages/auth/src/domain/service.ts',
+        relativePath: 'services/billing/packages/auth/src/domain/service.ts',
+        baseName: 'service',
+        isTestFile: false,
+        imports: [],
+        newExpressions: [],
+        callExpressions: [],
+      },
+    ];
+
+    analyzer = new CodebaseAnalyzer({
+      parser,
+      fileSystem,
+      logger,
+      analysisOptions: {
+        ignore: [],
+        include: [],
+        systems: ['services/billing'],
+      },
+    });
+
+    await analyzer.runAnalysis('acme', 'blueprints');
+
+    expect(mockContainerWrite).toHaveBeenCalledTimes(1);
+    const containerNodesMap = mockContainerWrite.mock.calls[0]![3] as Map<string, unknown>;
+    expect(containerNodesMap.has('auth')).toBe(true);
+  });
 });

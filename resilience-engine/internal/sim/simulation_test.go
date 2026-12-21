@@ -316,3 +316,172 @@ func TestRunMonteCarloAllowsZeroJitter(t *testing.T) {
 			stats.OverallSlaMean, stats.OverallSlaP5, stats.OverallSlaP95)
 	}
 }
+
+func TestComputeBlastRadiusBulkheadMeasuredFromBulkheadNode(t *testing.T) {
+	// leaf (0) <- n1 (1) <- n2 (2) <- n3 (3, Bulkhead) <- n4 (4) <- n5 (5)
+	schema := model.SystemSchema{
+		Nodes: []model.SystemNode{
+			{EntityRef: "deep/n5", Type: "web-app"},
+			{EntityRef: "deep/n4", Type: "microservice"},
+			{EntityRef: "deep/n3", Type: "microservice", Resilience: &model.NodeResilience{Bulkhead: boolPtr(true)}},
+			{EntityRef: "deep/n2", Type: "microservice"},
+			{EntityRef: "deep/n1", Type: "microservice"},
+			{EntityRef: "deep/leaf", Type: "database"},
+		},
+		Dependencies: []model.SystemDependency{
+			{From: "deep/n5", To: "deep/n4"},
+			{From: "deep/n4", To: "deep/n3"},
+			{From: "deep/n3", To: "deep/n2"},
+			{From: "deep/n2", To: "deep/n1"},
+			{From: "deep/n1", To: "deep/leaf"},
+		},
+	}
+
+	result := sim.ComputeBlastRadius(
+		schema,
+		model.NodeFaultConfig{NodeID: "deep/leaf", FaultType: "region-outage"},
+		sim.BlastRadiusOptions{},
+	)
+
+	if result.Heat["deep/n3"] <= 0 {
+		t.Fatalf("expected bulkhead node n3 to be impacted")
+	}
+	if result.Heat["deep/n4"] <= 0 {
+		t.Fatalf("expected 1 hop past bulkhead (n4) to be impacted")
+	}
+	if result.Heat["deep/n5"] != 0 {
+		t.Fatalf("expected 2 hops past bulkhead (n5) to be stopped, got %v", result.Heat["deep/n5"])
+	}
+	if len(result.PropagationStoppedAt) != 1 || result.PropagationStoppedAt[0] != "deep/n5" {
+		t.Fatalf("expected propagationStoppedAt [deep/n5], got %v", result.PropagationStoppedAt)
+	}
+}
+
+func TestComputeBlastRadiusDeduplicatesPropagationStoppedAt(t *testing.T) {
+	schema := model.SystemSchema{
+		Nodes: []model.SystemNode{
+			{EntityRef: "dup/caller", Type: "web-app", Resilience: &model.NodeResilience{CircuitBreaker: boolPtr(true)}},
+			{EntityRef: "dup/a", Type: "microservice"},
+			{EntityRef: "dup/b", Type: "microservice"},
+			{EntityRef: "dup/leaf", Type: "database"},
+		},
+		Dependencies: []model.SystemDependency{
+			{From: "dup/caller", To: "dup/a"},
+			{From: "dup/caller", To: "dup/b"},
+			{From: "dup/a", To: "dup/leaf"},
+			{From: "dup/b", To: "dup/leaf"},
+		},
+	}
+
+	result := sim.ComputeBlastRadius(
+		schema,
+		model.NodeFaultConfig{NodeID: "dup/leaf", FaultType: "region-outage"},
+		sim.BlastRadiusOptions{},
+	)
+
+	if len(result.PropagationStoppedAt) != 1 || result.PropagationStoppedAt[0] != "dup/caller" {
+		t.Fatalf("expected deduplicated propagationStoppedAt [dup/caller], got %v", result.PropagationStoppedAt)
+	}
+}
+
+func TestComputeBlastRadiusShorterHopPathNotPruned(t *testing.T) {
+	// Path 1 (longer, processed first): leaf -> p1 (LocalCache) -> p2 (Retry) -> mid -> entry
+	//   Wait: use equal severity at mid!
+	//   leaf -> a (LocalCache, 0.375) -> b (Retry, 0.3375) -> mid (0.253125)
+	//   vs leaf -> c (0.75) -> mid? No, shorter path with equal severity:
+	//   If mid is reached via 2 hops with severity S and 1 hop with severity S,
+	//   Wait: with heatDecay=0.75, 1 hop is 0.75*S0, 2 hops with Retry is 0.75*0.75*1.2 = 0.675.
+	//   With LocalCache+Retry on 1 hop: 0.75 * 0.5 * 1.2 = 0.45.
+	//   Instead, we can test directly: any shorter path with equal severity has more remainingHops.
+	//   leaf (1.0) -> slow (Retry? no, 0.75) -> ...
+	//   Actually: node `join` has Bulkhead=false; `p1` has 2 hops to `join`, `p2` has 1 hop to `join`.
+	//   If `join` is reached via `p1` (severity=0.75*0.75*1.2=0.675? no, 0.75 > 0.675).
+	//   With fault severity 1.0:
+	//   Path A (2 hops): leaf -> a (Retry, min(1, 0.75*1.2)=0.9) -> join (0.9*0.75=0.675)
+	//   Path B (1 hop):  leaf -> join (Bulkhead=false, 0.75) -> 0.75 > 0.675.
+	//   With LocalCache on Path B? 0.75 * 0.5 = 0.375.
+	//   What if Path A (2 hops, Bulkhead on a): leaf -> a (Bulkhead, rem=1) -> join (rem=0),
+	//   and Path B (2 hops, no Bulkhead): leaf -> b -> join (rem=MaxInt-2).
+	//   Both have severity = 0.75 * 0.75 = 0.5625!
+	//   Path A is processed first (rem=0), so join is recorded with severity=0.5625, rem=0.
+	//   Path B is processed second (rem=MaxInt-2), with equal severity=0.5625.
+	//   If shorter/higher-budget path was pruned, `entry` (upstream of `join`) would be stopped!
+	//   With the fix, Path B is NOT pruned, so `entry` IS impacted!
+	schema := model.SystemSchema{
+		Nodes: []model.SystemNode{
+			{EntityRef: "sh/entry", Type: "web-app"},
+			{EntityRef: "sh/join", Type: "microservice"},
+			{EntityRef: "sh/a", Type: "microservice", Resilience: &model.NodeResilience{Bulkhead: boolPtr(true)}},
+			{EntityRef: "sh/b", Type: "microservice"},
+			{EntityRef: "sh/leaf", Type: "database"},
+		},
+		Dependencies: []model.SystemDependency{
+			{From: "sh/entry", To: "sh/join"},
+			{From: "sh/join", To: "sh/a"},
+			{From: "sh/join", To: "sh/b"},
+			{From: "sh/a", To: "sh/leaf"},
+			{From: "sh/b", To: "sh/leaf"},
+		},
+	}
+
+	result := sim.ComputeBlastRadius(
+		schema,
+		model.NodeFaultConfig{NodeID: "sh/leaf", FaultType: "region-outage"},
+		sim.BlastRadiusOptions{},
+	)
+
+	if result.Heat["sh/entry"] <= 0 {
+		t.Fatalf("expected sh/entry to be impacted via un-bulkheaded path sh/b, got %v", result.Heat["sh/entry"])
+	}
+}
+
+func TestResolveEntryPointsExcludesGroups(t *testing.T) {
+	schema := model.SystemSchema{
+		Nodes: []model.SystemNode{
+			{EntityRef: "grp/uncalled-group", Type: "group", Name: "Uncalled Group"},
+			{EntityRef: "grp/web", Type: "web-app", Name: "Web"},
+			{EntityRef: "grp/db", Type: "database", Name: "DB"},
+		},
+		Dependencies: []model.SystemDependency{
+			{From: "grp/web", To: "grp/db"},
+		},
+	}
+
+	result := sim.RunSimulation(schema, model.ChaosSpec{
+		Faults: []model.NodeFaultConfig{{NodeID: "grp/db", FaultType: "region-outage"}},
+	})
+
+	if _, ok := result.EntryPointSlas["grp/uncalled-group"]; ok {
+		t.Fatalf("group node should not be treated as entry point: %v", result.EntryPointSlas)
+	}
+	if _, ok := result.EntryPointSlas["grp/web"]; !ok {
+		t.Fatalf("expected grp/web to be an entry point: %v", result.EntryPointSlas)
+	}
+}
+
+func TestRunSimulationHonorsSafeguardsOverrideInSpofsAndAdvice(t *testing.T) {
+	result := sim.RunSimulation(ecommerceSchema(), model.ChaosSpec{
+		Faults: []model.NodeFaultConfig{{NodeID: "shop/payment", FaultType: "region-outage"}},
+		Safeguards: map[string]model.NodeSafeguards{
+			"shop/web":    {CircuitBreaker: boolPtr(true)},
+			"shop/mobile": {CircuitBreaker: boolPtr(true)},
+		},
+	})
+
+	for _, spof := range result.Spofs {
+		if spof == "shop/api" {
+			t.Fatalf("expected shop/api not to be SPOF when callers have CircuitBreaker override, got %v", result.Spofs)
+		}
+	}
+}
+
+func TestRunMonteCarloCapsIterations(t *testing.T) {
+	stats := sim.RunMonteCarlo(ecommerceSchema(), model.ChaosSpec{
+		Faults:      []model.NodeFaultConfig{{NodeID: "shop/payment", FaultType: "region-outage"}},
+		EntryPoints: []string{"shop/web"},
+	}, model.MonteCarloConfig{Iterations: 50000, Seed: 1})
+
+	if stats.Iterations != 10000 {
+		t.Fatalf("expected iterations to be capped at 10000, got %d", stats.Iterations)
+	}
+}

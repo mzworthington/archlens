@@ -49,6 +49,16 @@ describe('collabDependencyKey', () => {
       type: 'direct-call',
     });
   });
+
+  it('round-trips identifiers containing | and optional descriptions', () => {
+    const key = collabDependencyKey('a|one', 'b|two', 'read|write', 'desc|with|pipes');
+    expect(parseCollabDependencyKey(key)).toEqual({
+      from: 'a|one',
+      to: 'b|two',
+      type: 'read|write',
+      description: 'desc|with|pipes',
+    });
+  });
 });
 
 describe('emptyCollabDocument', () => {
@@ -72,7 +82,9 @@ describe('schemaToCollabDocument / collabDocumentToSchema', () => {
     expect(Object.keys(doc.nodes).sort()).toEqual(['shop/api', 'shop/db']);
     expect(doc.nodes['shop/api'].position).toEqual({ x: 10, y: 20 });
     expect(doc.nodes['shop/api'].properties).toEqual({ language: 'ts' });
-    expect(doc.dependencies['shop/api|shop/db|read-write']).toEqual({
+    expect(
+      doc.dependencies[collabDependencyKey('shop/api', 'shop/db', 'read-write', 'queries')]
+    ).toEqual({
       from: 'shop/api',
       to: 'shop/db',
       type: 'read-write',
@@ -80,6 +92,26 @@ describe('schemaToCollabDocument / collabDocumentToSchema', () => {
     });
 
     expect(collabDocumentToSchema(doc)).toEqual(schema);
+  });
+
+  it('preserves multi-edges with the same (from, to, type) and different descriptions', () => {
+    const schema: SystemSchema = {
+      name: 'Shop',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [
+        { entityRef: 'shop/api', type: 'rest-api', name: 'API' },
+        { entityRef: 'shop/db', type: 'relational-database', name: 'DB' },
+      ],
+      dependencies: [
+        { from: 'shop/api', to: 'shop/db', type: 'read-write', description: 'reads orders' },
+        { from: 'shop/api', to: 'shop/db', type: 'read-write', description: 'writes invoices' },
+      ],
+    };
+
+    const doc = schemaToCollabDocument(schema);
+    expect(Object.keys(doc.dependencies)).toHaveLength(2);
+    expect(collabDocumentToSchema(doc).dependencies).toHaveLength(2);
   });
 
   it('omits undefined optional node fields instead of storing them as keys', () => {
@@ -175,6 +207,43 @@ describe('diffCollabDocuments', () => {
     expect(patch.nodesDelete).toEqual(['shop/old']);
     expect(patch.depsDelete).toEqual(['shop/old|shop/api|direct-call']);
     expect(patch.nodesAdd).toEqual({});
+    expect(patch.nodeFields).toEqual({});
+  });
+
+  it('treats objects with identical keys in different order as unchanged', () => {
+    const prev = schemaToCollabDocument({
+      name: 'Shop',
+      version: '1.0.0',
+      level: 'container',
+      source: { remoteUrl: 'https://example.test/shop.git', defaultBranch: 'main' },
+      nodes: [
+        {
+          entityRef: 'shop/api',
+          type: 'rest-api',
+          name: 'API',
+          properties: { a: 1, b: 2 },
+        },
+      ],
+      dependencies: [],
+    });
+    const next = schemaToCollabDocument({
+      name: 'Shop',
+      version: '1.0.0',
+      level: 'container',
+      source: { defaultBranch: 'main', remoteUrl: 'https://example.test/shop.git' },
+      nodes: [
+        {
+          entityRef: 'shop/api',
+          type: 'rest-api',
+          name: 'API',
+          properties: { b: 2, a: 1 },
+        },
+      ],
+      dependencies: [],
+    });
+
+    const patch = diffCollabDocuments(prev, next);
+    expect(patch.meta).toBeUndefined();
     expect(patch.nodeFields).toEqual({});
   });
 });

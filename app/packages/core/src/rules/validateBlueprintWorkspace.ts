@@ -98,8 +98,6 @@ export function validateBlueprintWorkspace(
     for (const dep of file.schema.dependencies) {
       for (const endpoint of [dep.from, dep.to]) {
         if (!endpoint || localNodeRefs.has(endpoint)) continue;
-        const targetNode = file.schema.nodes.find(node => node.entityRef === endpoint);
-        if (targetNode?.external) continue;
         if (knownNodeRefs.has(endpoint)) continue;
         issues.push({
           file: file.path,

@@ -41,13 +41,15 @@ export function extractParsedSourceFileFromTree({
   };
 
   if (visitor) {
-    const walk = (node: Parser.SyntaxNode) => {
+    const stack: Parser.SyntaxNode[] = [tree.rootNode];
+    while (stack.length > 0) {
+      const node = stack.pop()!;
       visitor(node, collectors);
-      for (let i = 0; i < node.childCount; i++) {
-        walk(node.child(i)!);
+      for (let i = node.childCount - 1; i >= 0; i--) {
+        const child = node.child(i);
+        if (child) stack.push(child);
       }
-    };
-    walk(tree.rootNode);
+    }
   }
 
   return {

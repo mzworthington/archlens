@@ -27,8 +27,8 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-function optionalFiniteNumber(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+function optionalNumber(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined;
 }
 
 export function parseClientControl(text: string): CollabClientControl | null {
@@ -48,7 +48,7 @@ export function parseClientControl(text: string): CollabClientControl | null {
       access: parsed.access,
       hostToken: parsed.hostToken,
       secret: optionalString(parsed.secret),
-      expiresAtMs: optionalFiniteNumber(parsed.expiresAtMs),
+      expiresAtMs: optionalNumber(parsed.expiresAtMs),
     };
   }
   if (parsed.op === 'join') {

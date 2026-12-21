@@ -75,7 +75,7 @@ export async function watchAndRerun<TState extends { outputDir: string } = { out
   const debouncer = createDebouncer(async () => {
     if (stopping) return;
 
-    if (inFlightPromise) {
+    while (inFlightPromise) {
       abortInFlight?.abort();
       await inFlightPromise;
     }

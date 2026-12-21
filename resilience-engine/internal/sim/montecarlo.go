@@ -32,6 +32,8 @@ func jitterSeverity(base float64, jitter float64, rng *rand.Rand) float64 {
 	return math.Min(1, math.Max(0, base+delta))
 }
 
+const maxMonteCarloIterations = 10000
+
 // RunMonteCarlo runs repeated simulations with severity jitter and aggregates SLA stats.
 func RunMonteCarlo(
 	schema model.SystemSchema,
@@ -41,6 +43,8 @@ func RunMonteCarlo(
 	iterations := config.Iterations
 	if iterations <= 0 {
 		iterations = 1000
+	} else if iterations > maxMonteCarloIterations {
+		iterations = maxMonteCarloIterations
 	}
 	jitter := config.SeverityJitter
 	if jitter < 0 {

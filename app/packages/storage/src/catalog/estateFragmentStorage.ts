@@ -7,6 +7,7 @@ import {
   type EstateFragment,
   type EstateFragmentManifest,
 } from '@archlens/core';
+import { DEFAULT_STORAGE_CONCURRENCY, mapPool } from '../lib/mapPool';
 import type { ObjectStoragePort } from '../ports/objectStoragePort';
 import { uploadObjects } from '../lib/uploadObjects';
 
@@ -75,27 +76,23 @@ export async function loadEstateFragmentsFromStorage(
 ): Promise<EstateFragment[]> {
   const keys = await storage.listObjectKeys('fragments/');
   const manifestKeys = keys.filter(key => key.endsWith('/manifest.json'));
-  const manifests: EstateFragmentManifest[] = [];
-
-  for (const manifestKey of manifestKeys) {
+  const manifests = await mapPool(manifestKeys, DEFAULT_STORAGE_CONCURRENCY, async manifestKey => {
     const raw = JSON.parse(await storage.getObjectText(manifestKey)) as unknown;
-    manifests.push(parseEstateFragmentManifest(raw));
-  }
+    return parseEstateFragmentManifest(raw);
+  });
 
   const selected = selectLatestFragmentManifestsByKey(manifests);
-  const fragments: EstateFragment[] = [];
-
-  for (const manifest of selected) {
-    const objects = await Promise.all(
-      manifest.objectPaths.map(async path => ({
+  return mapPool(selected, DEFAULT_STORAGE_CONCURRENCY, async manifest => {
+    const objects = await mapPool(
+      manifest.objectPaths,
+      DEFAULT_STORAGE_CONCURRENCY,
+      async path => ({
         path,
         content: await storage.getObjectText(
           estateFragmentObjectKey(manifest.fragmentKey, manifest.runId, path)
         ),
-      }))
+      })
     );
-    fragments.push({ ...manifest, objects });
-  }
-
-  return fragments;
+    return { ...manifest, objects };
+  });
 }

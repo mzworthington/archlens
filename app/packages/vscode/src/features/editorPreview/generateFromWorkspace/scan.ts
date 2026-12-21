@@ -64,23 +64,6 @@ export async function reviewWorkspaceScan(
 
   const blueprintsRoot = host.blueprintsRoot?.(workspaceRoot) ?? workspaceRoot;
 
-  const scanRoot = scope === 'folder' ? (selectedFolder ?? workspaceRoot) : workspaceRoot;
-  const outcome = await host.scanFolder(scanRoot);
-  switch (outcome) {
-    case 'cancelled':
-    case 'failed':
-      host.showMessage(SCAN_FAILED_COPY);
-      host.recordTelemetry?.('editor_error', { failure_class: 'scan' });
-      host.recordTelemetry?.('editor_generate', { scope, outcome: outcome });
-      return;
-    case 'ready':
-      break;
-    default: {
-      const unexpected: never = outcome;
-      return unexpected;
-    }
-  }
-
   if (files.length === 0) {
     host.showMessage(NO_SOURCE_FILES_COPY);
     host.recordTelemetry?.('editor_generate', {
@@ -117,16 +100,23 @@ export async function reviewWorkspaceScan(
   }
   if (empty === 'message' && (await host.showReview(rows)) !== 'write') return;
 
-  const runWithProgress = <T>(title: string, task: () => Promise<T>): Promise<T> =>
-    host.withProgress ? host.withProgress(title, task) : task();
+  const runWithProgress = <T>(
+    title: string,
+    task: (token: { readonly isCancellationRequested: boolean }) => Promise<T>
+  ): Promise<T> =>
+    host.withProgress ? host.withProgress(title, task) : task({ isCancellationRequested: false });
 
   const startedAt = Date.now();
-  const writeOutcome = await runWithProgress('Generating architecture blueprints…', async () => {
+  const writeOutcome = await runWithProgress('Generating architecture blueprints…', async token => {
     const outputDir = `${trimTrailingSeparators(blueprintsRoot)}/${host.blueprintsFolder()}`;
     const analyzed: { path: string; content: string }[] = [];
     for (const group of groups) {
+      if (token.isCancellationRequested) return { ok: false as const, cancelled: true as const };
       const sources: { path: string; content: string }[] = [];
       for (const file of group.files) {
+        if (token.isCancellationRequested) {
+          return { ok: false as const, cancelled: true as const };
+        }
         const content = await host.readSource(file);
         if (content === null) continue;
         sources.push({ path: file, content });
@@ -149,6 +139,7 @@ export async function reviewWorkspaceScan(
         }))
       );
     }
+    if (token.isCancellationRequested) return { ok: false as const, cancelled: true as const };
     const plan = blueprintWritePlan({
       root: blueprintsRoot,
       blueprintsFolder: host.blueprintsFolder(),
@@ -158,13 +149,19 @@ export async function reviewWorkspaceScan(
       analyzed,
     });
     if ((await host.applyBlueprintWrite(plan.documents)) === 'failed') {
-      return { ok: false as const };
+      return { ok: false as const, cancelled: false as const };
     }
     await host.showDiagram(plan.diagram);
     return { ok: true as const };
   });
 
   if (!writeOutcome.ok) {
+    if (writeOutcome.cancelled) {
+      host.showMessage(SCAN_FAILED_COPY);
+      host.recordTelemetry?.('editor_error', { failure_class: 'scan' });
+      host.recordTelemetry?.('editor_generate', { scope, outcome: 'cancelled' });
+      return;
+    }
     host.showMessage(WRITE_FAILED_COPY);
     host.recordTelemetry?.('editor_error', { failure_class: 'write' });
     host.recordTelemetry?.('editor_generate', {

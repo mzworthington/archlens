@@ -13,12 +13,31 @@ func isGroup(schema model.SystemSchema, ref string) bool {
 
 func childrenOfGroup(parentID string, schema model.SystemSchema) []string {
 	children := make([]string, 0)
-	for _, node := range schema.Nodes {
-		if node.ParentEntityRef == parentID {
-			children = append(children, node.EntityRef)
-		}
-	}
+	visited := map[string]struct{}{parentID: {}}
+	collectGroupChildren(parentID, schema, visited, &children)
 	return children
+}
+
+func collectGroupChildren(
+	parentID string,
+	schema model.SystemSchema,
+	visited map[string]struct{},
+	out *[]string,
+) {
+	for _, node := range schema.Nodes {
+		if node.ParentEntityRef != parentID {
+			continue
+		}
+		if _, seen := visited[node.EntityRef]; seen {
+			continue
+		}
+		visited[node.EntityRef] = struct{}{}
+		if node.Type == "group" {
+			collectGroupChildren(node.EntityRef, schema, visited, out)
+			continue
+		}
+		*out = append(*out, node.EntityRef)
+	}
 }
 
 // ExpandEndpoints expands a group ref into its child entity refs, or returns the ref itself.

@@ -1,16 +1,13 @@
 import { BlobServiceClient, type ContainerClient } from '@azure/storage-blob';
 import type { AzureBlobStorageConfig } from '../config/objectStorageConfig';
 import { joinObjectKey, normalizeObjectKeyPrefix } from '../lib/objectKey';
+import { toBodyBytes } from '../lib/toBodyBytes';
 import type {
   ObjectStorageObjectMeta,
   ObjectStoragePort,
   ObjectStoragePutRequest,
 } from '../ports/objectStoragePort';
 import { ObjectStoragePreconditionFailedError } from '../ports/objectStoragePort';
-
-function toBodyBytes(body: string | Uint8Array): Uint8Array {
-  return typeof body === 'string' ? new TextEncoder().encode(body) : body;
-}
 
 function trimTrailingSlashes(value: string): string {
   let trimmed = value;

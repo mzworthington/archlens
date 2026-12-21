@@ -55,7 +55,10 @@ async function verifyChecksumIfPresent(
     .filter(Boolean)
     .map(line => {
       const [hash, name] = line.split(/\s+/, 2);
-      return { hash, name };
+      return {
+        hash: hash?.toLowerCase(),
+        name: name?.replace(/^\*/, ''),
+      };
     })
     .find(entry => entry.name === assetName)?.hash;
 
@@ -90,6 +93,24 @@ export function isBundledTreeSitterWasm(entry: string): boolean {
   return entry.startsWith('tree-sitter') && entry.endsWith('.wasm');
 }
 
+async function installFileAtomically(source: string, target: string, mode?: number): Promise<void> {
+  const targetDir = path.dirname(target);
+  const staged = path.join(
+    targetDir,
+    `.${path.basename(target)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+  );
+  try {
+    await fsp.copyFile(source, staged);
+    if (mode !== undefined) {
+      await fsp.chmod(staged, mode);
+    }
+    await fsp.rename(staged, target);
+  } catch (error) {
+    await fsp.rm(staged, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
 async function copyInstalledFiles(
   sourceDir: string,
   installDir: string,
@@ -98,15 +119,16 @@ async function copyInstalledFiles(
   await fsp.mkdir(installDir, { recursive: true });
   const binarySource = path.join(sourceDir, binaryName);
   const binaryTarget = path.join(installDir, binaryName);
-  await fsp.copyFile(binarySource, binaryTarget);
-  if (process.platform !== 'win32') {
-    await fsp.chmod(binaryTarget, 0o750);
-  }
+  await installFileAtomically(
+    binarySource,
+    binaryTarget,
+    process.platform !== 'win32' ? 0o750 : undefined
+  );
 
   const entries = await fsp.readdir(sourceDir);
   for (const entry of entries) {
     if (isBundledTreeSitterWasm(entry)) {
-      await fsp.copyFile(path.join(sourceDir, entry), path.join(installDir, entry));
+      await installFileAtomically(path.join(sourceDir, entry), path.join(installDir, entry));
     }
   }
 }
@@ -127,10 +149,21 @@ async function installUnix(
   return path.join(installDir, binaryName);
 }
 
-function quoteCmdArg(arg: string): string {
+const CMD_UNSAFE_PATTERN = /[\r\n\0&|<>^%!()]/;
+
+export function quoteCmdArg(arg: string): string {
+  if (CMD_UNSAFE_PATTERN.test(arg)) {
+    throw new Error(`Unsupported metacharacter in Windows relaunch argument: ${arg}`);
+  }
   // Escape backslashes before quotes so paths cannot break out (CodeQL js/incomplete-sanitization).
   if (!/[\\"\s]/.test(arg)) return arg;
   return `"${arg.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+export function validateRelaunchArgs(args: readonly string[]): void {
+  for (const arg of args) {
+    quoteCmdArg(arg);
+  }
 }
 
 function isSafeWindowsUpdateScript(scriptPath: string, installDir: string): boolean {
@@ -138,7 +171,7 @@ function isSafeWindowsUpdateScript(scriptPath: string, installDir: string): bool
   const expected = path.resolve(installDir, 'archlens-update.cmd');
   if (resolved !== expected) return false;
   // Reject cmd metacharacters even though the path is constrained to installDir.
-  return !/[(&|<>^%!)]/.test(resolved);
+  return !CMD_UNSAFE_PATTERN.test(resolved);
 }
 
 async function installWindows(
@@ -147,9 +180,13 @@ async function installWindows(
   binaryName: string,
   relaunchArgs: string[]
 ): Promise<string> {
+  validateRelaunchArgs(relaunchArgs);
   const extractDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'archlens-update-'));
   const stagedBinary = path.join(installDir, `${binaryName}.update`);
   const targetBinary = path.join(installDir, binaryName);
+  if (CMD_UNSAFE_PATTERN.test(stagedBinary) || CMD_UNSAFE_PATTERN.test(targetBinary)) {
+    throw new Error('Unsupported metacharacter in Windows install directory path');
+  }
 
   try {
     await extractArchive(archivePath, extractDir, 'zip');
@@ -185,14 +222,14 @@ export async function installRelease(options: SelfUpdateOptions): Promise<string
     await verifyChecksumIfPresent(archivePath, release.asset, options.tag, fetchImpl);
 
     if (platform === 'win32') {
-      return installWindows(
+      return await installWindows(
         archivePath,
         installDir,
         release.binaryName,
         relaunchArgsWithNoUpdateCheck()
       );
     }
-    return installUnix(archivePath, release.kind, installDir, release.binaryName);
+    return await installUnix(archivePath, release.kind, installDir, release.binaryName);
   } finally {
     await fsp.rm(tempDir, { recursive: true, force: true });
   }

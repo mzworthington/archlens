@@ -82,6 +82,14 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
   let unobserveComments: (() => void) | null = null;
   let joinGeneration = 0;
 
+  const enterWorkspaceMode = () => {
+    if (workspaceMode) return;
+    workspaceMode = true;
+    if (activePath && !lastByPath.has(activePath) && !documentIsEmpty(lastLocal)) {
+      lastByPath.set(activePath, lastLocal);
+    }
+  };
+
   const emitComments = () => {
     if (!ydoc || !onComments || !activePath) return;
     onComments(readComments(ydoc, activePath));
@@ -196,7 +204,7 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
       return;
     }
     if (!workspaceMode) {
-      workspaceMode = true;
+      enterWorkspaceMode();
       if (activePath) awareness?.setLocalStateField('diagramPath', activePath);
       publishPresence();
     }
@@ -331,7 +339,7 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
     pushSchema(schema) {
       if (!ydoc || !activeRoom) return;
       if (!workspaceMode && Object.keys(readCollabWorkspace(ydoc).diagrams).length > 0) {
-        workspaceMode = true;
+        enterWorkspaceMode();
       }
       if (workspaceMode) {
         if (!activePath) return;
@@ -364,7 +372,7 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
       const nextPath = path.trim();
       if (!ydoc || !activeRoom || !nextPath) return false;
       if (!workspaceMode && Object.keys(readCollabWorkspace(ydoc).diagrams).length > 0) {
-        workspaceMode = true;
+        enterWorkspaceMode();
       }
       if (!workspaceMode) {
         if (!activePath || nextPath === activePath) {
@@ -375,8 +383,9 @@ export function createYjsCollabSession(options: YjsCollabSessionOptions): Collab
         const root = readCollabDocument(ydoc);
         if (!documentIsEmpty(root) && activePath) {
           writeCollabDiagram(ydoc, activePath, root, YJS_LOCAL_ORIGIN);
+          lastByPath.set(activePath, root);
         }
-        workspaceMode = true;
+        enterWorkspaceMode();
       }
       if (!readCollabWorkspace(ydoc).diagrams[nextPath] && seedSchema) {
         writeCollabDiagram(ydoc, nextPath, schemaToCollabDocument(seedSchema), YJS_LOCAL_ORIGIN);

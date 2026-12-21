@@ -29,24 +29,16 @@ export type RemoteCatalogIdentity = {
   publishedAt: string;
 };
 
-let resolvedCatalogPromise: Promise<ResolvedRemoteCatalog> | null = null;
-let resolvedCatalogBaseUrl: string | null = null;
-let loadedIdentity: RemoteCatalogIdentity | null = null;
+export type RemoteCatalogWorkspacePort = WorkspacePort & {
+  getLoadedIdentity(): RemoteCatalogIdentity | null;
+  invalidateCache(): void;
+  loadCatalog(): Promise<WorkspaceCatalogEntry[]>;
+};
 
-function resetRemoteCatalogCache(): void {
-  resolvedCatalogPromise = null;
-  resolvedCatalogBaseUrl = null;
-  loadedIdentity = null;
-}
-
-/** Drop the cached snapshot so the next catalog read follows `latest` again. */
-export function invalidateRemoteCatalogCache(): void {
-  resetRemoteCatalogCache();
-}
-
-/** Revision currently cached for canvas reads. Null before the first successful load. */
-export function getLoadedRemoteCatalogIdentity(): RemoteCatalogIdentity | null {
-  return loadedIdentity;
+export function isRemoteCatalogWorkspacePort(
+  port: WorkspacePort
+): port is RemoteCatalogWorkspacePort {
+  return 'getLoadedIdentity' in port && 'invalidateCache' in port && 'loadCatalog' in port;
 }
 
 /** Read `latest/manifest.json` without replacing the snapshot the canvas is using. */
@@ -64,63 +56,72 @@ export async function fetchRemoteCatalogLatestPointer(
   return parseRemoteCatalogLatestPointer(JSON.parse(await response.text()));
 }
 
-async function resolveRemoteCatalog(
+async function fetchRemoteCatalogSnapshot(
   options: RemoteCatalogWorkspaceOptions
 ): Promise<ResolvedRemoteCatalog> {
   const normalizedBase = options.baseUrl.trim();
-  if (resolvedCatalogPromise && resolvedCatalogBaseUrl === normalizedBase) {
-    return resolvedCatalogPromise;
-  }
-
-  resolvedCatalogBaseUrl = normalizedBase;
-  resolvedCatalogPromise = (async () => {
-    try {
-      const storage = createHttpObjectStorage({
-        provider: 'http',
-        baseUrl: normalizedBase,
-        fetchImpl: options.fetchImpl,
-      });
-      const pointer = await fetchRemoteCatalogLatestPointer({
-        ...options,
-        baseUrl: normalizedBase,
-      });
-      const catalog = parseWorkspaceCatalogJson(
-        JSON.parse(await storage.getObjectText(`${pointer.snapshotPrefix}catalog.json`))
-      );
-      const resolved = {
-        snapshotPrefix: pointer.snapshotPrefix,
-        revision: pointer.revision,
-        publishedAt: pointer.publishedAt,
-        catalog,
-      };
-      loadedIdentity = {
-        revision: resolved.revision,
-        snapshotPrefix: resolved.snapshotPrefix,
-        publishedAt: resolved.publishedAt,
-      };
-      return resolved;
-    } catch (error) {
-      resetRemoteCatalogCache();
-      throw error instanceof Error ? error : new Error(String(error));
-    }
-  })();
-
-  return resolvedCatalogPromise;
+  const storage = createHttpObjectStorage({
+    provider: 'http',
+    baseUrl: normalizedBase,
+    fetchImpl: options.fetchImpl,
+  });
+  const pointer = await fetchRemoteCatalogLatestPointer({
+    ...options,
+    baseUrl: normalizedBase,
+  });
+  const catalog = parseWorkspaceCatalogJson(
+    JSON.parse(await storage.getObjectText(`${pointer.snapshotPrefix}catalog.json`))
+  );
+  return {
+    snapshotPrefix: pointer.snapshotPrefix,
+    revision: pointer.revision,
+    publishedAt: pointer.publishedAt,
+    catalog,
+  };
 }
 
 export async function loadRemoteWorkspaceCatalog(
   options: RemoteCatalogWorkspaceOptions
 ): Promise<WorkspaceCatalogEntry[]> {
-  const resolved = await resolveRemoteCatalog(options);
+  const resolved = await fetchRemoteCatalogSnapshot(options);
   return resolved.catalog;
 }
 
 export function createRemoteCatalogWorkspaceAdapter(
   options: RemoteCatalogWorkspaceOptions
-): WorkspacePort {
+): RemoteCatalogWorkspacePort {
+  let resolvedCatalogPromise: Promise<ResolvedRemoteCatalog> | null = null;
+  let loadedIdentity: RemoteCatalogIdentity | null = null;
+
+  function invalidateCache(): void {
+    resolvedCatalogPromise = null;
+    loadedIdentity = null;
+  }
+
+  async function resolveCatalog(): Promise<ResolvedRemoteCatalog> {
+    if (resolvedCatalogPromise) {
+      return resolvedCatalogPromise;
+    }
+    resolvedCatalogPromise = (async () => {
+      try {
+        const resolved = await fetchRemoteCatalogSnapshot(options);
+        loadedIdentity = {
+          revision: resolved.revision,
+          snapshotPrefix: resolved.snapshotPrefix,
+          publishedAt: resolved.publishedAt,
+        };
+        return resolved;
+      } catch (error) {
+        invalidateCache();
+        throw error instanceof Error ? error : new Error(String(error));
+      }
+    })();
+    return resolvedCatalogPromise;
+  }
+
   async function fetchBlueprintContent(relativePath: string): Promise<string> {
     const normalized = relativePath.replace(/\\/g, '/').replace(/^\.\//, '');
-    const resolved = await resolveRemoteCatalog(options);
+    const resolved = await resolveCatalog();
     if (normalized !== TRACELENS_INDEX_PATH) {
       const allowed = new Set(resolved.catalog.map(entry => entry.path));
       if (!allowed.has(normalized)) {
@@ -142,9 +143,12 @@ export function createRemoteCatalogWorkspaceAdapter(
     writeFile: async () => false,
     getDirectoryName: () => options.workspaceName,
     hasPermission: async () => false,
+    getLoadedIdentity: () => loadedIdentity,
+    invalidateCache,
+    loadCatalog: async () => (await resolveCatalog()).catalog,
     readDirectoryFiles: async (): Promise<Array<{ name: string; content: string }>> => {
-      const catalog = await loadRemoteWorkspaceCatalog(options);
-      const paths = catalog.map(entry => entry.path);
+      const resolved = await resolveCatalog();
+      const paths = resolved.catalog.map(entry => entry.path);
       const contents = await mapPool(paths, CATALOG_BLUEPRINT_FETCH_CONCURRENCY, async name =>
         fetchBlueprintContent(name)
       );

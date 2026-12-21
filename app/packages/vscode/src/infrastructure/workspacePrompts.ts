@@ -15,13 +15,12 @@ import {
   THIS_FOLDER_COPY,
   WHOLE_WORKSPACE_COPY,
   WRITE_BLUEPRINT_COPY,
-  trimTrailingSlashes,
+  normalizeEditorPath,
 } from '../features/editorPreview/copyConstants';
 import type {
   GenerateChoice,
   ReviewChoice,
   ReviewRow,
-  ScanOutcome,
   ScanScopeChoice,
 } from '../features/editorPreview/ports';
 import { reviewSummary } from '../features/editorPreview/workspaceScan';
@@ -31,7 +30,7 @@ export async function hasGitHistory<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   root: string
 ): Promise<boolean> {
-  const folder = trimTrailingSlashes(root.replaceAll('\\', '/'));
+  const folder = normalizeEditorPath(root);
   try {
     await api.workspace.fs.stat(api.Uri.file(`${folder}/.git`));
     return true;
@@ -95,20 +94,6 @@ export async function askScanGlob<Uri extends FileUri>(
   });
   const trimmed = glob?.trim();
   return trimmed ? trimmed : undefined;
-}
-
-export async function scanFolder<Uri extends FileUri>(
-  api: VsCodeLike<Uri>,
-  root: string
-): Promise<ScanOutcome> {
-  try {
-    return await api.window.withProgress(
-      { title: `Scanning ${root}…`, cancellable: true },
-      async token => (token.isCancellationRequested ? 'cancelled' : 'ready')
-    );
-  } catch {
-    return 'failed';
-  }
 }
 
 export async function showReview<Uri extends FileUri>(

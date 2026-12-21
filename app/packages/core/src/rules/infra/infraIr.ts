@@ -21,9 +21,29 @@ export interface InfraNode {
 }
 
 /** Normalize an IaC parse label to a repo-relative filepath, omitting synthetic labels. */
-export function normalizeIacSourceFilePath(label: string): string | undefined {
+function normalizeIacSourceFilePath(label: string): string | undefined {
   if (!label || label === '<input>') return undefined;
   return label.replace(/\\/g, '/').replace(/^\.\//, '');
+}
+
+/** Append an InfraNode with duplicate-address checking and normalized sourceFile. */
+export function pushNode(
+  nodes: InfraNode[],
+  seen: Map<string, string>,
+  fileLabel: string,
+  node: InfraNode
+): void {
+  const prior = seen.get(node.address);
+  if (prior) {
+    throw new Error(
+      `duplicate-address: ${node.address} declared in both ${prior} and ${fileLabel}`
+    );
+  }
+  seen.set(node.address, fileLabel);
+  nodes.push({
+    ...node,
+    sourceFile: normalizeIacSourceFilePath(fileLabel),
+  });
 }
 
 export interface InfraEdge {

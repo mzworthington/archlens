@@ -85,9 +85,20 @@ function resolveRef(value, landscapeEntityRef) {
   return parseEntityRef(trimmed, landscapeEntityRef);
 }
 
+const YAML_LITERAL_RE = /^(?:true|false|null|yes|no|on|off|~)$/i;
+const YAML_NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
 function yamlQuote(value) {
   const text = String(value);
-  if (/^[A-Za-z0-9 _./:@+-]+$/.test(text) && !/^[-?:]/.test(text)) return text;
+  if (
+    /^[A-Za-z0-9 _./:@+-]+$/.test(text) &&
+    !/^[-?:]/.test(text) &&
+    !text.includes(': ') &&
+    !YAML_LITERAL_RE.test(text) &&
+    !YAML_NUMBER_RE.test(text)
+  ) {
+    return text;
+  }
   return JSON.stringify(text);
 }
 

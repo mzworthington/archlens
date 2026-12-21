@@ -65,6 +65,21 @@ function isDeniedIdentity(name: string): boolean {
   return LAYOUT_IDENTITY_DENYLIST.has(name.toLowerCase());
 }
 
+function resolveWorkspaceRoots(configuredRoots?: readonly string[]): Set<string> {
+  const singleSegmentRoots = (configuredRoots ?? [])
+    .map(root =>
+      root
+        .replace(/\\/g, '/')
+        .replace(/^\/+|\/+$/g, '')
+        .toLowerCase()
+    )
+    .filter(root => root.length > 0 && !root.includes('/'));
+
+  const effectiveRoots =
+    singleSegmentRoots.length > 0 ? singleSegmentRoots : DEFAULT_WORKSPACE_PACKAGE_ROOTS;
+  return new Set(effectiveRoots.map(r => r.toLowerCase()));
+}
+
 /**
  * Resolve a logical container from a file path.
  *
@@ -81,12 +96,7 @@ export function resolveContainerFromPath(
   displayName: string;
 } {
   const rollupModules = !!options.rollupModules;
-  const workspaceRoots = new Set(
-    (options.workspacePackageRoots?.length
-      ? options.workspacePackageRoots
-      : DEFAULT_WORKSPACE_PACKAGE_ROOTS
-    ).map(r => r.toLowerCase())
-  );
+  const workspaceRoots = resolveWorkspaceRoots(options.workspacePackageRoots);
   const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
   if (parts.length === 0) {
     return { containerId: 'core', displayName: 'core' };
@@ -94,17 +104,16 @@ export function resolveContainerFromPath(
 
   const rejectedNames = new Set<string>();
 
-  const workspaceIdx = parts.findIndex(p => workspaceRoots.has(p.toLowerCase()));
-  if (workspaceIdx >= 0 && parts[workspaceIdx + 1] && workspaceIdx + 1 < parts.length - 1) {
-    const name = parts[workspaceIdx + 1];
-    if (!isDeniedIdentity(name)) {
-      const packageDir = parts.slice(0, workspaceIdx + 2).join('/');
-      const accepted = options.isPackageRoot ? options.isPackageRoot(packageDir) : true;
-      if (accepted) {
-        return finalizeName(name, rollupModules);
-      }
-      rejectedNames.add(name.toLowerCase());
+  for (let i = 0; i < parts.length - 2; i++) {
+    if (!workspaceRoots.has(parts[i].toLowerCase())) continue;
+    const name = parts[i + 1];
+    if (isDeniedIdentity(name)) continue;
+    const packageDir = parts.slice(0, i + 2).join('/');
+    const accepted = options.isPackageRoot ? options.isPackageRoot(packageDir) : true;
+    if (accepted) {
+      return finalizeName(name, rollupModules);
     }
+    rejectedNames.add(name.toLowerCase());
   }
 
   // Prefer Ordering.UnitTests over nested Domain/Application folders inside that project.

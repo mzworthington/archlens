@@ -108,7 +108,8 @@ async function collectOptionalForensics(
   state: ResolvedArchitectureState,
   headlessUi: boolean,
   suppressExitOnCancel: boolean,
-  scanCache: TreeSitterScanCache | undefined
+  scanCache: TreeSitterScanCache | undefined,
+  signal: AbortSignal
 ): Promise<Map<string, FileMetrics> | undefined> {
   if (!state.plan.runGitForensics) return undefined;
 
@@ -117,8 +118,11 @@ async function collectOptionalForensics(
     if (!headlessUi) {
       p.log.step('Collecting TraceLens metrics…');
     }
-    return await collectFileMetrics(state.plan.git, process.cwd(), undefined, { scanCache });
+    return await collectFileMetrics(state.plan.git, process.cwd(), signal, { scanCache });
   } catch (error) {
+    if (isCancellationError(error)) {
+      throw error;
+    }
     logger.error('Failed to collect Git forensics', error);
     if (!suppressExitOnCancel) process.exit(1);
     throw error;
@@ -205,49 +209,50 @@ export async function executeArchitectureRun(
   } = options;
 
   const scanCache = state.plan.runGitForensics ? new TreeSitterScanCache() : undefined;
-  const forensicsByPath = await collectOptionalForensics(
-    state,
-    headlessUi,
-    suppressExitOnCancel,
-    scanCache
-  );
-
-  const sourceProvenance = await collectGitProvenance(process.cwd());
-  const scanSource =
-    sourceProvenance || state.systemName
-      ? {
-          ...sourceProvenance,
-          ...(state.systemName ? { systemName: state.systemName } : {}),
-        }
-      : undefined;
-  const analysisOptions = mergeAnalysisOptions(state.fileConfig, {
-    ignore: state.cliIgnores,
-    include: state.fileConfig.include,
-    systems: state.cliSystems,
-    systemName: state.systemName,
-    rollupModules: state.rollupModules,
-  });
-
-  // tree-sitter is the default/CI path (multi-language WASM). ts-morph stays behind
-  // --parser=ts-morph for TypeScript-only scans that prefer the tsconfig-aware Project API.
-  const parser =
-    state.parserType === 'ts-morph'
-      ? new TsMorphParserAdapter(analysisOptions)
-      : new TreeSitterParserAdapter(analysisOptions, scanCache);
-  const fileSystem = new NodeFileSystemAdapter();
-  const logger = new ConsoleLogger();
-  const analyzer = new CodebaseAnalyzer({
-    parser,
-    fileSystem,
-    logger,
-    analysisOptions,
-  });
-
   const spinner = headlessUi ? null : p.spinner();
+  const logger = new ConsoleLogger();
   const cancellation = externalCancellation ?? createCliCancellation();
   const disposeCancellation = externalCancellation ? () => undefined : cancellation.install();
 
   try {
+    const forensicsByPath = await collectOptionalForensics(
+      state,
+      headlessUi,
+      suppressExitOnCancel,
+      scanCache,
+      cancellation.signal
+    );
+
+    const sourceProvenance = await collectGitProvenance(process.cwd());
+    const scanSource =
+      sourceProvenance || state.systemName
+        ? {
+            ...sourceProvenance,
+            ...(state.systemName ? { systemName: state.systemName } : {}),
+          }
+        : undefined;
+    const analysisOptions = mergeAnalysisOptions(state.fileConfig, {
+      ignore: state.cliIgnores,
+      include: state.fileConfig.include,
+      systems: state.cliSystems,
+      systemName: state.systemName,
+      rollupModules: state.rollupModules,
+    });
+
+    // tree-sitter is the default/CI path (multi-language WASM). ts-morph stays behind
+    // --parser=ts-morph for TypeScript-only scans that prefer the tsconfig-aware Project API.
+    const parser =
+      state.parserType === 'ts-morph'
+        ? new TsMorphParserAdapter(analysisOptions)
+        : new TreeSitterParserAdapter(analysisOptions, scanCache);
+    const fileSystem = new NodeFileSystemAdapter();
+    const analyzer = new CodebaseAnalyzer({
+      parser,
+      fileSystem,
+      logger,
+      analysisOptions,
+    });
+
     if (spinner) {
       spinner.start(
         `${formatAnalysisSpinnerMessage(Boolean(forensicsByPath))} ${pc.dim('(Ctrl+C to cancel)')}`

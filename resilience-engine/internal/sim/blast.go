@@ -25,15 +25,14 @@ type BlastRadiusResult struct {
 }
 
 type queueItem struct {
-	nodeID   string
-	severity float64
-	hops     int
-	maxHops  int
+	nodeID        string
+	severity      float64
+	remainingHops int
 }
 
 type nodeVisitState struct {
-	severity float64
-	maxHops  int
+	severity      float64
+	remainingHops int
 }
 
 func safeguardsFor(
@@ -81,31 +80,36 @@ func ComputeBlastRadius(
 
 	dependents := graph.BuildDependents(schema)
 	heat := make(map[string]float64)
-	propagationStoppedAt := make([]string, 0)
+	stoppedSet := make(map[string]struct{})
 	baseSeverity := resolveFaultSeverity(fault)
 
 	heat[fault.NodeID] = baseSeverity
-	queue := []queueItem{{nodeID: fault.NodeID, severity: baseSeverity, hops: 0, maxHops: math.MaxInt}}
+	queue := []queueItem{{nodeID: fault.NodeID, severity: baseSeverity, remainingHops: math.MaxInt}}
 	bestProcessed := make(map[string]nodeVisitState)
 
 	for len(queue) > 0 {
 		current := queue[0]
 		queue = queue[1:]
 		if prev, seen := bestProcessed[current.nodeID]; seen {
-			if current.severity < prev.severity || (current.severity == prev.severity && current.maxHops <= prev.maxHops) {
+			if current.severity < prev.severity || (current.severity == prev.severity && current.remainingHops <= prev.remainingHops) {
 				continue
 			}
 		}
-		bestProcessed[current.nodeID] = nodeVisitState{severity: current.severity, maxHops: current.maxHops}
+		bestProcessed[current.nodeID] = nodeVisitState{severity: current.severity, remainingHops: current.remainingHops}
 
 		for _, callerID := range dependents[current.nodeID] {
 			callerSafeguards := safeguardsFor(callerID, options, schema)
 
 			if boolVal(callerSafeguards.CircuitBreaker) {
-				propagationStoppedAt = append(propagationStoppedAt, callerID)
+				stoppedSet[callerID] = struct{}{}
 				existing := heat[callerID]
 				localSeverity := math.Max(existing, current.severity*heatDecay)
 				heat[callerID] = localSeverity
+				continue
+			}
+
+			if current.remainingHops <= 0 {
+				stoppedSet[callerID] = struct{}{}
 				continue
 			}
 
@@ -117,23 +121,19 @@ func ComputeBlastRadius(
 				propagated = math.Min(1, propagated*retryAmplifier)
 			}
 
-			nextMaxHops := current.maxHops
-			if boolVal(callerSafeguards.Bulkhead) && bulkheadMaxHops < nextMaxHops {
-				nextMaxHops = bulkheadMaxHops
-			}
-			if current.hops+1 > nextMaxHops {
-				propagationStoppedAt = append(propagationStoppedAt, callerID)
-				continue
+			// Measure bulkhead hop budget from the bulkhead node itself.
+			nextRemainingHops := current.remainingHops - 1
+			if boolVal(callerSafeguards.Bulkhead) && bulkheadMaxHops-1 < nextRemainingHops {
+				nextRemainingHops = bulkheadMaxHops - 1
 			}
 
 			existing := heat[callerID]
 			merged := math.Min(1, math.Max(existing, propagated))
 			heat[callerID] = merged
 			queue = append(queue, queueItem{
-				nodeID:   callerID,
-				severity: merged,
-				hops:     current.hops + 1,
-				maxHops:  nextMaxHops,
+				nodeID:        callerID,
+				severity:      merged,
+				remainingHops: nextRemainingHops,
 			})
 		}
 	}
@@ -148,6 +148,6 @@ func ComputeBlastRadius(
 	return BlastRadiusResult{
 		Heat:                 heat,
 		ImpactedNodes:        impacted,
-		PropagationStoppedAt: propagationStoppedAt,
+		PropagationStoppedAt: sortedMapKeys(stoppedSet),
 	}
 }

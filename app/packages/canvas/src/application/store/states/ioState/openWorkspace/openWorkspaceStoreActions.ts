@@ -1,9 +1,6 @@
 import { selectBundledSampleEntryPath } from '../../../samplesWorkspace';
 import { scheduleBundledBlueprintPreload } from '../../../../../infrastructure/fileSystem/bundledSampleWorkspace';
-import {
-  getLoadedRemoteCatalogIdentity,
-  invalidateRemoteCatalogCache,
-} from '../../../../../infrastructure/fileSystem/remoteCatalogWorkspace';
+import { isRemoteCatalogWorkspacePort } from '../../../../../infrastructure/fileSystem/remoteCatalogWorkspace';
 import { loadSampleWorkspaceSession } from '../../../../../infrastructure/fileSystem/sampleWorkspaceLoader';
 import { runRemoteCatalogRefresh } from '../../../../catalog/remoteCatalogRefresh';
 import { clearSessionLayout } from '../../../sessionLayoutCache';
@@ -116,9 +113,10 @@ export function createOpenWorkspaceStoreActions(set: BlueprintStoreSet, get: IoG
           set,
           isSampleWorkspace: true,
           usesRemoteCatalog: session.usesRemoteCatalog,
-          remoteCatalogRevision: session.usesRemoteCatalog
-            ? (getLoadedRemoteCatalogIdentity()?.revision ?? null)
-            : null,
+          remoteCatalogRevision:
+            session.usesRemoteCatalog && isRemoteCatalogWorkspacePort(session.workspacePort)
+              ? (session.workspacePort.getLoadedIdentity()?.revision ?? null)
+              : null,
           openGeneration,
           committedPorts: {
             workspacePort: session.workspacePort,
@@ -139,16 +137,23 @@ export function createOpenWorkspaceStoreActions(set: BlueprintStoreSet, get: IoG
     },
 
     refreshRemoteCatalog: async (confirmed = false) => {
-      const { hasPendingChanges, currentFilePath, workingCopyPort, setNotification } = get();
+      const {
+        hasPendingChanges,
+        currentFilePath,
+        workingCopyPort,
+        setNotification,
+        workspacePort,
+      } = get();
+      const remotePort = isRemoteCatalogWorkspacePort(workspacePort) ? workspacePort : null;
       const result = await runRemoteCatalogRefresh({
         hasPendingChanges,
         confirmed,
         currentFilePath,
         clearDrafts: () => workingCopyPort.clearAllDrafts(),
         clearSessionLayout: () => clearSessionLayout(),
-        invalidateCache: invalidateRemoteCatalogCache,
+        invalidateCache: () => remotePort?.invalidateCache(),
         loadSession: loadSampleWorkspaceSession,
-        readLoadedRevision: () => getLoadedRemoteCatalogIdentity()?.revision ?? null,
+        readLoadedRevision: () => remotePort?.getLoadedIdentity()?.revision ?? null,
         selectEntryPath: selectBundledSampleEntryPath,
         openCatalog: async (session, entryPath) => {
           const {
@@ -173,7 +178,9 @@ export function createOpenWorkspaceStoreActions(set: BlueprintStoreSet, get: IoG
               set,
               isSampleWorkspace: true,
               usesRemoteCatalog: true,
-              remoteCatalogRevision: getLoadedRemoteCatalogIdentity()?.revision ?? null,
+              remoteCatalogRevision: isRemoteCatalogWorkspacePort(session.workspacePort)
+                ? (session.workspacePort.getLoadedIdentity()?.revision ?? null)
+                : null,
               openGeneration,
               committedPorts: {
                 workspacePort: session.workspacePort,

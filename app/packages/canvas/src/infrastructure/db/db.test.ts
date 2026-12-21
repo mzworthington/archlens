@@ -135,7 +135,7 @@ describe('IndexedDB working-copy persistence (db.ts)', () => {
     expect(reverted.dependencies).toHaveLength(2);
   });
 
-  it('counts a saved empty diagram as stored data', async () => {
+  it('counts a saved empty diagram as stored data and loads it from workingMeta', async () => {
     const filePath = 'handler-code.yaml';
     await saveWorkingSchema(
       filePath,
@@ -152,7 +152,54 @@ describe('IndexedDB working-copy persistence (db.ts)', () => {
     );
 
     expect(await pathHasStoredData(filePath)).toBe(true);
-    expect(await loadWorkingSchema(filePath)).toBeNull();
+    expect(await loadWorkingSchema(filePath)).toMatchObject({
+      nodes: [],
+      dependencies: [],
+    });
+    expect(await loadWorkingSchema('missing.yaml')).toBeNull();
     expect(await pathHasStoredData('missing.yaml')).toBe(false);
+  });
+
+  it('scopes node primary keys by filePath + entityRef across files', async () => {
+    await saveWorkingSchema('a/context.yaml', baselineSchema, 'payments', {});
+    await saveWorkingSchema(
+      'b/context.yaml',
+      {
+        ...baselineSchema,
+        nodes: baselineSchema.nodes.map(n =>
+          n.entityRef === 'payments/api' ? { ...n, name: 'Payments API B' } : n
+        ),
+      },
+      'payments',
+      {}
+    );
+
+    const a = await loadWorkingSchema('a/context.yaml');
+    const b = await loadWorkingSchema('b/context.yaml');
+    expect(a?.nodes.find(n => n.entityRef === 'payments/api')?.name).toBe('Payments API');
+    expect(b?.nodes.find(n => n.entityRef === 'payments/api')?.name).toBe('Payments API B');
+  });
+
+  it('detects dependency description and source metadata changes in computeSchemaDiff', async () => {
+    const filePath = 'payments/containers.yaml';
+    await saveBaselineSchema(filePath, baselineSchema, 'payments', {});
+    await saveWorkingSchema(
+      filePath,
+      {
+        ...baselineSchema,
+        source: { ...baselineSchema.source!, scannedAtCommit: 'def5678' },
+        dependencies: baselineSchema.dependencies.map(d =>
+          d.type === 'read-write' ? { ...d, description: 'Updated ledger query' } : d
+        ),
+      },
+      'payments',
+      {}
+    );
+
+    const diff = await computeSchemaDiff(filePath);
+    expect(diff.dependencies.deleted).toHaveLength(1);
+    expect(diff.dependencies.added).toHaveLength(1);
+    expect(diff.dependencies.added[0]?.description).toBe('Updated ledger query');
+    expect(diff.sourceChanged).toBe(true);
   });
 });

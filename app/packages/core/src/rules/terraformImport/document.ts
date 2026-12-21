@@ -1,9 +1,4 @@
-import {
-  normalizeIacSourceFilePath,
-  type InfraEdge,
-  type InfraIR,
-  type InfraNode,
-} from '../infra/infraIr';
+import { pushNode, type InfraEdge, type InfraIR, type InfraNode } from '../infra/infraIr';
 import { collectExpressionSources, extractAddressesFromExpression } from './expressions';
 import { detectFormat, parseDocument } from './format';
 import type { TerraformFormat } from './types';
@@ -17,25 +12,6 @@ function asBody(value: unknown): Record<string, unknown> {
 
 function hasExpansionMeta(body: Record<string, unknown>): boolean {
   return 'for_each' in body || 'count' in body;
-}
-
-function pushNode(
-  nodes: InfraNode[],
-  seen: Map<string, string>,
-  fileLabel: string,
-  node: InfraNode
-): void {
-  const prior = seen.get(node.address);
-  if (prior) {
-    throw new Error(
-      `duplicate-address: ${node.address} declared in both ${prior} and ${fileLabel}`
-    );
-  }
-  seen.set(node.address, fileLabel);
-  nodes.push({
-    ...node,
-    sourceFile: normalizeIacSourceFilePath(fileLabel),
-  });
 }
 
 function extractFromDocument(

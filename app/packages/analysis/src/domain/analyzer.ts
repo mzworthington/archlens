@@ -24,6 +24,7 @@ import type { FileMetrics } from '../forensics/types';
 import { applyExternalDependenciesPass } from '../writers/externalDependenciesPass';
 import { discoverCsprojFiles } from './discoverCsprojFiles';
 import { buildWorkspacePackageEntryIndex, buildWorkspacePackageIndex } from './workspacePackages';
+import { DEFAULT_WORKSPACE_PACKAGE_ROOTS } from './containerGrouping';
 import { isPythonSourcePath, parsePythonPackageRootsFromPyproject } from './pythonDependencies';
 export interface CodebaseAnalyzerDependencies {
   parser: CodebaseParserPort;
@@ -256,10 +257,14 @@ export class CodebaseAnalyzer {
     });
 
     const workspacePackageRoots = [
-      ...new Set(
-        systems.filter(s => s.kind === 'workspace' || s.kind === 'config').map(s => s.rootPath)
-      ),
-    ].filter(Boolean);
+      ...new Set([
+        ...DEFAULT_WORKSPACE_PACKAGE_ROOTS,
+        ...systems
+          .filter(s => s.kind === 'workspace' || s.kind === 'config')
+          .map(s => s.rootPath)
+          .filter(Boolean),
+      ]),
+    ];
 
     const partitioned = partitionFilesBySystem(sourceFiles, systems);
     const csprojFiles = discoverCsprojFiles(

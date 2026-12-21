@@ -15,7 +15,8 @@ export function createCheckPendingChanges(set: SetFn, get: GetFn) {
         diff.nodes.modified.length > 0 ||
         diff.nodes.deleted.length > 0 ||
         diff.dependencies.added.length > 0 ||
-        diff.dependencies.deleted.length > 0;
+        diff.dependencies.deleted.length > 0 ||
+        Boolean(diff.sourceChanged);
       if (hasPendingChanges !== hasChanges) {
         set({ hasPendingChanges: hasChanges });
       }

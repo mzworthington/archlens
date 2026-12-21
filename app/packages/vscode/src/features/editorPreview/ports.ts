@@ -53,7 +53,6 @@ export interface WorkspaceFolder {
 
 export type GenerateChoice = 'tell' | 'cancel' | 'escape';
 export type ScanScopeChoice = 'workspace' | 'folder' | 'custom' | 'escape';
-export type ScanOutcome = 'ready' | 'cancelled' | 'failed';
 export type ReviewChoice = 'keep' | 'write' | 'escape';
 
 export interface ForensicsHostSettings {
@@ -98,10 +97,12 @@ export interface EditorHost {
   readGitignore(root: string): Promise<string>;
   askScanScope(found: string): Promise<ScanScopeChoice>;
   askScanGlob(): Promise<string | undefined>;
-  scanFolder(root: string): Promise<ScanOutcome>;
   unsavedBlueprint(): boolean;
   showReview(rows: readonly ReviewRow[]): Promise<ReviewChoice>;
-  withProgress?<T>(title: string, task: () => Promise<T>): Promise<T>;
+  withProgress?<T>(
+    title: string,
+    task: (token: { readonly isCancellationRequested: boolean }) => Promise<T>
+  ): Promise<T>;
   applyBlueprintWrite(documents: readonly BlueprintDocument[]): Promise<'written' | 'failed'>;
   askDeleteBlueprint(): Promise<boolean>;
   recordTelemetry?(name: string, properties?: Record<string, unknown>): void;

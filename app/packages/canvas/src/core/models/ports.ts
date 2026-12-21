@@ -131,6 +131,7 @@ export type SchemaDiff = {
     added: WorkingCopyDependency[];
     deleted: WorkingCopyDependency[];
   };
+  sourceChanged?: boolean;
 };
 
 export type SaveWorkingCopyArgs = {

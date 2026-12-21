@@ -4,7 +4,7 @@ import {
   getNodePosition,
   parseSchemaFromYaml,
   isInsideBlueprintsDir,
-  safeBlueprintsFolder as safeCoreBlueprintsFolder,
+  safeBlueprintsFolder,
   serializeSchemaToYaml,
   slugify,
   type SystemSchema,
@@ -74,11 +74,7 @@ export function isYamlPath(file: string): boolean {
   return path.endsWith('.yaml') || path.endsWith('.yml');
 }
 
-export function safeBlueprintsFolder(name: string): string {
-  return safeCoreBlueprintsFolder(name);
-}
-
-export { isInsideBlueprintsDir };
+export { isInsideBlueprintsDir, safeBlueprintsFolder };
 
 export function isContextFile(filePath: string): boolean {
   const name = filePath.split(/[/\\]/).pop();
@@ -96,13 +92,6 @@ export function trimTrailingSeparators(value: string): string {
   return value.slice(0, end);
 }
 
-/** Drop a trailing run of `/` after separators were already normalized. */
-export function trimTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
-  return value.slice(0, end);
-}
-
 export function joinEditorPath(root: string, ...parts: string[]): string {
   const slash = root.includes('\\') ? '\\' : '/';
   return [trimTrailingSeparators(root), ...parts].join(slash);
@@ -115,7 +104,7 @@ export function blueprintRelativeKey(
 ): string {
   const normalized = filePath.replaceAll('\\', '/');
   if (storageRoot) {
-    const prefix = `${trimTrailingSlashes(joinEditorPath(storageRoot, folder).replaceAll('\\', '/'))}/`;
+    const prefix = `${normalizeEditorPath(joinEditorPath(storageRoot, folder))}/`;
     if (normalized.startsWith(prefix)) return normalized.slice(prefix.length);
   }
   const marker = `/${folder}/`;
@@ -214,16 +203,7 @@ export function diagramFrom(path: string, schema: SystemSchema): DiagramView {
 }
 
 export function projectFile(file: BlueprintFile): DiagramView | undefined {
-  try {
-    const schema = parseSchemaFromYaml(readableBlueprint(file.content));
-    return {
-      sourcePath: file.path,
-      level: schema.level,
-      ...placed(schema),
-    };
-  } catch {
-    return undefined;
-  }
+  return readBlueprint(file)?.diagram;
 }
 
 export interface ParsedBlueprint {

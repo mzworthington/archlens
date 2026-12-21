@@ -31,6 +31,26 @@ describe('computeChurnByWeek', () => {
     expect(weeks).toEqual([1, 1, 0, 1]);
     expect(computeChurnByWeek(commits, 'b.ts', 28, referenceDate)).toEqual([0, 0, 0, 1]);
   });
+
+  it('excludes commits after referenceDate', () => {
+    const referenceDate = new Date('2026-02-07T12:00:00Z');
+    const commits: GitCommit[] = [
+      {
+        hash: 'in-window',
+        authorEmail: 'a@ex.com',
+        authorDate: new Date('2026-02-05T12:00:00Z'),
+        paths: ['a.ts'],
+      },
+      {
+        hash: 'future',
+        authorEmail: 'a@ex.com',
+        authorDate: new Date('2026-02-10T12:00:00Z'),
+        paths: ['a.ts'],
+      },
+    ];
+
+    expect(computeChurnByWeek(commits, 'a.ts', 28, referenceDate)).toEqual([0, 0, 0, 1]);
+  });
 });
 
 describe('filterCommitsInWindow', () => {
@@ -175,6 +195,33 @@ describe('aggregateFileHistory', () => {
 
     expect(long[0].churn).toBe(2);
     expect(short[0].churn).toBe(1);
+  });
+
+  it('passes effectiveCommits (bounded by windowDays) to churnByWeek', () => {
+    const referenceDate = new Date('2026-02-07T12:00:00Z');
+    const commits: GitCommit[] = [
+      {
+        hash: 'old',
+        authorEmail: 'a@ex.com',
+        authorDate: new Date('2026-01-12T12:00:00Z'),
+        paths: ['a.ts'],
+      },
+      {
+        hash: 'recent',
+        authorEmail: 'b@ex.com',
+        authorDate: new Date('2026-02-05T12:00:00Z'),
+        paths: ['a.ts'],
+      },
+    ];
+
+    const traits = aggregateFileHistory(commits, ['a.ts'], {
+      sinceDays: 28,
+      windowDays: 7,
+      referenceDate,
+    });
+
+    expect(traits[0].churn).toBe(1);
+    expect(traits[0].churnByWeek).toEqual([0, 0, 0, 1]);
   });
 
   it('aggregates lineChurn from commit numstat when present', () => {

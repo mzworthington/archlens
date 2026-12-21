@@ -80,6 +80,26 @@ describe('computeImportMergePlan', () => {
     expect(plan.additions.nodes).toHaveLength(0);
     expect(plan.unchanged.nodes.some(n => n.entityRef === 'billing/gateway')).toBe(true);
   });
+
+  it('deduplicates imported.nodes by entityRef', () => {
+    const imported: SystemSchema = {
+      name: 'Import',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [
+        { entityRef: 'billing/new', type: 'microservice', name: 'New A' },
+        { entityRef: 'billing/new', type: 'microservice', name: 'New B' },
+        { entityRef: 'billing/gateway', type: 'microservice', name: 'GW A' },
+        { entityRef: 'billing/gateway', type: 'microservice', name: 'GW B' },
+      ],
+      dependencies: [],
+    };
+
+    const plan = computeImportMergePlan(baseSchema, imported);
+
+    expect(plan.additions.nodes).toHaveLength(1);
+    expect(plan.conflicts).toHaveLength(1);
+  });
 });
 
 describe('applyImportMergePlan', () => {
@@ -181,6 +201,41 @@ describe('applyImportMergePlan', () => {
       properties: { team: 'payments', region: 'us' },
       forensics: { hotspotScore: 0.9, churn: 12 },
     });
+  });
+
+  it('prefers imported isTest over existing isTest when overwriting', () => {
+    const baseWithTest: SystemSchema = {
+      ...baseSchema,
+      nodes: [
+        {
+          entityRef: 'billing/gateway',
+          type: 'rest-api',
+          name: 'Gateway',
+          isTest: true,
+        },
+      ],
+      dependencies: [],
+    };
+    const imported: SystemSchema = {
+      name: 'Import',
+      version: '1.0.0',
+      level: 'container',
+      nodes: [
+        {
+          entityRef: 'billing/gateway',
+          type: 'microservice',
+          name: 'API Gateway',
+          isTest: false,
+        },
+      ],
+      dependencies: [],
+    };
+
+    const merged = applyImportMergePlan(baseWithTest, imported, {
+      'billing/gateway': 'overwrite',
+    });
+
+    expect(merged.nodes.find(n => n.entityRef === 'billing/gateway')?.isTest).toBe(false);
   });
 
   it('renames conflicting nodes when resolution is rename', () => {

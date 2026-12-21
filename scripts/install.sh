@@ -164,6 +164,28 @@ remove_install() {
   echo "Removed ArchLens CLI from ${dir}"
 }
 
+resolve_release_tag() {
+  local requested="$1"
+  local effective_url tag
+
+  if [[ -n "$requested" ]]; then
+    printf '%s' "$requested"
+    return 0
+  fi
+
+  effective_url="$(curl --proto '=https' --tlsv1.2 -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/${GITHUB_REPO}/releases/latest")"
+  if [[ "$effective_url" != */releases/tag/* ]]; then
+    echo "Failed to resolve latest release tag for ${GITHUB_REPO}" >&2
+    exit 1
+  fi
+  tag="${effective_url##*/}"
+  if [[ -z "$tag" ]]; then
+    echo "Failed to resolve latest release tag for ${GITHUB_REPO}" >&2
+    exit 1
+  fi
+  printf '%s' "$tag"
+}
+
 download_release() {
   local version="$1"
   local asset="$2"
@@ -171,12 +193,7 @@ download_release() {
   local archive url
 
   archive="${work_dir}/${asset}"
-
-  if [[ -n "$version" ]]; then
-    url="https://github.com/${GITHUB_REPO}/releases/download/${version}/${asset}"
-  else
-    url="https://github.com/${GITHUB_REPO}/releases/latest/download/${asset}"
-  fi
+  url="https://github.com/${GITHUB_REPO}/releases/download/${version}/${asset}"
 
   echo "Downloading ${url}" >&2
   curl --proto '=https' --tlsv1.2 -fsSL -o "$archive" "$url"
@@ -191,11 +208,7 @@ verify_checksum() {
   local work_dir="$4"
   local checksums_url sums_file expected actual
 
-  if [[ -n "$version" ]]; then
-    checksums_url="https://github.com/${GITHUB_REPO}/releases/download/${version}/checksums.txt"
-  else
-    checksums_url="https://github.com/${GITHUB_REPO}/releases/latest/download/checksums.txt"
-  fi
+  checksums_url="https://github.com/${GITHUB_REPO}/releases/download/${version}/checksums.txt"
   sums_file="${work_dir}/checksums.txt"
   if ! curl --proto '=https' --tlsv1.2 -fsSL -o "$sums_file" "$checksums_url"; then
     echo "Failed to download checksums.txt from ${checksums_url}" >&2
@@ -251,7 +264,7 @@ cleanup() {
 }
 
 main() {
-  local dir asset archive
+  local dir asset archive tag
 
   dir="$(resolve_install_dir)"
   if [[ "$UNINSTALL" -eq 1 ]]; then
@@ -268,7 +281,8 @@ main() {
 
   asset="$(detect_platform)"
   archive="${WORK_DIR}/${asset}"
-  download_release "$REQUESTED_VERSION" "$asset" "$WORK_DIR"
+  tag="$(resolve_release_tag "$REQUESTED_VERSION")"
+  download_release "$tag" "$asset" "$WORK_DIR"
   install_files "$archive" "$dir" "$WORK_DIR"
 
   echo ""

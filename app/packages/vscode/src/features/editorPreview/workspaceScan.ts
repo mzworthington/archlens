@@ -17,7 +17,7 @@ import {
   isYamlPath,
   joinEditorPath,
   looksLikeBlueprint,
-  trimTrailingSlashes,
+  normalizeEditorPath,
   NO_CHANGES_COPY,
   readableBlueprint,
   safeBlueprintsFolder,
@@ -155,7 +155,7 @@ export function pathsForScan(
   const gitignore = createMutableGitignoreFilter();
   gitignore.add(gitignoreText);
   const structural = createStructuralPathFilter({ ignore: [], include: [], allowIac: true });
-  const normalizedRoot = trimTrailingSlashes(root.replaceAll('\\', '/'));
+  const normalizedRoot = normalizeEditorPath(root);
   return supportedSourcePaths(files).filter(file => {
     const normalized = file.replaceAll('\\', '/');
     const relative = normalized.startsWith(`${normalizedRoot}/`)
@@ -175,10 +175,10 @@ export async function groupFilesByGitRepo(
   files: readonly string[],
   hasGitMetadata: (directory: string) => Promise<boolean>
 ): Promise<readonly { readonly root: string; readonly files: readonly string[] }[]> {
-  const root = trimTrailingSlashes(scanRoot.replaceAll('\\', '/'));
+  const root = normalizeEditorPath(scanRoot);
   const cache = new Map<string, boolean>();
   const hasGit = async (directory: string): Promise<boolean> => {
-    const key = trimTrailingSlashes(directory.replaceAll('\\', '/'));
+    const key = normalizeEditorPath(directory);
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
     const present = await hasGitMetadata(key);
@@ -219,7 +219,7 @@ async function deepestGitRoot(
 
 /** One system per package or folder. Files inside it stay off the context map. */
 export function systemsFromSourcePaths(root: string, files: readonly string[]): NamedSystem[] {
-  const normalizedRoot = trimTrailingSlashes(root.replaceAll('\\', '/'));
+  const normalizedRoot = normalizeEditorPath(root);
   const byRef = new Map<string, NamedSystem>();
   for (const file of supportedSourcePaths(files)) {
     const normalized = file.replaceAll('\\', '/');
@@ -301,7 +301,7 @@ export function workspaceRootForSelection(input: {
   return input.folders
     .map(folder => folder.path)
     .filter(folder => {
-      const root = trimTrailingSlashes(folder.replaceAll('\\', '/'));
+      const root = normalizeEditorPath(folder);
       return selected === root || selected.startsWith(`${root}/`);
     })
     .sort((left, right) => right.length - left.length)[0];

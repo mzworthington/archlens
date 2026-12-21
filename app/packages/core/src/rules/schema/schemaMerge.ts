@@ -51,9 +51,15 @@ export function computeImportMergePlan(
   const conflicts: ImportMergePlan['conflicts'] = [];
   const unchangedNodes: SystemNode[] = [];
 
-  const importedRefs = new Set(imported.nodes.map(n => n.entityRef));
-
+  const dedupedImportedNodes: SystemNode[] = [];
+  const importedRefs = new Set<string>();
   for (const node of imported.nodes) {
+    if (importedRefs.has(node.entityRef)) continue;
+    importedRefs.add(node.entityRef);
+    dedupedImportedNodes.push(node);
+  }
+
+  for (const node of dedupedImportedNodes) {
     const existing = baseNodeMap.get(node.entityRef);
     if (!existing) {
       additions.push(node);
@@ -72,9 +78,7 @@ export function computeImportMergePlan(
 
   const unchangedNodeRefs = new Set([
     ...unchangedNodes.map(n => n.entityRef),
-    ...base.nodes
-      .filter(n => !imported.nodes.some(i => i.entityRef === n.entityRef))
-      .map(n => n.entityRef),
+    ...base.nodes.filter(n => !importedRefs.has(n.entityRef)).map(n => n.entityRef),
     ...additions.map(n => n.entityRef),
   ]);
 
@@ -170,7 +174,7 @@ export function applyImportMergePlan(
             ...(conflict.imported.properties || {}),
           },
           forensics: existing.forensics ?? conflict.imported.forensics,
-          isTest: existing.isTest ?? conflict.imported.isTest,
+          isTest: conflict.imported.isTest ?? existing.isTest,
           external: conflict.imported.external ?? existing.external,
         };
       }

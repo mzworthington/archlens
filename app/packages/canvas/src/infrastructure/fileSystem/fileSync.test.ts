@@ -96,21 +96,53 @@ describe('fileSync Adapters', () => {
         expect(mockFileObj.text).toHaveBeenCalled();
       });
 
-      it('falls back to file input click if showOpenFilePicker is not supported', async () => {
+      it('falls back to file input click if showOpenFilePicker is not supported and awaits change/cancel', async () => {
         vi.stubGlobal('showOpenFilePicker', undefined);
 
-        const mockClick = vi.fn();
         const originalCreateElement = document.createElement.bind(document);
+        let capturedInput: HTMLInputElement | null = null;
+        const mockClick = vi.fn(() => {
+          if (!capturedInput) return;
+          Object.defineProperty(capturedInput, 'files', {
+            value: [{ text: vi.fn().mockResolvedValue('fallback-yaml') }],
+            configurable: true,
+          });
+          capturedInput.dispatchEvent(new Event('change'));
+        });
         vi.spyOn(document, 'createElement').mockImplementation(tagName => {
           const el = originalCreateElement(tagName);
           if (tagName === 'input') {
+            capturedInput = el as HTMLInputElement;
             el.click = mockClick;
           }
           return el;
         });
 
-        await BrowserFileSystemAdapter.loadSchema();
+        const content = await BrowserFileSystemAdapter.loadSchema();
         expect(mockClick).toHaveBeenCalled();
+        expect(content).toBe('fallback-yaml');
+      });
+
+      it('returns null when the fallback file input is cancelled', async () => {
+        vi.stubGlobal('showOpenFilePicker', undefined);
+
+        const originalCreateElement = document.createElement.bind(document);
+        let capturedInput: HTMLInputElement | null = null;
+        const mockClick = vi.fn(() => {
+          capturedInput?.dispatchEvent(new Event('cancel'));
+        });
+        vi.spyOn(document, 'createElement').mockImplementation(tagName => {
+          const el = originalCreateElement(tagName);
+          if (tagName === 'input') {
+            capturedInput = el as HTMLInputElement;
+            el.click = mockClick;
+          }
+          return el;
+        });
+
+        const content = await BrowserFileSystemAdapter.loadSchema();
+        expect(mockClick).toHaveBeenCalled();
+        expect(content).toBeNull();
       });
     });
   });

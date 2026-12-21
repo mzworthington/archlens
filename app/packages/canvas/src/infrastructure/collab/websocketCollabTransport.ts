@@ -164,10 +164,8 @@ export function createWebsocketCollabTransport(
           message.op === 'unclaimed'
         ) {
           admitted = false;
-          if (message.op === 'denied' || message.op === 'ended') {
-            haltReconnect = true;
-            clearReconnectTimer();
-          }
+          haltReconnect = true;
+          clearReconnectTimer();
         }
       };
 

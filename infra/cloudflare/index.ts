@@ -88,11 +88,12 @@ const catalogBucket = new cloudflare.R2Bucket('blueprint-catalog', {
   location: 'enam',
 });
 
-const isProd = pulumi.getStack() === 'prod' || pulumi.getStack() === 'production';
+const stack = pulumi.getStack();
+const isLocalOrDev = stack === 'local' || stack === 'dev' || stack === 'development';
 const corsOrigins = [
   `https://${apexDomain}`,
   `https://${wwwDomain}`,
-  ...(isProd ? [] : ['http://localhost:5173', 'http://localhost:5188']),
+  ...(isLocalOrDev ? ['http://localhost:5173', 'http://localhost:5188'] : []),
 ];
 
 new cloudflare.R2BucketCors('blueprint-catalog-cors', {

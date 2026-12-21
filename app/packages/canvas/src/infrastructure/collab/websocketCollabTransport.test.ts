@@ -262,6 +262,24 @@ describe('createWebsocketCollabTransport reconnect', () => {
     session.dispose();
   });
 
+  it.each(['need-secret', 'unclaimed'] as const)('halts reconnect when %s is received', op => {
+    vi.useFakeTimers();
+    const transport = createWebsocketCollabTransport('wss://collab.test', {
+      createWebSocket: url => new FakeWebSocket(url) as unknown as WebSocket,
+      reconnectDelaysMs: [100],
+    });
+    const session = transport.connect(`room-${op}`, new Y.Doc(), undefined);
+    const first = FakeWebSocket.instances[0]!;
+    first.open();
+    first.receiveText(JSON.stringify({ v: 1, op }));
+
+    first.close();
+    vi.advanceTimersByTime(500);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+
+    session.dispose();
+  });
+
   it('ignores malformed awareness and Yjs update frames without throwing', () => {
     const transport = createWebsocketCollabTransport('wss://collab.test', {
       createWebSocket: url => new FakeWebSocket(url) as unknown as WebSocket,

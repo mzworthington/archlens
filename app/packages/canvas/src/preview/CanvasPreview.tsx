@@ -302,7 +302,7 @@ export function CanvasPreview({
       extensionHost()?.postMessage({
         type: 'sync',
         yaml: state.yamlCode,
-        path: state.currentFilePath,
+        ...(state.currentFilePath ? { path: state.currentFilePath } : {}),
       });
     });
   }, [authoring, surface]);

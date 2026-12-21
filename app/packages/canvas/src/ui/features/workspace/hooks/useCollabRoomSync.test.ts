@@ -110,13 +110,16 @@ describe('useCollabRoomSync', () => {
     expect(useBlueprintStore.getState().leaveCollabRoom).toHaveBeenCalled();
   });
 
-  it('strips the room from the URL when a guest cancels join', () => {
+  it('strips the room from the URL when a guest cancels join and does not call leaveCollabRoom twice', () => {
+    setCollabDisplayName('Ada');
     mockSearch = '?room=abcdefgh';
-    const { result } = renderHook(() => useCollabRoomSync());
+    const { result, rerender } = renderHook(() => useCollabRoomSync());
     act(() => {
       result.current.cancelJoin();
     });
     expect(mockSetLocation).toHaveBeenCalledWith('/workspace');
-    expect(useBlueprintStore.getState().leaveCollabRoom).toHaveBeenCalled();
+    mockSearch = '';
+    rerender();
+    expect(useBlueprintStore.getState().leaveCollabRoom).toHaveBeenCalledTimes(1);
   });
 });

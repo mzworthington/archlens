@@ -83,6 +83,7 @@ export function useCollabRoomSync(): CollabRoomSync {
   );
 
   const cancelJoin = useCallback(() => {
+    joinedRef.current = null;
     leaveCollabRoom();
     setLocation(withoutCollabRoom(pathname, search));
   }, [leaveCollabRoom, pathname, search, setLocation]);

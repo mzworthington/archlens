@@ -56,7 +56,27 @@ function runOnWorker(
   const request: DagreWorkerRequest = { requestId, nodes, edges };
 
   return new Promise((resolve, reject) => {
-    pending.set(requestId, { resolve, reject });
+    const timer = globalThis.setTimeout(() => {
+      pending.delete(requestId);
+      for (const entry of pending.values()) {
+        entry.reject(new Error('Dagre worker timed out'));
+      }
+      pending.clear();
+      worker?.terminate();
+      worker = undefined;
+      reject(new Error('Dagre worker timed out'));
+    }, WORKER_TIMEOUT_MS);
+
+    pending.set(requestId, {
+      resolve: positions => {
+        globalThis.clearTimeout(timer);
+        resolve(positions);
+      },
+      reject: error => {
+        globalThis.clearTimeout(timer);
+        reject(error);
+      },
+    });
     activeWorker.postMessage(request);
   });
 }
@@ -71,11 +91,7 @@ export async function computeDagrePositionsOffThread(
   }
 
   try {
-    const layoutPromise = runOnWorker(activeWorker, nodes, edges);
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      globalThis.setTimeout(() => reject(new Error('Dagre worker timed out')), WORKER_TIMEOUT_MS);
-    });
-    return await Promise.race([layoutPromise, timeoutPromise]);
+    return await runOnWorker(activeWorker, nodes, edges);
   } catch {
     return computeDagrePositions(nodes, edges);
   }

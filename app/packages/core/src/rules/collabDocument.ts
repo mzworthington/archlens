@@ -35,25 +35,43 @@ export type CollabPatch = {
 
 const DEP_SEP = '|';
 
-export function collabDependencyKey(from: string, to: string, type: string): string {
-  return `${from}${DEP_SEP}${to}${DEP_SEP}${type}`;
+function escapeKeyPart(value: string): string {
+  return value.replaceAll('%', '%25').replaceAll(DEP_SEP, '%7C');
+}
+
+function unescapeKeyPart(value: string): string {
+  return value.replaceAll('%7C', DEP_SEP).replaceAll('%25', '%');
+}
+
+export function collabDependencyKey(
+  from: string,
+  to: string,
+  type: string,
+  description?: string
+): string {
+  const base = `${escapeKeyPart(from)}${DEP_SEP}${escapeKeyPart(to)}${DEP_SEP}${escapeKeyPart(type)}`;
+  return description !== undefined ? `${base}${DEP_SEP}${escapeKeyPart(description)}` : base;
 }
 
 export function parseCollabDependencyKey(key: string): {
   from: string;
   to: string;
   type: string;
+  description?: string;
 } {
-  const first = key.indexOf(DEP_SEP);
-  const last = key.lastIndexOf(DEP_SEP);
-  if (first <= 0 || last <= first || last === key.length - 1) {
+  const parts = key.split(DEP_SEP);
+  if ((parts.length !== 3 && parts.length !== 4) || !parts[0] || !parts[1] || !parts[2]) {
     throw new Error(`Invalid collab dependency key: ${key}`);
   }
-  return {
-    from: key.slice(0, first),
-    to: key.slice(first + 1, last),
-    type: key.slice(last + 1),
+  const parsed: { from: string; to: string; type: string; description?: string } = {
+    from: unescapeKeyPart(parts[0]),
+    to: unescapeKeyPart(parts[1]),
+    type: unescapeKeyPart(parts[2]),
   };
+  if (parts.length === 4) {
+    parsed.description = unescapeKeyPart(parts[3]!);
+  }
+  return parsed;
 }
 
 function compactNode(node: SystemNode): SystemNode {
@@ -100,7 +118,8 @@ export function schemaToCollabDocument(schema: SystemSchema): CollabDocument {
 
   const dependencies: Record<string, SystemDependency> = {};
   for (const dep of schema.dependencies) {
-    dependencies[collabDependencyKey(dep.from, dep.to, dep.type)] = compactDependency(dep);
+    dependencies[collabDependencyKey(dep.from, dep.to, dep.type, dep.description)] =
+      compactDependency(dep);
   }
 
   return { meta, nodes, dependencies };
@@ -127,8 +146,26 @@ export function collabDocumentToSchema(doc: CollabDocument): SystemSchema {
   return schema;
 }
 
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalize);
+  }
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      const entry = record[key];
+      if (entry !== undefined) {
+        sorted[key] = canonicalize(entry);
+      }
+    }
+    return sorted;
+  }
+  return value;
+}
+
 function stableJson(value: unknown): string {
-  return JSON.stringify(value);
+  return JSON.stringify(canonicalize(value));
 }
 
 function metaEqual(a: CollabSchemaMeta, b: CollabSchemaMeta): boolean {

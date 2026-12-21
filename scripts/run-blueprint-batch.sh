@@ -19,7 +19,10 @@ command -v jq >/dev/null || {
   exit 1
 }
 
-mapfile -t DIRECTORIES < <(jq -r '.[].id' "${CATALOG}")
+DIRECTORIES=()
+while IFS= read -r line; do
+  [[ -n "${line}" ]] && DIRECTORIES+=("${line}")
+done < <(jq -r '.[].id' "${CATALOG}")
 
 failures=()
 succeeded=()

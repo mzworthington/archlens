@@ -41,4 +41,20 @@ describe('Feature: Atomic catalog snapshot upload', () => {
     ]);
     expect(result.uploadedObjects).toBe(2);
   });
+
+  it('uploads writeLastKeys in the exact array order specified', async () => {
+    const storage = new InMemoryObjectStorage();
+
+    await uploadObjects(
+      storage,
+      [
+        { key: 'first.json', body: '1' },
+        { key: 'second.json', body: '2' },
+        { key: 'snapshot.json', body: '0' },
+      ],
+      { writeLastKeys: ['second.json', 'first.json'] }
+    );
+
+    expect(storage.putOrder).toEqual(['snapshot.json', 'second.json', 'first.json']);
+  });
 });

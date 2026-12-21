@@ -12,8 +12,8 @@ export type DbSchemaMeta = {
 };
 
 class BlueprintDatabase extends Dexie {
-  originalNodes!: Table<DbNode, string>;
-  workingNodes!: Table<DbNode, string>;
+  originalNodes!: Table<DbNode, [string, string]>;
+  workingNodes!: Table<DbNode, [string, string]>;
   originalDependencies!: Table<DbDependency, string>;
   workingDependencies!: Table<DbDependency, string>;
   originalMeta!: Table<DbSchemaMeta, string>;
@@ -30,6 +30,18 @@ class BlueprintDatabase extends Dexie {
     this.version(2).stores({
       originalNodes: 'entityRef, filePath, systemId, type, name',
       workingNodes: 'entityRef, filePath, systemId, type, name',
+      originalDependencies: 'id, filePath, fromRef, toRef',
+      workingDependencies: 'id, filePath, fromRef, toRef',
+      originalMeta: 'filePath',
+      workingMeta: 'filePath',
+    });
+    this.version(3).stores({
+      originalNodes: null,
+      workingNodes: null,
+    });
+    this.version(4).stores({
+      originalNodes: '[filePath+entityRef], entityRef, filePath, systemId, type, name',
+      workingNodes: '[filePath+entityRef], entityRef, filePath, systemId, type, name',
       originalDependencies: 'id, filePath, fromRef, toRef',
       workingDependencies: 'id, filePath, fromRef, toRef',
       originalMeta: 'filePath',
@@ -219,19 +231,28 @@ export async function saveWorkingSchema(
  * Compares original and working states for a file, returning structural changes.
  */
 export async function computeSchemaDiff(filePath: string): Promise<SchemaDiff> {
-  const originalNodes = await db.originalNodes.where('filePath').equals(filePath).toArray();
-  const workingNodes = await db.workingNodes.where('filePath').equals(filePath).toArray();
-  const originalDeps = await db.originalDependencies.where('filePath').equals(filePath).toArray();
-  const workingDeps = await db.workingDependencies.where('filePath').equals(filePath).toArray();
+  const [originalNodes, workingNodes, originalDeps, workingDeps, originalMeta, workingMeta] =
+    await Promise.all([
+      db.originalNodes.where('filePath').equals(filePath).toArray(),
+      db.workingNodes.where('filePath').equals(filePath).toArray(),
+      db.originalDependencies.where('filePath').equals(filePath).toArray(),
+      db.workingDependencies.where('filePath').equals(filePath).toArray(),
+      db.originalMeta.get(filePath),
+      db.workingMeta.get(filePath),
+    ]);
 
   const originalNodeMap = new Map(originalNodes.map(n => [n.entityRef, n]));
   const workingNodeMap = new Map(workingNodes.map(n => [n.entityRef, n]));
   const originalDepMap = new Map(originalDeps.map(d => [d.id, d]));
   const workingDepMap = new Map(workingDeps.map(d => [d.id, d]));
 
+  const sourceChanged =
+    JSON.stringify(originalMeta?.source ?? null) !== JSON.stringify(workingMeta?.source ?? null);
+
   const diff: SchemaDiff = {
     nodes: { added: [], modified: [], deleted: [] },
     dependencies: { added: [], deleted: [] },
+    ...(sourceChanged ? { sourceChanged: true } : {}),
   };
 
   for (const [entityRef, current] of workingNodeMap.entries()) {
@@ -272,7 +293,11 @@ export async function computeSchemaDiff(filePath: string): Promise<SchemaDiff> {
   }
 
   for (const [depId, current] of workingDepMap.entries()) {
-    if (!originalDepMap.has(depId)) {
+    const original = originalDepMap.get(depId);
+    if (!original) {
+      diff.dependencies.added.push(current);
+    } else if ((current.description ?? '') !== (original.description ?? '')) {
+      diff.dependencies.deleted.push(original);
       diff.dependencies.added.push(current);
     }
   }
@@ -360,11 +385,11 @@ export async function loadWorkingSchema(
   systemEntityRef?: string
 ): Promise<SystemSchema | null> {
   const workingNodes = await db.workingNodes.where('filePath').equals(filePath).toArray();
-  if (workingNodes.length === 0) {
+  const workingMeta = await db.workingMeta.get(filePath);
+  if (workingNodes.length === 0 && !workingMeta) {
     return null;
   }
   const workingDeps = await db.workingDependencies.where('filePath').equals(filePath).toArray();
-  const workingMeta = await db.workingMeta.get(filePath);
 
   return {
     name: systemName || 'Working Schema',

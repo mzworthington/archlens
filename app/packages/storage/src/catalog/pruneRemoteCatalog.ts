@@ -12,6 +12,7 @@ import {
   type CatalogPrunePolicy,
   type CatalogPruneSnapshotMeta,
 } from '@archlens/core';
+import { DEFAULT_STORAGE_CONCURRENCY, mapPool } from '../lib/mapPool';
 import type { ObjectStoragePort } from '../ports/objectStoragePort';
 
 export type PruneRemoteCatalogOptions = {
@@ -29,73 +30,49 @@ export type PruneRemoteCatalogResult = {
   latestRevision: string | null;
 };
 
-async function mapPool(
-  items: readonly string[],
-  concurrency: number,
-  mapper: (key: string) => Promise<void>
-): Promise<void> {
-  if (items.length === 0) return;
-  let nextIndex = 0;
-  async function worker(): Promise<void> {
-    while (nextIndex < items.length) {
-      const index = nextIndex;
-      nextIndex += 1;
-      await mapper(items[index]!);
-    }
-  }
-  const clampedConcurrency = Number.isFinite(concurrency)
-    ? Math.max(1, Math.floor(concurrency))
-    : 1;
-  await Promise.all(
-    Array.from({ length: Math.min(clampedConcurrency, items.length) }, () => worker())
-  );
-}
-
 async function readSnapshotMetas(
   storage: ObjectStoragePort,
-  revisionIds: Iterable<string>
+  revisionIds: Iterable<string>,
+  concurrency: number
 ): Promise<CatalogPruneSnapshotMeta[]> {
-  const metas: CatalogPruneSnapshotMeta[] = [];
-  for (const revisionId of revisionIds) {
+  return mapPool([...revisionIds], concurrency, async revisionId => {
     try {
       const raw = JSON.parse(
         await storage.getObjectText(remoteCatalogSnapshotManifestKey(revisionId))
       ) as unknown;
       const manifest = parseRemoteCatalogSnapshotManifest(raw);
-      metas.push({ revisionId: manifest.revision, publishedAt: manifest.publishedAt });
+      return { revisionId: manifest.revision, publishedAt: manifest.publishedAt };
     } catch {
-      metas.push({ revisionId, publishedAt: '1970-01-01T00:00:00.000Z' });
+      return { revisionId, publishedAt: '1970-01-01T00:00:00.000Z' };
     }
-  }
-  return metas;
+  });
 }
 
 async function readFragmentRunMetas(
   storage: ObjectStoragePort,
-  runKeys: Iterable<string>
+  runKeys: Iterable<string>,
+  concurrency: number
 ): Promise<CatalogPruneFragmentRunMeta[]> {
-  const metas: CatalogPruneFragmentRunMeta[] = [];
-  for (const runKey of runKeys) {
+  return mapPool([...runKeys], concurrency, async runKey => {
     const [fragmentKey, runId] = runKey.split('/') as [string, string];
     try {
       const raw = JSON.parse(
         await storage.getObjectText(`fragments/${fragmentKey}/${runId}/manifest.json`)
       ) as unknown;
       const manifest = parseEstateFragmentManifest(raw);
-      metas.push({
+      return {
         fragmentKey: manifest.fragmentKey,
         runId: manifest.runId,
         publishedAt: manifest.publishedAt,
-      });
+      };
     } catch {
-      metas.push({
+      return {
         fragmentKey,
         runId,
         publishedAt: '1970-01-01T00:00:00.000Z',
-      });
+      };
     }
-  }
-  return metas;
+  });
 }
 
 /**
@@ -119,8 +96,11 @@ export async function planAndOptionallyPruneRemoteCatalog(
     latestRevision = null;
   }
 
-  const snapshots = await readSnapshotMetas(storage, grouped.snapshotKeysByRevision.keys());
-  const fragmentRuns = await readFragmentRunMetas(storage, grouped.fragmentKeysByRun.keys());
+  const concurrency = options.concurrency ?? DEFAULT_STORAGE_CONCURRENCY;
+  const [snapshots, fragmentRuns] = await Promise.all([
+    readSnapshotMetas(storage, grouped.snapshotKeysByRevision.keys(), concurrency),
+    readFragmentRunMetas(storage, grouped.fragmentKeysByRun.keys(), concurrency),
+  ]);
 
   const plan = planCatalogPrune({
     latestRevision,
@@ -135,6 +115,6 @@ export async function planAndOptionallyPruneRemoteCatalog(
     return { dryRun: true, plan, deletedKeys: [], latestRevision };
   }
 
-  await mapPool(plan.deleteKeys, options.concurrency ?? 16, key => storage.deleteObject(key));
+  await mapPool(plan.deleteKeys, concurrency, key => storage.deleteObject(key));
   return { dryRun: false, plan, deletedKeys: plan.deleteKeys, latestRevision };
 }

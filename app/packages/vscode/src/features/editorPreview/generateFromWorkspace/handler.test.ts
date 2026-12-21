@@ -76,7 +76,7 @@ describe('generate diagram command', () => {
 
     expect(editor.calls).toContain('read-setting');
     expect(editor.calls.some(call => call.startsWith('sources:'))).toBe(false);
-    expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
+    expect(editor.calls.some(call => call.startsWith('progress:'))).toBe(false);
     expect(editor.reviews).toEqual([]);
     expect(editor.discussions).toEqual([]);
   });
@@ -231,7 +231,8 @@ describe('generate diagram command', () => {
       trusted: true,
       enabled: true,
       scope: 'workspace',
-      scan: 'cancelled',
+      review: 'write',
+      cancelScan: true,
       sourceFiles: ['/repo/src/api.ts'],
       files: [{ path: '/repo/blueprints/context.yaml', content: checkout }],
     });
@@ -256,7 +257,7 @@ describe('generate diagram command', () => {
 
     expect(editor.calls).toContain('list:/repo');
     expect(editor.calls).not.toContain('list:/repo/checkout');
-    expect(editor.calls).toContain('scan:/repo/checkout');
+    expect(editor.calls).toContain('sources:/repo/checkout');
     expect(editor.calls).not.toContain(REVIEW_TITLE);
     expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(true);
   });
@@ -271,7 +272,7 @@ describe('generate diagram command', () => {
 
     await generateFromWorkspace(editor);
 
-    expect(editor.calls.filter(call => call.startsWith('scan:'))).toEqual([]);
+    expect(editor.calls.filter(call => call.startsWith('progress:'))).toEqual([]);
     expect(editor.reviews).toEqual([]);
   });
 

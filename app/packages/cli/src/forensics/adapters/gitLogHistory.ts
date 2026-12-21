@@ -1,7 +1,11 @@
 import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
-import { throwIfAborted } from '@archlens/analysis/cancellation';
+import {
+  CancellationError,
+  isCancellationError,
+  throwIfAborted,
+} from '@archlens/analysis/cancellation';
 import { GIT_LOG_RECORD_SEP, parseGitLogOutput } from '@archlens/analysis/forensics';
 import type { ForensicsOptions } from '../domain/options';
 import type { GitHistoryPort } from '../domain/ports';
@@ -14,7 +18,7 @@ const execFileAsync = promisify(execFile);
 export type ExecFileFn = (
   file: string,
   args: readonly string[],
-  options: { cwd: string; maxBuffer: number; encoding: 'utf8' }
+  options: { cwd: string; maxBuffer: number; encoding: 'utf8'; signal?: AbortSignal }
 ) => Promise<{ stdout: string; stderr: string }>;
 
 /** Map git-root-relative paths onto the analysis rootPath. Drops paths outside the scan root. */
@@ -59,6 +63,7 @@ export class GitLogHistoryAdapter implements GitHistoryPort {
         cwd: rootPath,
         maxBuffer: 1024 * 1024,
         encoding: 'utf8',
+        signal,
       });
       const gitRoot = toplevel.trim();
 
@@ -74,10 +79,17 @@ export class GitLogHistoryAdapter implements GitHistoryPort {
         cwd: gitRoot,
         maxBuffer: 64 * 1024 * 1024,
         encoding: 'utf8',
+        signal,
       });
       throwIfAborted(signal);
       return relativizeCommitPaths(parseGitLogOutput(stdout), gitRoot, rootPath);
     } catch (error) {
+      if (error instanceof CancellationError) {
+        throw error;
+      }
+      if (isCancellationError(error)) {
+        throw new CancellationError();
+      }
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`Failed to read git history at ${rootPath}: ${message}`);
     }

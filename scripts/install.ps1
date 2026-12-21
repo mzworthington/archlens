@@ -43,7 +43,7 @@ function Remove-Install([string]$InstallDir) {
         Remove-Item -Force $exe
         $removed = $true
     }
-    Get-ChildItem -Path $InstallDir -Filter "tree-sitter-*.wasm" -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-ChildItem -Path $InstallDir -Filter "tree-sitter*.wasm" -ErrorAction SilentlyContinue | ForEach-Object {
         Remove-Item -Force $_.FullName
         $removed = $true
     }
@@ -109,7 +109,7 @@ function Install-Archlens {
         Verify-Checksum $zipPath $asset $tag
         Expand-Archive -Path $zipPath -DestinationPath $tmp -Force
         Copy-Item -Force (Join-Path $tmp "archlens.exe") (Join-Path $installDir "archlens.exe")
-        Get-ChildItem -Path $tmp -Filter "tree-sitter-*.wasm" | ForEach-Object {
+        Get-ChildItem -Path $tmp -Filter "tree-sitter*.wasm" | ForEach-Object {
             Copy-Item -Force $_.FullName (Join-Path $installDir $_.Name)
         }
     } finally {

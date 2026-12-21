@@ -911,4 +911,44 @@ describe('createYjsCollabSession', () => {
     expect(destroySpy).toHaveBeenCalled();
     destroySpy.mockRestore();
   });
+
+  it('initializes lastByPath from lastLocal when transitioning to workspaceMode', async () => {
+    const [transportA, transportB] = createLinkedTransports();
+    const sessionA = createYjsCollabSession({ transport: transportA, syncWaitMs: 0 });
+    const sessionB = createYjsCollabSession({ transport: transportB, syncWaitMs: 0 });
+
+    const onWorkspaceA = vi.fn();
+    await sessionA.join({
+      roomId: 'room-ws-transition',
+      seedSchema: seed,
+      activePath: 'diagram.yaml',
+      displayName: 'Ada',
+      onSchema: () => {},
+      onPresence: () => {},
+      onWorkspace: onWorkspaceA,
+    });
+
+    await sessionB.join({
+      roomId: 'room-ws-transition',
+      seedSchema: emptySeed,
+      activePath: 'diagram.yaml',
+      displayName: 'Bob',
+      onSchema: () => {},
+      onPresence: () => {},
+    });
+
+    // Bob opens a second diagram, transitioning both sessions to workspaceMode
+    const secondSchema: SystemSchema = {
+      ...seed,
+      name: 'Second',
+      entityRef: 'second',
+      nodes: [{ entityRef: 'second/api', type: 'container', name: 'Second API' }],
+    };
+    sessionB.focusDiagram('second.yaml', secondSchema);
+
+    onWorkspaceA.mockClear();
+    // Ada pushes the unchanged seed schema on diagram.yaml; should be a no-op if lastByPath was seeded from lastLocal
+    sessionA.pushSchema(seed);
+    expect(onWorkspaceA).not.toHaveBeenCalled();
+  });
 });

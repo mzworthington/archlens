@@ -31,6 +31,9 @@ func resolveEntryPoints(schema model.SystemSchema, explicit []string) []string {
 
 	entryPoints := make([]string, 0)
 	for _, node := range schema.Nodes {
+		if node.Type == "group" {
+			continue
+		}
 		if _, ok := called[node.EntityRef]; !ok {
 			entryPoints = append(entryPoints, node.EntityRef)
 		}
@@ -40,6 +43,9 @@ func resolveEntryPoints(schema model.SystemSchema, explicit []string) []string {
 	}
 
 	for _, node := range schema.Nodes {
+		if node.Type == "group" {
+			continue
+		}
 		entryPoints = append(entryPoints, node.EntityRef)
 	}
 	return entryPoints
@@ -93,6 +99,15 @@ func sortedMapKeys[V any](m map[string]V) []string {
 	return keys
 }
 
+func nodeSafeguards(node model.SystemNode, overrides map[string]model.NodeSafeguards) model.NodeSafeguards {
+	if overrides != nil {
+		if sg, ok := overrides[node.EntityRef]; ok {
+			return sg
+		}
+	}
+	return model.ResilienceSafeguardsForNode(node)
+}
+
 func buildAdvice(
 	schema model.SystemSchema,
 	spofs []string,
@@ -100,6 +115,7 @@ func buildAdvice(
 	integrityHeat map[string]float64,
 	propagationStoppedAt []string,
 	faultNodeIDs []string,
+	safeguards map[string]model.NodeSafeguards,
 ) []string {
 	advice := make([]string, 0)
 	nodeByID := make(map[string]model.SystemNode, len(schema.Nodes))
@@ -129,7 +145,7 @@ func buildAdvice(
 			if !ok || !isSafeguardTargetNode(callerNode) {
 				continue
 			}
-			if boolVal(model.ResilienceSafeguardsForNode(callerNode).CircuitBreaker) {
+			if boolVal(nodeSafeguards(callerNode, safeguards).CircuitBreaker) {
 				continue
 			}
 			callerName := callerNode.Name
@@ -243,6 +259,10 @@ func buildAdvice(
 
 // DetectSpofs flags shared dependencies with multiple distinct callers lacking a caller-side circuit breaker.
 func DetectSpofs(schema model.SystemSchema) []string {
+	return detectSpofs(schema, nil)
+}
+
+func detectSpofs(schema model.SystemSchema, safeguards map[string]model.NodeSafeguards) []string {
 	dependents := buildDependents(schema)
 	nodeByID := make(map[string]model.SystemNode, len(schema.Nodes))
 	for _, node := range schema.Nodes {
@@ -262,7 +282,7 @@ func DetectSpofs(schema model.SystemSchema) []string {
 		allProtected := true
 		for callerID := range seenCallers {
 			node, ok := nodeByID[callerID]
-			if !ok || !boolVal(model.ResilienceSafeguardsForNode(node).CircuitBreaker) {
+			if !ok || !boolVal(nodeSafeguards(node, safeguards).CircuitBreaker) {
 				allProtected = false
 				break
 			}
@@ -364,7 +384,7 @@ func RunSimulation(schema model.SystemSchema, spec model.ChaosSpec) model.Simula
 
 	stopped := sortedMapKeys(propagationStoppedAt)
 
-	spofs := DetectSpofs(schema)
+	spofs := detectSpofs(schema, spec.Safeguards)
 	heatOut := make(map[string]float64, len(mergedHeat))
 	for k, v := range mergedHeat {
 		heatOut[k] = v
@@ -393,6 +413,7 @@ func RunSimulation(schema model.SystemSchema, spec model.ChaosSpec) model.Simula
 			mergedIntegrityHeat,
 			stopped,
 			faultNodeIDs,
+			spec.Safeguards,
 		),
 		PropagationStoppedAt: stopped,
 		Engine:               "go",

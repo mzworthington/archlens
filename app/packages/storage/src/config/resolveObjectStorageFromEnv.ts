@@ -9,9 +9,11 @@ function firstDefined(...values: Array<string | undefined>): string | undefined 
 }
 
 export function resolveObjectStorageConfigFromEnv(): ObjectStorageConfig | null {
-  const provider = (process.env.OBJECT_STORAGE_PROVIDER ?? process.env.STORAGE_PROVIDER ?? 'r2')
-    .trim()
-    .toLowerCase();
+  const provider =
+    firstDefined(
+      process.env.OBJECT_STORAGE_PROVIDER,
+      process.env.STORAGE_PROVIDER
+    )?.toLowerCase() ?? 'r2';
 
   const keyPrefix = firstDefined(
     process.env.OBJECT_STORAGE_KEY_PREFIX,
@@ -80,15 +82,22 @@ export function resolveObjectStorageConfigFromEnv(): ObjectStorageConfig | null 
     };
   }
 
+  if (provider !== 'r2') {
+    return null;
+  }
+
+  const customEndpoint = firstDefined(process.env.OBJECT_STORAGE_ENDPOINT, process.env.S3_ENDPOINT);
   const accountId = firstDefined(process.env.R2_ACCOUNT_ID, process.env.CLOUDFLARE_ACCOUNT_ID);
-  if (!accountId) return null;
+  const endpoint =
+    customEndpoint ?? (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : undefined);
+  if (!endpoint) return null;
 
   return {
     provider: 'r2',
     bucket,
     accessKeyId,
     secretAccessKey,
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    endpoint,
     region: 'auto',
     keyPrefix,
   };

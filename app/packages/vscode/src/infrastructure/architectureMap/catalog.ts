@@ -1,7 +1,7 @@
 import path from 'node:path';
 import {
   isInsideEditorPath,
-  trimTrailingSlashes,
+  normalizeEditorPath,
 } from '../../features/editorPreview/copyConstants';
 import type { BlueprintFile } from '../../features/editorPreview/ports';
 import type { FileUri, VsCodeHostLike as VsCodeLike } from '../vscodeTypes';
@@ -30,7 +30,7 @@ export async function listBlueprintFiles<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   folderPath: string
 ): Promise<readonly BlueprintFile[]> {
-  const catalogKey = trimTrailingSlashes(folderPath.replaceAll('\\', '/'));
+  const catalogKey = normalizeEditorPath(folderPath);
   const cached = blueprintCatalogs.get(catalogKey);
   if (cached) {
     return cached;

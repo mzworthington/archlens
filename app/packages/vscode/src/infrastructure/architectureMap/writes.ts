@@ -3,9 +3,9 @@ import { parseSchemaFromYaml, type SystemSchema } from '@archlens/core';
 import {
   blueprintRelativeKey,
   isInsideEditorPath,
+  normalizeEditorPath,
   readableBlueprint,
   sameEditorPath,
-  trimTrailingSlashes,
 } from '../../features/editorPreview/copyConstants';
 import type { BlueprintDocument, ReviewRow } from '../../features/editorPreview/ports';
 import { setSessionSchema } from '../diagramSession';
@@ -54,7 +54,7 @@ function resolveBlueprintWritePath(
 ): string {
   const normalized = filePath.replaceAll('\\', '/');
   if (isInsideEditorPath(normalized, workspaceRoot)) return normalized;
-  const root = trimTrailingSlashes(workspaceRoot);
+  const root = normalizeEditorPath(workspaceRoot);
   if (!normalized.includes('/')) return `${root}/${blueprintsFolder}/${normalized}`;
   return `${root}/${normalized}`;
 }
@@ -225,10 +225,16 @@ export async function writeSyncedBlueprint<Uri extends FileUri>(
     return;
   }
   await apply(uri, yaml);
-  shown.path = targetPath;
+  const previousSynced = shown.synced;
   shown.synced = yaml;
+  try {
+    await save(uri);
+  } catch (error) {
+    shown.synced = previousSynced;
+    throw error;
+  }
+  shown.path = targetPath;
   setSessionSchema(shown.session, schema);
-  await save(uri);
   forgetBlueprintCatalog();
 }
 

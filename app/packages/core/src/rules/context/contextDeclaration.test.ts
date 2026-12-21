@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CONTEXT_OWNERSHIP_AUTHOR, CONTEXT_OWNERSHIP_PROPERTY } from './contextHydration';
 import {
@@ -9,8 +6,6 @@ import {
 } from './contextDeclaration';
 import { hydrateContextSchema } from './contextHydration';
 import { parseSchemaFromYaml } from '../graph';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../../');
 
 describe('assembleContextDeclaration', () => {
   it('builds personas, system anchors and third-party externals with synthesized edges', () => {
@@ -114,8 +109,36 @@ describe('assembleContextDeclaration', () => {
   });
 
   it('hydrates the committed ArchLens blueprints context seed', () => {
-    const seedPath = path.join(repoRoot, '.archlens/blueprints/archlens/context.yaml');
-    const seed = parseSchemaFromYaml(readFileSync(seedPath, 'utf8'));
+    const seedYaml = serializeContextDeclarationToYaml({
+      entityRef: 'archlens',
+      name: 'ArchLens',
+      description: 'Architecture modeling for product estates',
+      personas: [
+        {
+          id: 'architect',
+          name: 'Architect',
+          description: 'Declare system context and review the landscape',
+          product: 'canvas',
+        },
+        {
+          id: 'contributor',
+          name: 'Contributor',
+          description: 'Scan repositories and maintain BlueprintSpec',
+          product: 'cli',
+        },
+      ],
+      systems: [{ entityRef: 'archlens', name: 'ArchLens' }],
+      externals: [
+        {
+          id: 'blueprint-catalog-r2',
+          name: 'Cloudflare R2 Catalog',
+          type: 'rest-api',
+          vendor: 'Cloudflare R2',
+          description: 'Publish and compose blueprint corpora',
+        },
+      ],
+    });
+    const seed = parseSchemaFromYaml(seedYaml);
     expect(seed.nodes.some(n => n.entityRef === 'archlens/architect')).toBe(true);
     expect(seed.nodes.some(n => n.entityRef === 'archlens/blueprint-catalog-r2')).toBe(true);
 

@@ -36,11 +36,29 @@ function ydocChunkKey(index: number): string {
 export class CollabRoom {
   private doc: Y.Doc | null = null;
   private loadDocPromise: Promise<Y.Doc> | null = null;
+  private storageQueue: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly ctx: DurableObjectState,
     _env: Env
   ) {}
+
+  private enqueueStorage<T>(op: () => Promise<T>): Promise<T> {
+    const run = this.storageQueue.then(op, op);
+    this.storageQueue = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  private safeSend(ws: WebSocket, payload: string | Uint8Array): void {
+    try {
+      ws.send(payload);
+    } catch {
+      // Ignore closed or broken sockets
+    }
+  }
 
   private async loadDoc(): Promise<Y.Doc> {
     if (this.doc) return this.doc;
@@ -93,7 +111,7 @@ export class CollabRoom {
     return doc;
   }
 
-  private async persist(doc: Y.Doc): Promise<void> {
+  private async persistDoc(doc: Y.Doc): Promise<void> {
     const update = Y.encodeStateAsUpdate(doc);
     const prevChunks = (await this.ctx.storage.get<number>(YDOC_CHUNKS_KEY)) ?? 0;
     const chunkCount = Math.ceil(update.byteLength / YDOC_CHUNK_BYTES);
@@ -118,15 +136,17 @@ export class CollabRoom {
     await this.ctx.storage.delete(staleKeys);
   }
 
-  private async purgeDocStorage(): Promise<void> {
-    this.doc = null;
-    this.loadDocPromise = null;
-    const prevChunks = (await this.ctx.storage.get<number>(YDOC_CHUNKS_KEY)) ?? 0;
-    const keysToDelete: string[] = [LEGACY_YDOC_KEY, YDOC_CHUNKS_KEY];
-    for (let i = 0; i < prevChunks; i++) {
-      keysToDelete.push(ydocChunkKey(i));
-    }
-    await this.ctx.storage.delete(keysToDelete);
+  private purgeDocStorage(): Promise<void> {
+    return this.enqueueStorage(async () => {
+      this.doc = null;
+      this.loadDocPromise = null;
+      const prevChunks = (await this.ctx.storage.get<number>(YDOC_CHUNKS_KEY)) ?? 0;
+      const keysToDelete: string[] = [LEGACY_YDOC_KEY, YDOC_CHUNKS_KEY];
+      for (let i = 0; i < prevChunks; i++) {
+        keysToDelete.push(ydocChunkKey(i));
+      }
+      await this.ctx.storage.delete(keysToDelete);
+    });
   }
 
   private async loadPolicy(): Promise<RoomPolicy | null> {
@@ -146,7 +166,7 @@ export class CollabRoom {
     const doc = await this.loadDoc();
     const state = Y.encodeStateAsUpdate(doc);
     if (state.byteLength > 0) {
-      ws.send(encodeCollabFrame(COLLAB_MSG_SYNC, state));
+      this.safeSend(ws, encodeCollabFrame(COLLAB_MSG_SYNC, state));
     }
   }
 
@@ -199,11 +219,7 @@ export class CollabRoom {
   private broadcastToAdmittedPeers(sender: WebSocket, outbound: Uint8Array): void {
     for (const peer of this.ctx.getWebSockets()) {
       if (peer !== sender && this.gate(peer).admitted) {
-        try {
-          peer.send(outbound);
-        } catch {
-          // Ignore broken peer sockets during broadcast
-        }
+        this.safeSend(peer, outbound);
       }
     }
   }
@@ -212,17 +228,17 @@ export class CollabRoom {
     if (typeof message === 'string') {
       const control = parseClientControl(message);
       if (!control) {
-        ws.send(encodeControl({ v: 1, op: 'denied' }));
+        this.safeSend(ws, encodeControl({ v: 1, op: 'denied' }));
         return;
       }
       if (await this.endIfExpired()) return;
       const current = await this.loadPolicy();
       const outcome = await handleRoomControl(current, control, Date.now());
-      if (outcome.policy) {
+      if (outcome.policy && outcome.policy !== current) {
         await this.ctx.storage.put(POLICY_KEY, outcome.policy);
         await this.syncAlarm(outcome.policy);
       }
-      ws.send(encodeControl(outcome.reply));
+      this.safeSend(ws, encodeControl(outcome.reply));
       if (outcome.broadcastEnded) {
         await this.purgeDocStorage();
         await this.closeAll('ended');
@@ -268,13 +284,23 @@ export class CollabRoom {
 
     if (!isPersistedCollabFrame(frame.kind)) return;
 
-    const doc = await this.loadDoc();
-    try {
+    const applied = await this.enqueueStorage(async () => {
+      const doc = await this.loadDoc();
+      const candidate = new Y.Doc();
+      const currentState = Y.encodeStateAsUpdate(doc);
+      if (currentState.byteLength > 0) {
+        Y.applyUpdate(candidate, currentState);
+      }
+      try {
+        Y.applyUpdate(candidate, frame.update);
+      } catch {
+        return false;
+      }
+      await this.persistDoc(candidate);
       Y.applyUpdate(doc, frame.update);
-    } catch {
-      return;
-    }
-    await this.persist(doc);
+      return true;
+    });
+    if (!applied) return;
     const outbound = encodeCollabFrame(COLLAB_MSG_UPDATE, frame.update);
     this.broadcastToAdmittedPeers(ws, outbound);
   }

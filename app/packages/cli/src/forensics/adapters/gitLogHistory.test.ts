@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { parseGitLogOutput, relativizeCommitPaths } from './gitLogHistory';
+import { describe, expect, it, vi } from 'vitest';
+import { CancellationError } from '@archlens/analysis/cancellation';
+import { GitLogHistoryAdapter, parseGitLogOutput, relativizeCommitPaths } from './gitLogHistory';
 
 const SEP = '\x1e';
 
@@ -54,5 +55,36 @@ describe('relativizeCommitPaths', () => {
     );
     const mapped = relativizeCommitPaths(commits, '/repo', '/repo/app/packages/cli');
     expect(mapped[0]?.paths).toEqual(['src/a.ts']);
+  });
+});
+
+describe('GitLogHistoryAdapter', () => {
+  it('passes AbortSignal to execFileFn and preserves CancellationError identity', async () => {
+    const controller = new AbortController();
+    const execFileFn = vi.fn(async (_file, _args, options) => {
+      expect(options.signal).toBe(controller.signal);
+      controller.abort();
+      throw new CancellationError('aborted during git');
+    });
+
+    const adapter = new GitLogHistoryAdapter(execFileFn);
+    await expect(
+      adapter.loadHistory('/repo', { sinceDays: 30 }, controller.signal)
+    ).rejects.toBeInstanceOf(CancellationError);
+  });
+
+  it('converts AbortError from execFileFn into CancellationError instead of wrapping in Error', async () => {
+    const controller = new AbortController();
+    const abortError = Object.assign(new Error('The operation was aborted'), {
+      name: 'AbortError',
+    });
+    const execFileFn = vi.fn(async () => {
+      throw abortError;
+    });
+
+    const adapter = new GitLogHistoryAdapter(execFileFn);
+    await expect(
+      adapter.loadHistory('/repo', { sinceDays: 30 }, controller.signal)
+    ).rejects.toBeInstanceOf(CancellationError);
   });
 });

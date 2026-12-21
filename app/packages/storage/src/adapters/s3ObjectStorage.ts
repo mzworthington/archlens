@@ -8,6 +8,7 @@ import {
 } from '@aws-sdk/client-s3';
 import type { S3CompatibleStorageConfig } from '../config/objectStorageConfig';
 import { joinObjectKey, normalizeObjectKeyPrefix } from '../lib/objectKey';
+import { toBodyBytes } from '../lib/toBodyBytes';
 import { isTransientObjectStorageError } from '../lib/transientObjectStorageError';
 import type {
   ObjectStorageObjectMeta,
@@ -15,10 +16,6 @@ import type {
   ObjectStoragePutRequest,
 } from '../ports/objectStoragePort';
 import { ObjectStoragePreconditionFailedError } from '../ports/objectStoragePort';
-
-function toBodyBytes(body: string | Uint8Array): Uint8Array {
-  return typeof body === 'string' ? new TextEncoder().encode(body) : body;
-}
 
 function normalizeEtag(etag: string | undefined): string | undefined {
   if (!etag) return undefined;

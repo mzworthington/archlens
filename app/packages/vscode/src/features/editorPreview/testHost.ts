@@ -5,7 +5,6 @@ import type {
   BlueprintFile,
   EditorHost,
   ReviewChoice,
-  ScanOutcome,
   ScanScopeChoice,
   WorkspaceFolder,
 } from './ports';
@@ -60,7 +59,7 @@ export function host(input: {
   gitignore?: string;
   scope?: ScanScopeChoice;
   glob?: string;
-  scan?: ScanOutcome;
+  cancelScan?: boolean;
   review?: ReviewChoice;
   writeResult?: 'written' | 'failed';
   unsaved?: boolean;
@@ -174,9 +173,9 @@ export function host(input: {
       return input.scope ?? 'escape';
     },
     askScanGlob: async () => input.glob,
-    scanFolder: async root => {
-      calls.push(`scan:${root}`);
-      return input.scan ?? 'ready';
+    withProgress: async (title, task) => {
+      calls.push(`progress:${title}`);
+      return task({ isCancellationRequested: input.cancelScan ?? false });
     },
     unsavedBlueprint: () => input.unsaved ?? false,
     showReview: async rows => {

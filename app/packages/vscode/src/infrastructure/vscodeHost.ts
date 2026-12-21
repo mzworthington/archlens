@@ -32,7 +32,6 @@ import {
   hasGitHistory,
   listSourceFiles,
   readGitignore,
-  scanFolder,
   showReview,
 } from './workspacePrompts';
 
@@ -116,7 +115,6 @@ export async function createEditorHost<Uri extends FileUri>(
     readGitignore: root => readGitignore(api, root),
     askScanScope: found => askScanScope(api, found),
     askScanGlob: () => askScanGlob(api),
-    scanFolder: root => scanFolder(api, root),
     unsavedBlueprint: () =>
       hasUnsavedBlueprint(
         (api.workspace.textDocuments ?? []).map(document => ({
@@ -134,7 +132,7 @@ export async function createEditorHost<Uri extends FileUri>(
       postMapBusy(api, true);
       try {
         return await Promise.resolve(
-          api.window.withProgress({ title, cancellable: false }, () => task())
+          api.window.withProgress({ title, cancellable: true }, token => task(token))
         );
       } finally {
         postMapBusy(api, false);

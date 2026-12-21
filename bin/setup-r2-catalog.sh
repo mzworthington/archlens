@@ -13,6 +13,8 @@ R2_BUCKET_ITEM_WRITE_PERMISSION_GROUP_ID="2efd5506f9c8494dacb1fa10a3e7d5b6"
 
 die() { echo "✗ $*" >&2; exit 1; }
 
+# bws CLI only accepts secret values via command arguments (no stdin/env input);
+# run on a trusted host without untrusted local users.
 bws_put() {
   local key=$1 val=$2 id
   [[ "${USE_BWS:-0}" == "1" ]] || return 0
@@ -64,8 +66,12 @@ mint_r2_catalog_credentials() {
     }')
 
   resp=$(cf_api -X POST "https://api.cloudflare.com/client/v4/user/tokens" --data "$payload")
-  if [[ "$(jq -r '.success // false' <<<"$resp")" != "true" ]]; then
-    echo "$resp" | jq -r '.errors[]? | "  Cloudflare: \(.message // .)"' >&2 || true
+  if ! jq -e '.success == true' >/dev/null 2>&1 <<<"$resp"; then
+    if jq -e . >/dev/null 2>&1 <<<"$resp"; then
+      jq -r '.errors[]? | "  Cloudflare: \(.message // .)"' <<<"$resp" >&2 || true
+    else
+      echo "  Cloudflare returned a non-JSON response." >&2
+    fi
     print_r2_token_hint
     die "R2 catalog credentials missing"
   fi

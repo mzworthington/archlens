@@ -263,6 +263,35 @@ dependencies: []
     expect(shown.synced).toBe(checkout);
   });
 
+  it('does not update shown state when saveTextDocument fails', async () => {
+    const fake = editor({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    const host = await createEditorHost(fake.api);
+    await openArchitectureMap(host);
+    await fake.send({ type: 'ready' });
+    const failingApi = {
+      ...fake.api,
+      workspace: {
+        ...fake.api.workspace,
+        saveTextDocument: async () => {
+          throw new Error('save failed');
+        },
+      },
+    };
+    const { writeSyncedBlueprint } = await import('./writes');
+    const shown = {
+      session: 1,
+      path: '/repo/.archlens/blueprints/context.yaml',
+      synced: checkout,
+    };
+    const next = checkout.replace('name: Billing', 'name: FailedSave');
+
+    await expect(writeSyncedBlueprint(failingApi, shown, next)).rejects.toThrow('save failed');
+    expect(shown.synced).toBe(checkout);
+  });
+
   it('guards entityRef/level mismatch on new unsaved files without path', async () => {
     const fake = editor({
       trusted: true,

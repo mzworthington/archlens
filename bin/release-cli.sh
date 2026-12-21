@@ -51,6 +51,10 @@ next_cli_version_tag() {
 
 release_commit_for_tag() {
   local tag="$1"
+  if [[ -z "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]]; then
+    git rev-list -n 1 "$tag" 2>/dev/null || true
+    return 0
+  fi
   gh release view "$tag" --json targetCommitish -q .targetCommitish
 }
 
@@ -69,10 +73,18 @@ cli_changed_since() {
 
 delete_release_assets() {
   local tag="$1"
+  local repo="${GITHUB_REPOSITORY:-}"
+  if [[ -z "$repo" ]]; then
+    repo="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)"
+  fi
+  if [[ -z "$repo" ]]; then
+    echo "GITHUB_REPOSITORY is required to delete release assets." >&2
+    exit 1
+  fi
   local id
   while read -r id; do
     [[ -n "$id" ]] || continue
-    gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${id}"
+    gh api -X DELETE "repos/${repo}/releases/assets/${id}"
   done < <(gh release view "$tag" --json assets -q '.assets[].id')
 }
 
@@ -115,9 +127,9 @@ cmd_detect() {
 }
 
 cmd_publish() {
-  local release_tag asset target_sha repo
-  if [[ -z "${GH_TOKEN:-}" ]]; then
-    echo "GH_TOKEN is required." >&2
+  local release_tag asset target_sha
+  if [[ -z "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]]; then
+    echo "GH_TOKEN or GITHUB_TOKEN is required." >&2
     exit 1
   fi
 
@@ -163,12 +175,20 @@ cmd_compile() {
   bun app/packages/cli/scripts/copyTreeSitterWasms.ts \
     dist/linux dist/macos-x64 dist/macos-arm64 dist/windows
 
+  rm -rf dist/archives
   mkdir -p dist/archives
   tar -czf dist/archives/archlens-linux-x64.tar.gz -C dist/linux .
   tar -czf dist/archives/archlens-macos-x64.tar.gz -C dist/macos-x64 .
   tar -czf dist/archives/archlens-macos-arm64.tar.gz -C dist/macos-arm64 .
   (cd dist/windows && zip -r ../archives/archlens-windows-x64.zip .)
-  (cd dist/archives && sha256sum archlens-*.tar.gz archlens-*.zip > checksums.txt)
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd dist/archives && sha256sum archlens-*.tar.gz archlens-*.zip > checksums.txt)
+  elif command -v shasum >/dev/null 2>&1; then
+    (cd dist/archives && shasum -a 256 archlens-*.tar.gz archlens-*.zip > checksums.txt)
+  else
+    echo "sha256sum or shasum is required to generate checksums.txt" >&2
+    exit 1
+  fi
   cp dist/archives/checksums.txt dist/checksums.txt
   echo "Compiled CLI ${version}"
 }

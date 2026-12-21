@@ -62,4 +62,32 @@ describe('Feature: Resolve object storage from environment', () => {
     vi.stubEnv('R2_BUCKET', 'catalog');
     expect(resolveObjectStorageConfigFromEnv()).toBeNull();
   });
+
+  it('returns null on unrecognized OBJECT_STORAGE_PROVIDER values instead of falling back to r2', () => {
+    vi.stubEnv('OBJECT_STORAGE_PROVIDER', 'gcs');
+    vi.stubEnv('R2_BUCKET', 'archlens-blueprint-catalog');
+    vi.stubEnv('R2_ACCESS_KEY_ID', 'access');
+    vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
+    vi.stubEnv('R2_ACCOUNT_ID', 'acct');
+
+    expect(resolveObjectStorageConfigFromEnv()).toBeNull();
+  });
+
+  it('honors custom OBJECT_STORAGE_ENDPOINT or S3_ENDPOINT in the r2 branch', () => {
+    vi.stubEnv('OBJECT_STORAGE_PROVIDER', 'r2');
+    vi.stubEnv('OBJECT_STORAGE_BUCKET', 'archlens-blueprint-catalog');
+    vi.stubEnv('OBJECT_STORAGE_ACCESS_KEY_ID', 'access');
+    vi.stubEnv('OBJECT_STORAGE_SECRET_ACCESS_KEY', 'secret');
+    vi.stubEnv('OBJECT_STORAGE_ENDPOINT', 'https://custom-r2.example.com');
+
+    expect(resolveObjectStorageConfigFromEnv()).toEqual({
+      provider: 'r2',
+      bucket: 'archlens-blueprint-catalog',
+      accessKeyId: 'access',
+      secretAccessKey: 'secret',
+      endpoint: 'https://custom-r2.example.com',
+      region: 'auto',
+      keyPrefix: undefined,
+    });
+  });
 });

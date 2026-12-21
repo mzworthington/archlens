@@ -50,7 +50,7 @@ describe('open architecture map command', () => {
     await openArchitectureMap(editor);
 
     expect(editor.calls).toContain('empty-panel');
-    expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
+    expect(editor.calls.some(call => call.startsWith('progress:'))).toBe(false);
     expect(editor.messages).toEqual([]);
     expect(editor.diagrams).toEqual([]);
   });
@@ -64,7 +64,7 @@ describe('open architecture map command', () => {
 
     await openArchitectureMap(editor);
 
-    expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
+    expect(editor.calls.some(call => call.startsWith('progress:'))).toBe(false);
     expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
     expect(editor.diagrams).toEqual(['Checkout API, Billing']);
   });
@@ -111,6 +111,6 @@ describe('open blueprint file command', () => {
     await openBlueprintFile(editor);
 
     expect(editor.diagrams).toEqual(['Checkout API, Billing']);
-    expect(editor.calls.some(call => call.startsWith('scan:'))).toBe(false);
+    expect(editor.calls.some(call => call.startsWith('progress:'))).toBe(false);
   });
 });
