@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.920
+
+- Nest component diagrams under their container parent in **Systems** even when container nodes are absent, and keep **Systems** and **Files** selection in sync when multiple diagrams share an `entityRef`.
+- Match **Workspace display** and **TraceLens** to the editor colour theme, and let `archlens.theme: system` follow the operating system appearance.
+- Author workspace diagrams under `.archlens/blueprints` by default.
+
 ## 0.1.5
 
 Pre-release. The plus on **Systems** and **Files** asks for a name. With no list selection it starts a blank system diagram and writes `.archlens/blueprints/<name>/context.yaml`. With a diagram selected it writes a child of that diagram in the generate folder layout. Generate from source runs only when you ask and writes `.archlens/blueprints/` in the open repository. **Files** shows that folder as a tree and starts collapsed. Click a file to open its map. Right-click **Open file** to edit the YAML, **Create child** to ask for a name and write the next diagram down, or copy its Mermaid. A system child is a container diagram. A container child is a component diagram. A component child is another component diagram. Opening another diagram reuses the same Architecture map panel. The map is editable: add a component from **Catalog**, drag a system, or connect nodes, and those edits write the open YAML. **Edit schema** opens the blueprint YAML in the editor. Saving that YAML redraws the map. Both trees select the diagram in context. **Clear diagrams** deletes generated system folders after you confirm and keeps hand-authored files at the blueprints root. Right-click a file or a diagram and choose **Delete diagram** to remove one file.

@@ -51,6 +51,7 @@ Those git cards stay empty until `archlens.forensics.enabled` is on and you gene
 Open the Command Palette and type `ArchLens`.
 
 - **Open architecture map** shows the systems and the links. It does not scan source.
+- **Open file** opens a blueprint YAML file in the editor from the **Files** context menu.
 - **New diagram** asks for a name, writes an empty BlueprintSpec to `.archlens/blueprints/<name>/context.yaml`, and opens that map. When a diagram is selected in **Systems** or **Files**, it writes a child of that diagram.
 - **Create child** asks for a name, then writes the next diagram down from the selected **Files** file or **Systems** row, using the same folders as generate.
 - **Generate diagram from workspace** asks for **Whole workspace**, **This folder**, or **Custom files**, then replaces the scanned system folder under `.archlens/blueprints/` in the open repository. Other blueprint files in that folder stay.
