@@ -78,6 +78,7 @@ describe('marketplace pre-release', () => {
     expect(manifest.contributes.commands.map(command => command.title)).toEqual([
       'Open architecture map',
       'Open file',
+      'Edit schema',
       'New diagram',
       'Generate diagram from workspace',
       'Copy diagram as Mermaid',
@@ -196,6 +197,11 @@ describe('marketplace pre-release', () => {
         group: 'navigation@0',
       },
       {
+        command: 'archlens.editSchema',
+        when: 'view == archlens.systems',
+        group: 'navigation@0',
+      },
+      {
         command: 'archlens.copyDiagram',
         when: 'view == archlens.files && viewItem == archlens.files.file',
         group: 'navigation@1',
@@ -258,6 +264,23 @@ describe('marketplace pre-release', () => {
         {
           command: 'archlens.openBlueprintFile',
           when: 'view == archlens.files && viewItem == archlens.files.file',
+          group: 'navigation@0',
+        },
+      ])
+    );
+  });
+
+  it('offers Edit schema on the Systems right-click menu', () => {
+    expect(manifest.contributes.commands).toContainEqual({
+      command: 'archlens.editSchema',
+      title: 'Edit schema',
+      category: 'ArchLens',
+    });
+    expect(manifest.contributes.menus?.['view/item/context']).toEqual(
+      expect.arrayContaining([
+        {
+          command: 'archlens.editSchema',
+          when: 'view == archlens.systems',
           group: 'navigation@0',
         },
       ])

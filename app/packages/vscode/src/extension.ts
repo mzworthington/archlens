@@ -362,6 +362,17 @@ export function activate(context: vscode.ExtensionContext): void {
         record
       );
     }),
+    vscode.commands.registerCommand('archlens.editSchema', (resource?: unknown) => {
+      record('editor_command', { command: 'editSchema' });
+      void run(
+        context.extensionUri,
+        storageUri,
+        () => openBlueprintFile,
+        toResourceUri(resource ?? systemsView.selection[0]),
+        refreshTrees,
+        record
+      );
+    }),
     vscode.commands.registerCommand(
       'archlens.newDiagram',
       (resource?: unknown, selected?: unknown) => {

@@ -7,6 +7,7 @@ describe('LayoutEngineControls', () => {
   beforeEach(() => {
     useBlueprintStore.setState({
       layoutEngine: null,
+      layoutCustomized: false,
       schema: {
         version: '4.0.0',
         name: 'Test',
@@ -27,7 +28,7 @@ describe('LayoutEngineControls', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Dagre' }));
 
     expect(useBlueprintStore.getState().layoutEngine).toBe('dagre');
-    expect(applyClientLayout).toHaveBeenCalledWith({ persistToSchema: true });
+    expect(applyClientLayout).toHaveBeenCalledWith({ clearSavedPositions: true });
   });
 
   it('confirms before overwriting saved node positions', () => {
@@ -72,7 +73,7 @@ describe('LayoutEngineControls', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(useBlueprintStore.getState().layoutEngine).toBe('elk');
-    expect(applyClientLayout).toHaveBeenCalledWith({ persistToSchema: true });
+    expect(applyClientLayout).toHaveBeenCalledWith({ clearSavedPositions: true });
   });
 
   it('shows the confirmation modal even when only some nodes have saved x/y positions', () => {

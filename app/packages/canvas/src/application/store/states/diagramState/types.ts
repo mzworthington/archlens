@@ -117,6 +117,7 @@ export interface DiagramState {
   applyClientLayout: (options?: {
     signal?: AbortSignal;
     persistToSchema?: boolean;
+    clearSavedPositions?: boolean;
     recordHistory?: boolean;
     engine?: import('../../../../core').LayoutEngineId;
   }) => Promise<void>;

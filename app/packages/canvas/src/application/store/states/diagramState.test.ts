@@ -492,6 +492,33 @@ describe('diagramState Actions & State Management', () => {
     );
   });
 
+  it('removes saved x and y positions from schema and YAML when clearSavedPositions is set', async () => {
+    const store = useBlueprintStore.getState();
+    store.initSchema({
+      name: 'Clear Saved Positions Test',
+      version: '1.0.0',
+      level: 'component',
+      nodes: [
+        { entityRef: 'a', type: 'component', name: 'A', position: { x: 40, y: 40 } },
+        { entityRef: 'b', type: 'component', name: 'B', position: { x: 40, y: 276 } },
+      ],
+      dependencies: [{ from: 'a', to: 'b', type: 'direct-call' }],
+    });
+
+    expect(useBlueprintStore.getState().layoutCustomized).toBe(true);
+    expect(useBlueprintStore.getState().yamlCode).toMatch(/position:/);
+
+    store.setLayoutEngine('elk');
+    await store.applyClientLayout({ clearSavedPositions: true });
+
+    const updated = useBlueprintStore.getState();
+    expect(updated.layoutCustomized).toBe(false);
+    expect(updated.schema.nodes.every(node => node.position === undefined)).toBe(true);
+    expect(updated.yamlCode).not.toMatch(/position:/);
+    expect(updated.yamlCode).not.toMatch(/^\s*x:/m);
+    expect(updated.yamlCode).not.toMatch(/^\s*y:/m);
+  });
+
   it('only lays out visible nodes when dependency focus mode hides unrelated nodes', async () => {
     const store = useBlueprintStore.getState();
     store.initSchema({

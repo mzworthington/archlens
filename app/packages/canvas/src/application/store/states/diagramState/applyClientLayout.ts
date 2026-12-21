@@ -58,6 +58,7 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
     options: {
       signal?: AbortSignal;
       persistToSchema?: boolean;
+      clearSavedPositions?: boolean;
       recordHistory?: boolean;
       engine?: import('../../../../core').LayoutEngineId;
     } = {}
@@ -65,9 +66,11 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
     const {
       signal,
       persistToSchema = false,
+      clearSavedPositions = false,
       recordHistory = true,
       engine: engineOverride,
     } = options;
+    const syncToStorage = persistToSchema || clearSavedPositions;
     const state = get();
     const {
       layoutEngine,
@@ -134,22 +137,24 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
         visibleDomainDeps,
         engine,
         layoutRegistry,
-        { forceEngine: persistToSchema }
+        { forceEngine: syncToStorage }
       );
       if (signal?.aborted) return;
 
       const laidOutVisibleRf = refreshGroupBoundsFromChildren(mapDomainNodesToRFNodes(laidOut));
       const nextNodes = mergeLaidOutNodes(nodes, laidOutVisibleRf);
-      if (persistToSchema) {
+      if (clearSavedPositions) {
+        set({ layoutCustomized: false });
+      } else if (persistToSchema) {
         get().markLayoutCustomized();
       }
       if (recordHistory) {
         get().recordHistory();
       }
       applyStateUpdates(set, get, nextNodes, edges, undefined, undefined, undefined, undefined, {
-        syncWorkingCopy: persistToSchema,
+        syncWorkingCopy: syncToStorage,
       });
-      if (persistToSchema) {
+      if (syncToStorage) {
         get().requestFitView();
       }
       return;
@@ -188,7 +193,7 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
       layoutInput,
       topLevelEdges,
       layoutRegistry,
-      { keep, forceEngine: persistToSchema }
+      { keep, forceEngine: syncToStorage }
     );
     if (signal?.aborted) return;
 
@@ -206,22 +211,24 @@ export function createApplyClientLayout(set: SetFn, get: GetFn) {
     const repositionedVisible = repositionExternalRfNodes(laidOutVisible, visibleDeps);
     const nextNodes = mergeLaidOutNodes(nodes, repositionedVisible);
 
-    if (!hasGeometryChanges(nodes, nextNodes)) {
-      if (persistToSchema) {
+    if (!clearSavedPositions && !hasGeometryChanges(nodes, nextNodes)) {
+      if (syncToStorage) {
         get().requestFitView();
       }
       return;
     }
-    if (persistToSchema) {
+    if (clearSavedPositions) {
+      set({ layoutCustomized: false });
+    } else if (persistToSchema) {
       get().markLayoutCustomized();
     }
     if (recordHistory) {
       get().recordHistory();
     }
     applyStateUpdates(set, get, nextNodes, edges, undefined, undefined, undefined, undefined, {
-      syncWorkingCopy: persistToSchema,
+      syncWorkingCopy: syncToStorage,
     });
-    if (persistToSchema) {
+    if (syncToStorage) {
       get().requestFitView();
     }
   };

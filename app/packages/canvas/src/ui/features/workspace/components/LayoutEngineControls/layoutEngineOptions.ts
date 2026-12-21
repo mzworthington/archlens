@@ -16,6 +16,7 @@ export function useLayoutEnginePicker() {
   const layoutEngine = useBlueprintStore(s => s.layoutEngine);
   const hasSavedLayout = useBlueprintStore(s =>
     Boolean(
+      s.layoutCustomized ||
       s.schema?.nodes?.some(
         node =>
           node.position !== undefined &&
@@ -31,7 +32,7 @@ export function useLayoutEnginePicker() {
   const applyEngine = useCallback(
     (engine: LayoutEngineId) => {
       setLayoutEngine(engine);
-      void applyClientLayout({ persistToSchema: true });
+      void applyClientLayout({ clearSavedPositions: true });
     },
     [setLayoutEngine, applyClientLayout]
   );

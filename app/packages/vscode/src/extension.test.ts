@@ -5,6 +5,7 @@ const registeredCommands = new Map<string, (...args: unknown[]) => unknown>();
 const treeSelections = new Map<string, unknown[]>();
 const openedPanels: string[] = [];
 const readPaths: string[] = [];
+const shownTextPaths: string[] = [];
 const blueprintPath = '/repo/.archlens/blueprints/orders/context.yaml';
 const blueprintYaml = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
 level: context
@@ -162,6 +163,10 @@ vi.mock('vscode', () => {
         };
       },
       showInformationMessage: async () => undefined,
+      showTextDocument: async (document: { uri: { fsPath: string } }) => {
+        shownTextPaths.push(document.uri.fsPath);
+        return document;
+      },
       registerWebviewViewProvider: (viewId: string) => {
         registeredViews.push(viewId);
         return disposable;
@@ -252,6 +257,27 @@ describe('extension activate', () => {
     await registeredCommands.get('archlens.refresh')?.();
     await vi.waitFor(() => {
       expect(readPaths).toContain(blueprintPath);
+    });
+  });
+
+  it('opens the YAML file in the editor when Edit schema is invoked on a Systems row', async () => {
+    const { activate } = await import('./extension');
+    activate({
+      subscriptions: [],
+      extensionUri: { fsPath: '/ext', toString: () => '/ext' },
+      extensionMode: 3,
+      extension: { packageJSON: { version: '0.0.0' } },
+      globalStorageUri: { fsPath: '/storage', toString: () => '/storage' },
+    } as never);
+
+    shownTextPaths.length = 0;
+    await registeredCommands.get('archlens.editSchema')?.({
+      id: 'orders',
+      path: blueprintPath,
+      name: 'Orders',
+    });
+    await vi.waitFor(() => {
+      expect(shownTextPaths).toContain(blueprintPath);
     });
   });
 });
