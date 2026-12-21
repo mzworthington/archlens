@@ -8,49 +8,53 @@ loops:
   - id: failed-check
     name: File from a failed required check
     provider: grok-build
-    trigger:
-      kind: git_ci_completed
-      condition: failure
-      branch: main
     tools:
       - GitHub
       - Linear
     opens_pr: false
     prompt: failed-check
+    trigger:
+      kind: git_ci_completed
+      condition: failure
+      branch: main
     skip_unless: the triggering required check is red
   - id: lighthouse-drop
     name: File from a Lighthouse drop
     provider: grok-build
-    trigger:
-      kind: schedule
-      cron: 0 8 * * 1
     tools:
       - GitHub
       - Linear
     opens_pr: false
     prompt: lighthouse-drop
+    trigger:
+      kind: schedule
+      cron: 0 8 * * 1
   - id: vendor-pr
     name: Keep Dependabot and CodeQL as vendor PRs
     provider: grok-build
-    trigger:
-      kind: git_pull_request
-      pr_action: opened
     tools:
       - GitHub
     opens_pr: true
     prompt: vendor-pr
+    triggers:
+      - kind: webhook
+      - kind: git_pull_request
+        pr_action: opened
+      - kind: schedule
+        cron: 0 7 * * *
     model: grok-4.7
-    skip_unless: the event is a Dependabot security alert, a CodeQL alert, or a
-      Dependabot security-update pull request
+    skip_unless: the event is a Dependabot security alert, a CodeQL alert, a
+      Dependabot security-update pull request, or a daily sweep with an open
+      alert
   - id: work-picker
     name: Work picker
     provider: grok-build
-    trigger:
-      kind: schedule
-      cron: 0 8 * * 1
     tools:
       - Linear
       - GitHub
     opens_pr: true
     prompt: work-picker
+    trigger:
+      kind: schedule
+      cron: 0 10 * * 1
     model: grok-4.7
