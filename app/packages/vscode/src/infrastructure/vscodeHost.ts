@@ -32,6 +32,8 @@ import {
   ensureParentDirectory,
   hasGitHistory,
   listSourceFiles,
+  pickDiagramLevel,
+  pickDiagramParent,
   readGitignore,
   readOptionalText,
   showReview,
@@ -83,6 +85,8 @@ export async function createEditorHost<Uri extends FileUri>(
     },
     showEmptyMap: () => showEmptyMap(api),
     askDiagramName: () => askDiagramName(api),
+    pickDiagramParent: options => pickDiagramParent(api, options),
+    pickDiagramLevel: defaultLevel => pickDiagramLevel(api, defaultLevel),
     askGenerateInterest: () => askGenerateInterest(api),
     openDiscussion: async url => {
       await api.env.openExternal(api.Uri.parse(url));

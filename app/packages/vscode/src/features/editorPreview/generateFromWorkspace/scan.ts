@@ -3,6 +3,7 @@ import {
   DEFAULT_SOURCE_GLOB,
   NO_CHANGES_COPY,
   NO_SOURCE_FILES_COPY,
+  NO_WORKSPACE_COPY,
   SCAN_FAILED_COPY,
   WRITE_FAILED_COPY,
   trimTrailingSeparators,
@@ -53,7 +54,10 @@ export async function reviewWorkspaceScan(
     ...(selectedFolder ? { selectedFolder } : {}),
     ...(picked ? { picked } : {}),
   });
-  if (!workspaceRoot) return;
+  if (!workspaceRoot) {
+    host.showMessage(NO_WORKSPACE_COPY);
+    return;
+  }
 
   const scope = await host.askScanScope('');
   if (scope === 'escape') return;

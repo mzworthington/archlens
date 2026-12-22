@@ -1,4 +1,4 @@
-import type { SystemSchema } from '@archlens/core';
+import type { C4Level, SystemSchema } from '@archlens/core';
 import { normalizeEditorPath } from './copyConstants';
 import { REVIEW_TITLE } from './domain';
 import type { BlueprintDocument } from './domain';
@@ -90,6 +90,8 @@ export function host(input: {
   sourceText?: Readonly<Record<string, string>>;
   blueprintsRoot?: string;
   diagramName?: string;
+  diagramParent?: string | 'none' | null;
+  diagramLevel?: C4Level | null;
   deleteConfirmed?: boolean;
 }): RecordedHost {
   const calls: string[] = [];
@@ -163,6 +165,22 @@ export function host(input: {
       calls.push('ask-name');
       return input.diagramName;
     },
+    ...(input.diagramParent !== undefined
+      ? {
+          pickDiagramParent: async () => {
+            calls.push('pick-parent');
+            return input.diagramParent === null ? undefined : input.diagramParent;
+          },
+        }
+      : {}),
+    ...(input.diagramLevel !== undefined
+      ? {
+          pickDiagramLevel: async () => {
+            calls.push('pick-level');
+            return input.diagramLevel === null ? undefined : input.diagramLevel;
+          },
+        }
+      : {}),
     askGenerateInterest: async () => {
       calls.push('prompt');
       return input.choice ?? 'cancel';

@@ -12,6 +12,7 @@ import {
 import type { BlueprintFile, DiagramView } from './ports';
 
 export const TRUST_COPY = 'ArchLens does not read this folder until the workspace is trusted.';
+export const NO_WORKSPACE_COPY = 'Open a folder or workspace before continuing.';
 export const EMPTY_MAP_COPY = 'No map in this folder.';
 export const NEW_DIAGRAM_TITLE = 'New diagram';
 export const NEW_DIAGRAM_PROMPT = 'Name';

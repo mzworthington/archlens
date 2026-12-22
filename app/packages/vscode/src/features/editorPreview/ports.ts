@@ -1,4 +1,4 @@
-import type { SystemSchema } from '@archlens/core';
+import type { C4Level, SystemSchema } from '@archlens/core';
 
 export interface BlueprintDocument {
   readonly path: string;
@@ -55,6 +55,13 @@ export type GenerateChoice = 'tell' | 'cancel' | 'escape';
 export type ScanScopeChoice = 'workspace' | 'folder' | 'custom' | 'escape';
 export type ReviewChoice = 'keep' | 'write' | 'escape';
 
+export interface DiagramParentOption {
+  readonly path: string;
+  readonly name: string;
+  readonly level: C4Level;
+  readonly depth?: number;
+}
+
 export interface ForensicsHostSettings {
   readonly enabled: boolean;
   readonly sinceDays: number;
@@ -85,6 +92,11 @@ export interface EditorHost {
   showBlueprintFile(path: string): Promise<void>;
   showEmptyMap(): void;
   askDiagramName(): Promise<string | undefined>;
+  pickDiagramParent?(options: {
+    parents: readonly DiagramParentOption[];
+    selectedPath?: string;
+  }): Promise<string | 'none' | undefined>;
+  pickDiagramLevel?(defaultLevel: C4Level): Promise<C4Level | undefined>;
   askGenerateInterest(): Promise<GenerateChoice>;
   openDiscussion(url: string): Promise<void>;
   visibleSchema(): SystemSchema | undefined;

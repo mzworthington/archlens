@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { C4Level } from '@archlens/core';
 import {
   CANCEL_COPY,
   CUSTOM_FILES_COPY,
@@ -16,8 +17,10 @@ import {
   WHOLE_WORKSPACE_COPY,
   WRITE_BLUEPRINT_COPY,
   normalizeEditorPath,
+  sameEditorPath,
 } from '../features/editorPreview/copyConstants';
 import type {
+  DiagramParentOption,
   GenerateChoice,
   ReviewChoice,
   ReviewRow,
@@ -141,6 +144,71 @@ export async function askDiagramName<Uri extends FileUri>(
     prompt: NEW_DIAGRAM_PROMPT,
     value: '',
   });
+}
+
+const DIAGRAM_LEVEL_OPTIONS: readonly {
+  readonly id: C4Level;
+  readonly label: string;
+  readonly description: string;
+}[] = [
+  { id: 'context', label: 'Context', description: 'Top-level system context diagram' },
+  { id: 'container', label: 'Container', description: 'Containers within a system' },
+  { id: 'component', label: 'Component', description: 'Components within a container' },
+];
+
+const NONE_PARENT_PATH = '__none__';
+
+export async function pickDiagramParent<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  options: { parents: readonly DiagramParentOption[]; selectedPath?: string }
+): Promise<string | 'none' | undefined> {
+  const items = [
+    {
+      label: 'None (new top-level system)',
+      description: 'Create a standalone system diagram',
+      path: NONE_PARENT_PATH,
+    },
+    ...options.parents.map(parent => {
+      const depth = parent.depth ?? 0;
+      const prefix = depth > 0 ? `${'  '.repeat(depth)}↳ ` : '';
+      const isSelected = Boolean(
+        options.selectedPath && sameEditorPath(parent.path, options.selectedPath)
+      );
+      return {
+        label: `${prefix}${parent.name}`,
+        description: isSelected ? `${parent.level} (selected)` : parent.level,
+        path: parent.path,
+      };
+    }),
+  ];
+  const picked = await api.window.showQuickPick(items, {
+    title: NEW_DIAGRAM_TITLE,
+    placeHolder: 'Select parent diagram (or None for a new top-level system)',
+  });
+  if (!picked) return undefined;
+  return picked.path === NONE_PARENT_PATH ? 'none' : picked.path;
+}
+
+export async function pickDiagramLevel<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  defaultLevel: C4Level
+): Promise<C4Level | undefined> {
+  const ordered = [
+    ...DIAGRAM_LEVEL_OPTIONS.filter(opt => opt.id === defaultLevel),
+    ...DIAGRAM_LEVEL_OPTIONS.filter(opt => opt.id !== defaultLevel),
+  ];
+  const picked = await api.window.showQuickPick(
+    ordered.map(opt => ({
+      label: opt.label,
+      description: opt.id === defaultLevel ? `${opt.description} (default)` : opt.description,
+      path: opt.id,
+    })),
+    {
+      title: NEW_DIAGRAM_TITLE,
+      placeHolder: 'Select C4 level',
+    }
+  );
+  return picked ? (picked.path as C4Level) : undefined;
 }
 
 export async function askGenerateInterest<Uri extends FileUri>(

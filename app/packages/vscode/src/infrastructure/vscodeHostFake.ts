@@ -199,8 +199,11 @@ export function editor(input: {
         if (input.choice === 'escape') return undefined;
         return input.choice ?? items[1];
       },
-      showQuickPick: async items => {
+      showQuickPick: async (items, options) => {
         if (input.scope === 'workspace') return items.find(item => item.path === 'workspace');
+        if (options.title === 'New diagram') {
+          return items.find(item => item.description?.includes('(selected)')) ?? items[0];
+        }
         return undefined;
       },
       showInputBox: async () => input.diagramName,

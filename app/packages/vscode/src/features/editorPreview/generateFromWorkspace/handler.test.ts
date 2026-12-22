@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   INTEREST_DISCUSSION_URL,
   NO_SOURCE_FILES_COPY,
+  NO_WORKSPACE_COPY,
   REVIEW_TITLE,
   SCAN_FAILED_COPY,
   TRUST_COPY,
@@ -22,6 +23,15 @@ describe('generate diagram command', () => {
     expect(editor.messages).toEqual([TRUST_COPY]);
     expect(editor.calls).toEqual([]);
     expect(editor.discussions).toEqual([]);
+  });
+
+  it('tells the user to open a folder when no workspace folder is open', async () => {
+    const editor = host({ trusted: true, enabled: true, folders: [] });
+
+    await generateFromWorkspace(editor);
+
+    expect(editor.messages).toEqual([NO_WORKSPACE_COPY]);
+    expect(editor.calls).toEqual(['read-setting']);
   });
 
   it('lists the workspace root that contains the focused file', async () => {
