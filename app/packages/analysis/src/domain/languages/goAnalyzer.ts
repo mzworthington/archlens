@@ -45,7 +45,7 @@ export class GoAnalyzer implements LanguageAnalyzer {
       folderName.toLowerCase().includes('handler') ||
       folderName.toLowerCase().includes('http') ||
       folderName.toLowerCase().includes('server');
-    const containerType = isApi ? 'rest-api' : 'background-worker';
+    const containerType = isApi ? 'rest-api' : 'container';
 
     return {
       entityRef: containerId,

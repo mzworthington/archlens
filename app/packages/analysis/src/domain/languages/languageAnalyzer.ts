@@ -7,6 +7,7 @@ export interface ContainerInfo {
   type:
     | 'gateway-api'
     | 'background-worker'
+    | 'container'
     | 'relational-database'
     | 'event-broker'
     | 'rest-api'
@@ -38,7 +39,7 @@ export function createDomainServiceNode(
 ): SystemNode {
   return {
     entityRef: cleanFileId,
-    type: 'background-worker',
+    type: 'code-module',
     name: `${sourceFile.baseName} Service`,
     isTest: isTestFile,
     properties: {
@@ -94,7 +95,7 @@ export function resolveNamespaceOrFolderContainer(
   return {
     entityRef: containerId,
     name: containerName,
-    type: isApi ? 'gateway-api' : 'background-worker',
+    type: isApi ? 'gateway-api' : 'container',
     description: isApi
       ? `REST API endpoints for ${containerName}`
       : `Core domain services for ${containerName}`,

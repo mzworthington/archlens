@@ -16,7 +16,7 @@ function javaContainerInfo(segment: string): ContainerInfo {
   return {
     entityRef: slugify(segment),
     name: segment,
-    type: isApi ? 'rest-api' : 'background-worker',
+    type: isApi ? 'rest-api' : 'container',
     description: isApi ? `REST controllers for ${segment}` : `Java/Kotlin package: ${segment}`,
     technology: 'Java / JVM',
   };

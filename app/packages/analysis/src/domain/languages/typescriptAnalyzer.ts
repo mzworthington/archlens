@@ -29,7 +29,7 @@ export class TypeScriptAnalyzer implements LanguageAnalyzer {
       return {
         entityRef: 'domain-logic',
         name: 'Domain Logic Layer',
-        type: 'background-worker',
+        type: 'container',
         description: 'Core domain logic, schema validation rules and graph parsing.',
         technology: langPrefix,
       };

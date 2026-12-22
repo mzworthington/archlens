@@ -163,7 +163,7 @@ describe('ModelExtractor', () => {
     expect(containerNodesMap.has('app')).toBe(false);
 
     expect(componentNodesMap.get(componentMapKey('cli', 'cli'))?.isTest).toBe(false);
-    expect(componentNodesMap.get(componentMapKey('cli', 'cli'))?.type).toBe('background-worker');
+    expect(componentNodesMap.get(componentMapKey('cli', 'cli'))?.type).toBe('code-module');
     expect(componentNodesMap.get(componentMapKey('cli', 'analysis/domain'))?.isTest).toBe(true);
     expect(containerNodesMap.get('cli')?.isTest).toBe(false);
     expect(componentNodesMap.get(componentMapKey('canvas', 'app'))?.type).toBe('gateway-api');

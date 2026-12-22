@@ -24,7 +24,7 @@ describe('JavaAnalyzer Strategy', () => {
 
   it('creates a Java node with correct technology', () => {
     const node = analyzer.createNode(baseFile, 'orderservice', false);
-    expect(node.type).toBe('background-worker');
+    expect(node.type).toBe('code-module');
     expect(node.properties?.technology).toBe('Java Domain Service');
   });
 
@@ -48,7 +48,7 @@ describe('JavaAnalyzer Strategy', () => {
     node.properties = { ...node.properties, namespaces: 'com.acme.orders' };
     const info = analyzer.getContainerInfo(node, 'myapp', 'java', baseFile.relativePath);
     expect(info?.entityRef).toBe('orders');
-    expect(info?.type).toBe('background-worker');
+    expect(info?.type).toBe('container');
     expect(info?.technology).toBe('Java / JVM');
   });
 

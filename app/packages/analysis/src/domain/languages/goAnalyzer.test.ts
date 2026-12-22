@@ -22,7 +22,7 @@ describe('GoAnalyzer Strategy', () => {
 
   it('creates a node with Go technology', () => {
     const node = analyzer.createNode(baseFile, 'store', false);
-    expect(node.type).toBe('background-worker');
+    expect(node.type).toBe('code-module');
     expect(node.properties?.technology).toBe('Go Domain Service');
     expect(node.properties?.filepath).toBe('pkg/store/store.go');
   });
@@ -37,7 +37,7 @@ describe('GoAnalyzer Strategy', () => {
     const info = analyzer.getContainerInfo(node, 'myapp', 'go', 'pkg/store/store.go');
     expect(info?.entityRef).toBe('store');
     expect(info?.name).toBe('store');
-    expect(info?.type).toBe('background-worker');
+    expect(info?.type).toBe('container');
     expect(info?.technology).toBe('Go');
   });
 

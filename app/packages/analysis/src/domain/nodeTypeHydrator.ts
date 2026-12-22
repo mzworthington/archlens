@@ -284,9 +284,9 @@ export function classifyParsedSource(file: ParsedSourceFile): NodeHydration {
   }
 
   return {
-    type: 'background-worker',
-    label: labelFor('background-worker', file.baseName),
-    technology: technologyFor('background-worker', file),
+    type: 'code-module',
+    label: labelFor('code-module', file.baseName),
+    technology: technologyFor('code-module', file),
     reason: 'default',
   };
 }

@@ -23,7 +23,7 @@ describe('CSharpAnalyzer Strategy', () => {
       'data',
       false
     );
-    expect(node.type).toBe('background-worker');
+    expect(node.type).toBe('code-module');
     expect(node.properties?.technology).toBe('C# Domain Service');
   });
 

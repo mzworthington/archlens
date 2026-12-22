@@ -173,14 +173,14 @@ describe('nodeTypeHydrator', () => {
     expect(result.technology).toBe('JVM Interface');
   });
 
-  it('falls back to background-worker when no markers match', () => {
+  it('falls back to code-module when no markers match', () => {
     const result = classifyParsedSource(
       file({
         baseName: 'graph',
         relativePath: 'src/domain/graph.ts',
       })
     );
-    expect(result.type).toBe('background-worker');
+    expect(result.type).toBe('code-module');
     expect(result.reason).toBe('default');
   });
 
