@@ -1,31 +1,20 @@
 # ArchLens IDE companion
 
-ArchLens draws the architecture of the open folder beside the code in VS Code and in editors that install from Open VSX. Generate from source, start a blank diagram, or open YAML already in `.archlens/blueprints/`. Install the extension, trust the folder, then run **Open architecture map**. Opening the map does not scan source.
+ArchLens draws the architecture of the open folder beside the code in VS Code and in editors that install from Open VSX. Generate from source, start a blank diagram, or open YAML already in `.archlens/blueprints/`.
 
 ![Architecture map, systems list, and TraceLens beside the editor](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-map.png)
-
-## Install
-
-In the Extensions view, search for **ArchLens IDE companion**.
-
-- Visual Studio Code installs from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion).
-- Antigravity, Cursor, Kiro, Positron, VS Code Insiders, VSCodium and Windsurf install from [Open VSX](https://open-vsx.org/extension/mzworthington/archlens-ide-companion).
-
-Trust the workspace before ArchLens reads the folder. Restricted Mode leaves the folder unread.
 
 ## Open a map
 
 **Open architecture map** draws BlueprintSpec files already in `.archlens/blueprints/`. A folder with no blueprint offers **New diagram** and **Generate diagram from workspace**.
 
-Run **Generate diagram from workspace**, or click the sparkle on **Systems**. Pick **Whole workspace**, **This folder**, or **Custom files**. When git forensics is on, generate asks for the lookback in days. It replaces the scanned system folder under `.archlens/blueprints/`. Other blueprint files in that folder stay. Dismissing a prompt writes nothing.
-
-**New diagram** asks for a name and a C4 level. When other diagrams exist, it can nest the new file under a parent. The plus on **Systems** and **Files** runs the same command.
+Run **Generate diagram from workspace**, or click the sparkle on **Systems**.
 
 ## Edit and navigate
 
-Drag a system, connect nodes, or add a component from **Catalog**. Those edits write the open YAML. **Edit schema** opens that YAML in the editor. Save the YAML to redraw the map.
+Drag a system, connect nodes, or add a component from **Catalog**. 'Architecture as Code' is a first class principle,edits are.reflected in yaml in our blueprint spec.
 
-**Code** opens the source file for the selected system. Double-click a system, or press Enter, to open a child diagram. The open file focuses the matching node. **Reveal node in ArchLens** does the same from the Command Palette.
+**Code** opens the source file for the selected system. Double-click a system, or press Enter, to open a child diagram.
 
 **Systems** lists the map as a tree. **Files** shows `.archlens/blueprints/` and starts collapsed. **Workspace display** changes what the map draws: tests, externals, selected dependencies, the coupling lens and the risk heatmap.
 
