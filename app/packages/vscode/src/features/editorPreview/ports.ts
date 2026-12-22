@@ -70,7 +70,7 @@ export interface ForensicsHostSettings {
 export interface EditorHost {
   isTrusted(): boolean;
   generateEnabled(): boolean;
-  /** Git hotspot forensics during generate. Off by default. */
+  /** Git hotspot forensics during generate. On by default. */
   forensicsSettings(): ForensicsHostSettings;
   selectedPath(): string | undefined;
   listPath(): string | undefined;
@@ -109,6 +109,8 @@ export interface EditorHost {
   readGitignore(root: string): Promise<string>;
   askScanScope(found: string): Promise<ScanScopeChoice>;
   askScanGlob(): Promise<string | undefined>;
+  /** Ask for the git lookback in days. Undefined cancels generate. */
+  askForensicsLookback?(defaultDays: number): Promise<number | undefined>;
   unsavedBlueprint(): boolean;
   showReview(rows: readonly ReviewRow[]): Promise<ReviewChoice>;
   withProgress?<T>(

@@ -5873,6 +5873,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ keeps existing files when the scan is cancelled
 - ✅ reviews a nested folder against the workspace map
 - ✅ does not scan a custom glob that was dismissed
+- ✅ asks for the git lookback when forensics is on, using the settings default
+- ✅ writes nothing when the git lookback prompt is dismissed
+- ✅ does not ask for a git lookback when forensics is off
 - ✅ records generate with language counts and buckets and no file paths
 
 #### new diagram command
@@ -5935,7 +5938,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ reads BlueprintSpec files from .archlens/blueprints by default
 - ✅ ships no generate-from-workspace setting and refuses to read an untrusted folder
 - ✅ ships editor tracking off and tags the setting as telemetry
-- ✅ offers opt-in git forensics with a lookback window defaulting to off
+- ✅ ships git forensics on with a 90-day lookback
 - ✅ labels the Marketplace listing as Free
 - ✅ writes blueprint files only from the review host
 
@@ -6078,6 +6081,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ marks hotspots again after a broken blueprint save is fixed
 - ✅ leaves the diagram unchanged when the folder has no git history
 - ✅ generates without a review dialog when the old generate setting would say off
+- ✅ asks for the git lookback with the settings default when generate runs
+- ✅ does not ask for a git lookback when forensics is off
+- ✅ uses the lookback days the user typed
+- ✅ prefills the git lookback from archlens.forensics.sinceDays
 - ✅ writes source files when generation is on without a review dialog
 - ✅ writes the blueprint when the review is accepted and shows the new systems
 - ✅ sends the regenerated blueprints to a map that was already open
@@ -6096,6 +6103,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ deletes the selected blueprint file from the workspace when confirmed
 - ✅ writes a container child under the selected system diagram
 - ✅ reuses the open architecture map when a child diagram is created
+- ✅ defaults the New diagram parent picker to the selected diagram
+- ✅ defaults the New diagram pickers to the selected nested component
+- ✅ defaults the New diagram parent picker to the owning context when the selected nested diagram cannot parent that C4 level
 - ✅ creates a child from the plus button when a list diagram is selected
 - ✅ starts a new system from the plus button when the list has no selection
 - ✅ writes a new diagram into the workspace blueprints folder
@@ -6116,9 +6126,14 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### resolveForensicsSettings
 
-- ✅ defaults forensics off with a 365-day lookback
+- ✅ defaults forensics on with a 90-day lookback
+- ✅ keeps forensics off when the setting is false
 - ✅ turns forensics on and clamps lookback to whole days
 - ✅ rejects non-positive lookbacks
+
+#### parseLookbackDays
+
+- ✅ accepts a whole number of days and rejects empty or fractional input
 
 ### workspaceYamlSchema
 

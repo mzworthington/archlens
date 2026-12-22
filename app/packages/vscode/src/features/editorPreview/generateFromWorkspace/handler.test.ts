@@ -286,6 +286,53 @@ describe('generate diagram command', () => {
     expect(editor.reviews).toEqual([]);
   });
 
+  it('asks for the git lookback when forensics is on, using the settings default', async () => {
+    const editor = host({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      sourceFiles: ['/repo/src/catalog.ts'],
+      forensics: { enabled: true, sinceDays: 30 },
+      lookbackDays: 30,
+    });
+
+    await generateFromWorkspace(editor);
+
+    expect(editor.calls).toContain('lookback:30');
+  });
+
+  it('writes nothing when the git lookback prompt is dismissed', async () => {
+    const editor = host({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      sourceFiles: ['/repo/src/catalog.ts'],
+      forensics: { enabled: true, sinceDays: 90 },
+      lookbackDays: null,
+    });
+
+    await generateFromWorkspace(editor);
+
+    expect(editor.calls).toContain('lookback:90');
+    expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(false);
+    expect(editor.calls.some(call => call.startsWith('progress:'))).toBe(false);
+  });
+
+  it('does not ask for a git lookback when forensics is off', async () => {
+    const editor = host({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      sourceFiles: ['/repo/src/catalog.ts'],
+      forensics: { enabled: false, sinceDays: 90 },
+    });
+
+    await generateFromWorkspace(editor);
+
+    expect(editor.calls.some(call => call.startsWith('lookback:'))).toBe(false);
+    expect(editor.calls.some(call => call.startsWith('blueprint:'))).toBe(true);
+  });
+
   it('records generate with language counts and buckets and no file paths', async () => {
     const editor = host({
       trusted: true,

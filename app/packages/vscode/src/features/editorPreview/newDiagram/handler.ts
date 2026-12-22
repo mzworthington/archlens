@@ -115,6 +115,27 @@ function orderParentsForLevel(
   });
 }
 
+function nearestEligibleParentPath(
+  parents: readonly DiagramParentOption[],
+  selectedPath: string | undefined,
+  childLevel: C4Level
+): string | undefined {
+  if (!selectedPath) return undefined;
+  const selectedIndex = parents.findIndex(parent => sameEditorPath(parent.path, selectedPath));
+  if (selectedIndex < 0) return undefined;
+
+  let maxDepth = parents[selectedIndex]?.depth ?? 0;
+  for (let index = selectedIndex; index >= 0; index -= 1) {
+    const candidate = parents[index];
+    if (!candidate) continue;
+    const depth = candidate.depth ?? 0;
+    if (index !== selectedIndex && depth >= maxDepth) continue;
+    if (isValidParentForLevel(candidate.level, childLevel)) return candidate.path;
+    maxDepth = depth;
+  }
+  return undefined;
+}
+
 export async function newDiagram(host: EditorHost): Promise<void> {
   if (!host.isTrusted()) {
     host.showMessage(TRUST_COPY);
@@ -156,21 +177,19 @@ export async function newDiagram(host: EditorHost): Promise<void> {
   if (!level) return;
 
   const eligibleParents = orderParentsForLevel(parents, level);
+  const defaultParentPath = nearestEligibleParentPath(parents, selectedPath, level);
   let parentPath: string | undefined;
 
   if (eligibleParents.length > 0) {
     if (host.pickDiagramParent) {
       const chosenParent = await host.pickDiagramParent({
         parents: eligibleParents,
-        selectedPath,
+        selectedPath: defaultParentPath,
       });
       if (chosenParent === undefined) return;
       if (chosenParent !== 'none') parentPath = chosenParent;
-    } else if (
-      selectedPath &&
-      eligibleParents.some(parent => sameEditorPath(parent.path, selectedPath))
-    ) {
-      parentPath = selectedPath;
+    } else if (defaultParentPath) {
+      parentPath = defaultParentPath;
     }
   }
 
@@ -245,7 +264,10 @@ async function createChildForParent(
   if (!name) return;
 
   const entityRef = getSchemaEntityRef(parent.schema);
-  const nestedChild = parent.schema.level === 'component' || parent.schema.level === 'code';
+  const nestedChild =
+    parent.schema.level === 'context' ||
+    parent.schema.level === 'component' ||
+    parent.schema.level === 'code';
   const childSlug = slugify(name) || 'diagram';
   const childEntityRef = nestedChild ? `${entityRef}/${childSlug}` : entityRef;
   const listedPaths = listed.map(file => file.path);

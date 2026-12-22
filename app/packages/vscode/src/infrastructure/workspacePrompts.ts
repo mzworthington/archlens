@@ -8,6 +8,8 @@ import {
   GENERATE_OFF_COPY,
   GENERATE_TITLE,
   KEEP_FILES_COPY,
+  LOOKBACK_INVALID_COPY,
+  LOOKBACK_PROMPT,
   NEW_DIAGRAM_PROMPT,
   NEW_DIAGRAM_TITLE,
   REVIEW_NOTE,
@@ -19,6 +21,7 @@ import {
   normalizeEditorPath,
   sameEditorPath,
 } from '../features/editorPreview/copyConstants';
+import { parseLookbackDays } from '../features/editorPreview/workspaceForensics';
 import type {
   DiagramParentOption,
   GenerateChoice,
@@ -108,6 +111,21 @@ export async function askScanScope<Uri extends FileUri>(
   return 'escape';
 }
 
+export async function askForensicsLookback<Uri extends FileUri>(
+  api: VsCodeLike<Uri>,
+  defaultDays: number
+): Promise<number | undefined> {
+  const raw = await api.window.showInputBox({
+    title: GENERATE_TITLE,
+    prompt: LOOKBACK_PROMPT,
+    value: String(defaultDays),
+    validateInput: value =>
+      parseLookbackDays(value) === undefined ? LOOKBACK_INVALID_COPY : undefined,
+  });
+  if (raw === undefined) return undefined;
+  return parseLookbackDays(raw);
+}
+
 export async function askScanGlob<Uri extends FileUri>(
   api: VsCodeLike<Uri>
 ): Promise<string | undefined> {
@@ -162,25 +180,31 @@ export async function pickDiagramParent<Uri extends FileUri>(
   api: VsCodeLike<Uri>,
   options: { parents: readonly DiagramParentOption[]; selectedPath?: string }
 ): Promise<string | 'none' | undefined> {
-  const items = [
-    {
-      label: 'None (new top-level system)',
-      description: 'Create a standalone system diagram (default)',
-      path: NONE_PARENT_PATH,
-    },
-    ...options.parents.map(parent => {
-      const depth = parent.depth ?? 0;
-      const prefix = depth > 0 ? `${'  '.repeat(depth)}↳ ` : '';
-      const isSelected = Boolean(
-        options.selectedPath && sameEditorPath(parent.path, options.selectedPath)
-      );
-      return {
-        label: `${prefix}${parent.name}`,
-        description: isSelected ? `${parent.level} (selected)` : parent.level,
-        path: parent.path,
-      };
-    }),
-  ];
+  const parentItems = options.parents.map(parent => {
+    const depth = parent.depth ?? 0;
+    const prefix = depth > 0 ? `${'  '.repeat(depth)}↳ ` : '';
+    const isSelected = Boolean(
+      options.selectedPath && sameEditorPath(parent.path, options.selectedPath)
+    );
+    return {
+      label: `${prefix}${parent.name}`,
+      description: isSelected ? `${parent.level} (selected)` : parent.level,
+      path: parent.path,
+    };
+  });
+  const selectedItem = parentItems.find(item =>
+    Boolean(options.selectedPath && sameEditorPath(item.path, options.selectedPath))
+  );
+  const noneItem = {
+    label: 'None (new top-level system)',
+    description: selectedItem
+      ? 'Create a standalone system diagram'
+      : 'Create a standalone system diagram (default)',
+    path: NONE_PARENT_PATH,
+  };
+  const items = selectedItem
+    ? [selectedItem, noneItem, ...parentItems.filter(item => item.path !== selectedItem.path)]
+    : [noneItem, ...parentItems];
   const picked = await api.window.showQuickPick(items, {
     title: NEW_DIAGRAM_TITLE,
     placeHolder: 'Select parent diagram (or None for a new top-level system)',

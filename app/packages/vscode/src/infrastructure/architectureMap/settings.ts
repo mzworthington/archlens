@@ -2,7 +2,11 @@ import {
   DEFAULT_BLUEPRINTS_FOLDER,
   safeBlueprintsFolder,
 } from '../../features/editorPreview/copyConstants';
-import { resolveForensicsSettings } from '../../features/editorPreview/workspaceForensics';
+import {
+  DEFAULT_FORENSICS_ENABLED,
+  DEFAULT_FORENSICS_SINCE_DAYS,
+  resolveForensicsSettings,
+} from '../../features/editorPreview/workspaceForensics';
 import type { FileUri, VsCodeHostLike as VsCodeLike } from '../vscodeTypes';
 
 export function configuredBlueprintsFolder<Uri extends FileUri>(api: VsCodeLike<Uri>): string {
@@ -17,8 +21,8 @@ export function configuredForensicsSettings<Uri extends FileUri>(
 ): { enabled: boolean; sinceDays: number } {
   const section = api.workspace.getConfiguration('archlens');
   return resolveForensicsSettings({
-    enabled: section.get('forensics.enabled', false),
-    sinceDays: section.get('forensics.sinceDays', 365),
+    enabled: section.get('forensics.enabled', DEFAULT_FORENSICS_ENABLED),
+    sinceDays: section.get('forensics.sinceDays', DEFAULT_FORENSICS_SINCE_DAYS),
   });
 }
 

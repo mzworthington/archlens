@@ -5,11 +5,22 @@ import path from 'node:path';
 import { countLocAndSloc } from '@archlens/core/forensics';
 import type { ParsedSourceFile } from '@archlens/analysis/types';
 import { afterEach, describe, expect, it } from 'vitest';
-import { collectWorkspaceFileMetrics, resolveForensicsSettings } from './workspaceForensics';
+import {
+  collectWorkspaceFileMetrics,
+  parseLookbackDays,
+  resolveForensicsSettings,
+} from './workspaceForensics';
 
 describe('resolveForensicsSettings', () => {
-  it('defaults forensics off with a 365-day lookback', () => {
-    expect(resolveForensicsSettings({})).toEqual({ enabled: false, sinceDays: 365 });
+  it('defaults forensics on with a 90-day lookback', () => {
+    expect(resolveForensicsSettings({})).toEqual({ enabled: true, sinceDays: 90 });
+  });
+
+  it('keeps forensics off when the setting is false', () => {
+    expect(resolveForensicsSettings({ enabled: false })).toEqual({
+      enabled: false,
+      sinceDays: 90,
+    });
   });
 
   it('turns forensics on and clamps lookback to whole days', () => {
@@ -20,8 +31,17 @@ describe('resolveForensicsSettings', () => {
   });
 
   it('rejects non-positive lookbacks', () => {
-    expect(resolveForensicsSettings({ enabled: true, sinceDays: 0 }).sinceDays).toBe(365);
-    expect(resolveForensicsSettings({ enabled: true, sinceDays: -3 }).sinceDays).toBe(365);
+    expect(resolveForensicsSettings({ enabled: true, sinceDays: 0 }).sinceDays).toBe(90);
+    expect(resolveForensicsSettings({ enabled: true, sinceDays: -3 }).sinceDays).toBe(90);
+  });
+});
+
+describe('parseLookbackDays', () => {
+  it('accepts a whole number of days and rejects empty or fractional input', () => {
+    expect(parseLookbackDays('14')).toBe(14);
+    expect(parseLookbackDays('0')).toBeUndefined();
+    expect(parseLookbackDays('1.5')).toBeUndefined();
+    expect(parseLookbackDays('')).toBeUndefined();
   });
 });
 

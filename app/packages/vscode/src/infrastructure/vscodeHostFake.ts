@@ -1,3 +1,4 @@
+import { LOOKBACK_PROMPT } from '../features/editorPreview/copyConstants';
 import { resetDiagramSession } from './diagramSession';
 import { forgetBlueprintCatalog } from './architectureMap';
 import { resetMapScope } from './mapScope';
@@ -57,6 +58,9 @@ export function editor(input: {
   dirtyBlueprint?: boolean;
   dirtyText?: string;
   diagramName?: string;
+  lookbackDays?: string | null;
+  sinceDays?: number;
+  forensicsEnabled?: boolean;
   findFilesDelayMs?: number;
   extensionUri?: string;
 }) {
@@ -94,6 +98,12 @@ export function editor(input: {
       getConfiguration: () => ({
         get: <T>(_key: string, defaultValue: T) => {
           if (_key === 'generateFromWorkspace.enabled') return (input.enabled ?? false) as T;
+          if (_key === 'forensics.sinceDays' && input.sinceDays !== undefined) {
+            return input.sinceDays as T;
+          }
+          if (_key === 'forensics.enabled' && input.forensicsEnabled !== undefined) {
+            return input.forensicsEnabled as T;
+          }
           return defaultValue;
         },
       }),
@@ -206,7 +216,14 @@ export function editor(input: {
         }
         return undefined;
       },
-      showInputBox: async () => input.diagramName,
+      showInputBox: async options => {
+        calls.push(`input:${options.value}`);
+        if (options.prompt === LOOKBACK_PROMPT) {
+          if (input.lookbackDays === null) return undefined;
+          return input.lookbackDays ?? options.value;
+        }
+        return input.diagramName;
+      },
       withProgress: async (_options, task) =>
         task({ isCancellationRequested: input.cancelScan ?? false }),
       showTextDocument: async (document, column) => {

@@ -37,7 +37,7 @@ Jobs that need a pipeline stay on the CLI: catalog publish, estate compose, `val
 | Open existing YAML   | Yes    | A focused file or `.archlens/blueprints/` opens                                                  |
 | Generate from source | Scan   | When asked. Writes `.archlens/blueprints/` in the open repository. Opening the map does not scan |
 | TraceLens complexity | Yes    | Yes                                                                                              |
-| Git hotspots         | CLI    | Opt-in (`archlens.forensics.enabled`)                                                            |
+| Git hotspots         | CLI    | On by default (`archlens.forensics.enabled`)                                                     |
 | Write blueprints     | Commit | Generate, **New diagram**, **Create child**, and map edits write `.archlens/blueprints/`         |
 | Edit the diagram     | Yes    | Map edits, **Catalog**, and YAML. Mermaid import stays later                                     |
 | Mermaid import       | Yes    | Hidden                                                                                           |
@@ -72,7 +72,7 @@ Each slice ships on both hosts. Tracking lands first so later slices have usage,
 
 ### Slice 0 — shipped
 
-Map, generate into `.archlens/blueprints/` in the open repository, TraceLens, opt-in git forensics, C4 drill, **Code**, follow the open file, Problems, Mermaid copy, PNG and SVG export, workspace display, Restricted Mode.
+Map, generate into `.archlens/blueprints/` in the open repository, TraceLens, git forensics on by default, C4 drill, **Code**, follow the open file, Problems, Mermaid copy, PNG and SVG export, workspace display, Restricted Mode.
 
 **Open architecture map** reads `.archlens/blueprints/` and a focused YAML file. Generate and **New diagram** write that folder.
 
@@ -104,7 +104,7 @@ Exit: a repo that already has `.archlens/blueprints/` opens that map with no gen
 Match the CLI and browser scan when the person asks to generate:
 
 - Read Rust with the tree-sitter grammar core already maps.
-- Turn git forensics on by default, with a setting to turn it off, matching the CLI.
+- Git forensics is on by default, with a setting to turn it off, matching the CLI.
 - Write generated BlueprintSpec into the workspace `.archlens/blueprints/` folder after the person picks a scan scope.
 - Regenerate, or mark the map stale, when source in scope is saved.
 

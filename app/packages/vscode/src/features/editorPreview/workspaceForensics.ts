@@ -13,19 +13,20 @@ import type { ParsedSourceFile } from '@archlens/analysis/types';
 import type { GitCommit } from '@archlens/core/forensics';
 
 const execFileAsync = promisify(execFile);
-const DEFAULT_FORENSICS_SINCE_DAYS = 365;
+export const DEFAULT_FORENSICS_ENABLED = true;
+export const DEFAULT_FORENSICS_SINCE_DAYS = 90;
 
 export interface ForensicsSettings {
   readonly enabled: boolean;
   readonly sinceDays: number;
 }
 
-/** Resolve editor forensics settings. Disabled by default so generate stays fast. */
+/** Resolve editor forensics settings. On by default with a 90-day lookback. */
 export function resolveForensicsSettings(input: {
   readonly enabled?: unknown;
   readonly sinceDays?: unknown;
 }): ForensicsSettings {
-  const enabled = input.enabled === true;
+  const enabled = input.enabled !== false;
   const raw =
     typeof input.sinceDays === 'number'
       ? input.sinceDays
@@ -35,6 +36,12 @@ export function resolveForensicsSettings(input: {
   const sinceDays =
     Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_FORENSICS_SINCE_DAYS;
   return { enabled, sinceDays };
+}
+
+export function parseLookbackDays(value: string): number | undefined {
+  const trimmed = value.trim();
+  if (!/^[1-9]\d*$/.test(trimmed)) return undefined;
+  return Number(trimmed);
 }
 
 /**

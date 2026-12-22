@@ -109,19 +109,19 @@ function findCatalogParent(
     }
   }
 
-  if (entry.level !== 'context') {
-    let deepestPrefixParent: WorkspaceCatalogEntry | undefined;
-    for (const candidate of catalog) {
-      if (
-        candidate.path !== entry.path &&
-        entry.entityRef.startsWith(`${candidate.entityRef}/`) &&
-        (!deepestPrefixParent || candidate.entityRef.length > deepestPrefixParent.entityRef.length)
-      ) {
-        deepestPrefixParent = candidate;
-      }
+  let deepestPrefixParent: WorkspaceCatalogEntry | undefined;
+  for (const candidate of catalog) {
+    if (
+      candidate.path !== entry.path &&
+      entry.entityRef.startsWith(`${candidate.entityRef}/`) &&
+      (!deepestPrefixParent || candidate.entityRef.length > deepestPrefixParent.entityRef.length)
+    ) {
+      deepestPrefixParent = candidate;
     }
-    if (deepestPrefixParent) return deepestPrefixParent;
+  }
+  if (deepestPrefixParent) return deepestPrefixParent;
 
+  if (entry.level !== 'context') {
     // Match useBreadcrumbs fallback: a context diagram whose node entityRef owns or prefixes this entry.
     const owningContext = contextEntries.find(
       ctx =>
@@ -133,7 +133,33 @@ function findCatalogParent(
     if (owningContext) return owningContext;
   }
 
-  return undefined;
+  return findFolderParent(entry, catalog);
+}
+
+function parentDirectory(filePath: string): string {
+  const normalized = filePath.replaceAll('\\', '/');
+  const slash = normalized.lastIndexOf('/');
+  return slash >= 0 ? normalized.slice(0, slash) : '';
+}
+
+function findFolderParent(
+  entry: WorkspaceCatalogEntry,
+  catalog: readonly WorkspaceCatalogEntry[]
+): WorkspaceCatalogEntry | undefined {
+  const entryDir = parentDirectory(entry.path);
+  if (!entryDir) return undefined;
+  let deepest: WorkspaceCatalogEntry | undefined;
+  let deepestDirLength = -1;
+  for (const candidate of catalog) {
+    if (candidate.path === entry.path) continue;
+    const candidateDir = parentDirectory(candidate.path);
+    if (!candidateDir || candidateDir === entryDir) continue;
+    if (entryDir.startsWith(`${candidateDir}/`) && candidateDir.length > deepestDirLength) {
+      deepest = candidate;
+      deepestDirLength = candidateDir.length;
+    }
+  }
+  return deepest;
 }
 
 function wouldCreateCycle(

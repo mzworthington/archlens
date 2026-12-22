@@ -249,6 +249,37 @@ dependencies: []
       '/ws/blueprints/test/systemforlife/new-web-app-components.yaml',
     ]);
   });
+
+  it('nests diagrams stored in a subfolder under their parent folder diagram even if level is context or entityRef matches', () => {
+    const tree = buildSystemsTree([
+      {
+        path: '/ws/blueprints/cool/context.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: context
+metadata:
+  entityRef: cool
+  name: Cool
+nodes: []
+dependencies: []
+`,
+      },
+      {
+        path: '/ws/blueprints/cool/thing/containers.yaml',
+        content: `version: ${SCHEMA_VERSION}
+level: context
+metadata:
+  entityRef: cool
+  name: Thing
+nodes: []
+dependencies: []
+`,
+      },
+    ]);
+
+    expect(tree).toHaveLength(1);
+    expect(tree[0]?.name).toBe('Cool');
+    expect(tree[0]?.children.map(child => child.name)).toEqual(['Thing']);
+  });
 });
 
 function system(

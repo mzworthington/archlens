@@ -93,6 +93,8 @@ export function host(input: {
   diagramParent?: string | 'none' | null;
   diagramLevel?: C4Level | null;
   deleteConfirmed?: boolean;
+  forensics?: { enabled: boolean; sinceDays: number };
+  lookbackDays?: number | null;
 }): RecordedHost {
   const calls: string[] = [];
   const messages: string[] = [];
@@ -122,7 +124,12 @@ export function host(input: {
       calls.push('read-setting');
       return input.enabled ?? false;
     },
-    forensicsSettings: () => ({ enabled: false, sinceDays: 365 }),
+    forensicsSettings: () => input.forensics ?? { enabled: false, sinceDays: 365 },
+    askForensicsLookback: async defaultDays => {
+      calls.push(`lookback:${defaultDays}`);
+      if (input.lookbackDays === null) return undefined;
+      return input.lookbackDays ?? defaultDays;
+    },
     selectedPath: () => input.selectedPath,
     listPath: () => input.selectedPath,
     selectedFolder: () => input.selectedFolder,

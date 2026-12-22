@@ -9,7 +9,7 @@ This line is the editor that opens, authors, and inspects BlueprintSpec beside t
 - **Open architecture map** reads the BlueprintSpec already in `.archlens/blueprints/`, or the focused YAML file. A folder with no blueprint opens the panel and offers **New diagram** and **Generate diagram from workspace**.
 - **New diagram** asks for a name and writes `.archlens/blueprints/<name>/context.yaml`. With a diagram selected in **Systems** or **Files**, the plus writes a child of that diagram in the generate folder layout.
 - **Create child** asks for a name, then writes the next diagram down. A system child is a container diagram. A container child is a component diagram. A component child is another component diagram.
-- **Generate diagram from workspace** asks for **Whole workspace**, **This folder**, or **Custom files**, then replaces the scanned system folder under `.archlens/blueprints/`. Other blueprint files in that folder stay. Dismissing the scope picker writes nothing.
+- **Generate diagram from workspace** asks for **Whole workspace**, **This folder**, or **Custom files**. When forensics is on, it then asks for the git lookback in days, starting from `archlens.forensics.sinceDays`. Change that number for this scan. Dismissing the lookback box writes nothing. Generate then replaces the scanned system folder under `.archlens/blueprints/`. Other blueprint files in that folder stay. Dismissing the scope picker writes nothing.
 - The map is editable. Add a component from **Catalog**, drag a system, or connect nodes. Those edits write the open YAML. **Edit schema** opens that YAML in the editor. Saving the YAML redraws the map.
 - **Files** shows `.archlens/blueprints/` as a tree and starts collapsed. Click a file to open its map. Right-click **Open file** to edit the YAML, **Create child**, **Copy diagram as Mermaid**, or **Delete diagram**.
 - **Systems** nests a component diagram under its container parent even when that container has no node on the open map. **Systems** and **Files** select the diagram that is open.
@@ -21,7 +21,7 @@ This line is the editor that opens, authors, and inspects BlueprintSpec beside t
 ### TraceLens and display
 
 - **Workspace display** changes what the map draws: tests, externals, selected dependencies, the coupling lens, and the risk heatmap. Coupling lens and schema dependencies start on.
-- **TraceLens** shows the metrics and graphs for the open diagram and for the node selected on the map. Git hotspot cards stay empty until `archlens.forensics.enabled` is on and you generate again.
+- **TraceLens** shows the metrics and graphs for the open diagram and for the node selected on the map. Generate attaches git hotspot data by default and asks for the lookback days, starting from a 90-day default. Turn `archlens.forensics.enabled` off to skip git history.
 - **Workspace display** and **TraceLens** follow the editor colour theme. `archlens.theme` sets the map to `light`, `dark`, or `system`. System follows the operating system appearance.
 
 ### Settings and tracking

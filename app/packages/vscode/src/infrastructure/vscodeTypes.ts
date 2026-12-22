@@ -73,6 +73,7 @@ export interface VsCodeHostLike<
       title: string;
       prompt: string;
       value: string;
+      validateInput?: (value: string) => string | undefined;
     }): Thenable<string | undefined>;
     withProgress<T>(
       options: { title: string; cancellable: boolean },

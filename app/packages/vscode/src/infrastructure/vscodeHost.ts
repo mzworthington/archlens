@@ -26,6 +26,7 @@ import {
 } from './architectureMap';
 import {
   askDiagramName,
+  askForensicsLookback,
   askGenerateInterest,
   askScanGlob,
   askScanScope,
@@ -115,6 +116,7 @@ export async function createEditorHost<Uri extends FileUri>(
     readGitignore: root => readGitignore(api, root),
     askScanScope: found => askScanScope(api, found),
     askScanGlob: () => askScanGlob(api),
+    askForensicsLookback: defaultDays => askForensicsLookback(api, defaultDays),
     unsavedBlueprint: () =>
       hasUnsavedBlueprint(
         (api.workspace.textDocuments ?? []).map(document => ({

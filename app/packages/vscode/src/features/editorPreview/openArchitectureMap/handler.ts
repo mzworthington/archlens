@@ -1,4 +1,4 @@
-import { TRUST_COPY, sameEditorPath } from '../copyConstants';
+import { NO_WORKSPACE_COPY, TRUST_COPY, sameEditorPath } from '../copyConstants';
 import { chooseWorkspaceFolder, decideOpenMap } from '../navigation';
 import type { BlueprintFile, EditorHost } from '../ports';
 
@@ -9,6 +9,10 @@ export async function openArchitectureMap(host: EditorHost): Promise<void> {
   }
 
   const selectedPath = host.selectedPath();
+  if (!selectedPath && !host.selectedFolder() && host.workspaceFolders().length === 0) {
+    host.showMessage(NO_WORKSPACE_COPY);
+    return;
+  }
   const files = selectedPath ? await host.readSelectedFile() : await filesForChosenFolder(host);
   if (!files) return;
 

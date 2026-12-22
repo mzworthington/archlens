@@ -19,7 +19,7 @@ import {
   workspaceRootForSelection,
 } from '../workspaceScan';
 import { parseWorkspaceSources } from '../parseWorkspaceSources';
-import type { EditorHost } from '../ports';
+import type { EditorHost, ForensicsHostSettings } from '../ports';
 import { durationBucket, fileCountBucket, languageCounts } from '../../editorTelemetry/domain';
 
 export async function offerGenerateInterest(host: EditorHost): Promise<void> {
@@ -77,6 +77,9 @@ export async function reviewWorkspaceScan(
     });
     return;
   }
+
+  const forensics = await resolveGenerateForensics(host);
+  if (!forensics) return;
 
   const groups = await groupFilesByGitRepo(workspaceRoot, files, directory =>
     host.hasGitHistory(directory)
@@ -139,7 +142,7 @@ export async function reviewWorkspaceScan(
           outputDir,
           files: parsed,
           sourceTexts,
-          forensics: host.forensicsSettings(),
+          forensics,
         }))
       );
     }
@@ -175,7 +178,6 @@ export async function reviewWorkspaceScan(
     });
     return;
   }
-  const forensics = host.forensicsSettings();
   host.recordTelemetry?.('editor_generate', {
     scope,
     outcome: 'ok',
@@ -188,6 +190,17 @@ export async function reviewWorkspaceScan(
     outcome: forensics.enabled ? 'ok' : 'off',
   });
   host.recordTelemetry?.('editor_map_open', { map_source: 'generated' });
+}
+
+async function resolveGenerateForensics(
+  host: EditorHost
+): Promise<ForensicsHostSettings | undefined> {
+  const settings = host.forensicsSettings();
+  if (!settings.enabled) return settings;
+  if (!host.askForensicsLookback) return settings;
+  const sinceDays = await host.askForensicsLookback(settings.sinceDays);
+  if (sinceDays === undefined) return undefined;
+  return { enabled: true, sinceDays };
 }
 
 async function filesForScope(

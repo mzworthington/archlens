@@ -47,6 +47,8 @@ export const THIS_FOLDER_COPY = 'This folder';
 export const CUSTOM_FILES_COPY = 'Custom files';
 export const CUSTOM_GLOB_HINT =
   'TypeScript, JavaScript, C#, Python, Go, Java, Terraform and Pulumi.';
+export const LOOKBACK_PROMPT = 'Git lookback window (days)';
+export const LOOKBACK_INVALID_COPY = 'Enter a whole number of days, 1 or more.';
 export const NO_CHANGES_COPY = 'No changes.';
 export const UNSAVED_BLUEPRINT_COPY =
   'This blueprint has unsaved editor changes. Save or revert before a compare.';

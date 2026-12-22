@@ -213,6 +213,67 @@ dependencies: []
     expect(fake.opened).toEqual([]);
   });
 
+  it('asks for the git lookback with the settings default when generate runs', async () => {
+    const fake = editor({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      lookbackDays: '90',
+      files: [{ path: '/repo/src/catalog.ts', content: 'export {}' }],
+    });
+    const host = await createEditorHost(fake.api);
+
+    await generateFromWorkspace(host);
+
+    expect(fake.calls).toContain('input:90');
+    expect(fake.calls.some(call => call.startsWith('blueprint:'))).toBe(true);
+  });
+
+  it('does not ask for a git lookback when forensics is off', async () => {
+    const fake = editor({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      forensicsEnabled: false,
+      files: [{ path: '/repo/src/catalog.ts', content: 'export {}' }],
+    });
+    const host = await createEditorHost(fake.api);
+
+    await generateFromWorkspace(host);
+
+    expect(fake.calls.some(call => call.startsWith('input:'))).toBe(false);
+    expect(fake.calls.some(call => call.startsWith('blueprint:'))).toBe(true);
+  });
+
+  it('uses the lookback days the user typed', async () => {
+    const fake = editor({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      lookbackDays: '14',
+      files: [{ path: '/repo/src/catalog.ts', content: 'export {}' }],
+    });
+    const host = await createEditorHost(fake.api);
+
+    await expect(host.askForensicsLookback?.(90)).resolves.toBe(14);
+  });
+
+  it('prefills the git lookback from archlens.forensics.sinceDays', async () => {
+    const fake = editor({
+      trusted: true,
+      enabled: true,
+      scope: 'workspace',
+      sinceDays: 45,
+      lookbackDays: '45',
+      files: [{ path: '/repo/src/catalog.ts', content: 'export {}' }],
+    });
+    const host = await createEditorHost(fake.api);
+
+    await generateFromWorkspace(host);
+
+    expect(fake.calls).toContain('input:45');
+  });
+
   it('writes source files when generation is on without a review dialog', async () => {
     const fake = editor({
       trusted: true,
@@ -573,6 +634,196 @@ dependencies: []
     await createChild(host);
 
     expect(fake.calls.filter(call => call.startsWith('panel:'))).toEqual(['panel:2']);
+  });
+
+  it('defaults the New diagram parent picker to the selected diagram', async () => {
+    const parent = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: Orders
+  entityRef: orders
+nodes: []
+dependencies: []
+`;
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Billing',
+      files: [{ path: '/repo/.archlens/blueprints/orders/context.yaml', content: parent }],
+      writeBlueprint: true,
+    });
+    const picks: { placeHolder?: string; paths: string[] }[] = [];
+    const host = await createEditorHost(
+      {
+        ...fake.api,
+        window: {
+          ...fake.api.window,
+          showQuickPick: async (items, options) => {
+            picks.push({
+              placeHolder: options.placeHolder,
+              paths: items.map(item => item.path),
+            });
+            return fake.api.window.showQuickPick(items, options);
+          },
+        },
+      },
+      { fsPath: '/repo/.archlens/blueprints/orders/context.yaml' }
+    );
+
+    await newDiagram(host);
+
+    const parentPick = picks.find(pick => pick.placeHolder?.includes('parent diagram'));
+    expect(parentPick?.paths[0]).toBe('/repo/.archlens/blueprints/orders/context.yaml');
+  });
+
+  it('defaults the New diagram pickers to the selected nested component', async () => {
+    const context = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: scsdfcsdcdsc
+  entityRef: scsdfcsdcdsc
+nodes:
+  - entityRef: scsdfcsdcdsc/sdcvdscds
+    type: software-system
+    name: sdcvdscds
+dependencies: []
+`;
+    const containers = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: container
+metadata:
+  name: sdcvdscds
+  entityRef: scsdfcsdcdsc/sdcvdscds
+nodes: []
+dependencies: []
+`;
+    const component = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: sdcsdc
+  entityRef: scsdfcsdcdsc/sdcvdscds
+nodes: []
+dependencies: []
+`;
+    const componentPath =
+      '/repo/.archlens/blueprints/scsdfcsdcdsc/sdcvdscds/sdcsdc-components.yaml';
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Billing',
+      files: [
+        { path: '/repo/.archlens/blueprints/scsdfcsdcdsc/context.yaml', content: context },
+        {
+          path: '/repo/.archlens/blueprints/scsdfcsdcdsc/sdcvdscds/containers.yaml',
+          content: containers,
+        },
+        { path: componentPath, content: component },
+      ],
+      writeBlueprint: true,
+    });
+    const picks: { placeHolder?: string; paths: string[] }[] = [];
+    const host = await createEditorHost(
+      {
+        ...fake.api,
+        window: {
+          ...fake.api.window,
+          showQuickPick: async (items, options) => {
+            picks.push({
+              placeHolder: options.placeHolder,
+              paths: items.map(item => item.path),
+            });
+            return fake.api.window.showQuickPick(items, options);
+          },
+        },
+      },
+      { fsPath: componentPath }
+    );
+
+    await newDiagram(host);
+
+    const levelPick = picks.find(pick => pick.placeHolder?.includes('C4 level'));
+    const parentPick = picks.find(pick => pick.placeHolder?.includes('parent diagram'));
+    expect(levelPick?.paths[0]).toBe('component');
+    expect(parentPick?.paths[0]).toBe(componentPath);
+  });
+
+  it('defaults the New diagram parent picker to the owning context when the selected nested diagram cannot parent that C4 level', async () => {
+    const context = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: scsdfcsdcdsc
+  entityRef: scsdfcsdcdsc
+nodes:
+  - entityRef: scsdfcsdcdsc/sdcvdscds
+    type: software-system
+    name: sdcvdscds
+dependencies: []
+`;
+    const containers = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: container
+metadata:
+  name: sdcvdscds
+  entityRef: scsdfcsdcdsc/sdcvdscds
+nodes: []
+dependencies: []
+`;
+    const component = `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: component
+metadata:
+  name: sdcsdc
+  entityRef: scsdfcsdcdsc/sdcvdscds
+nodes: []
+dependencies: []
+`;
+    const contextPath = '/repo/.archlens/blueprints/scsdfcsdcdsc/context.yaml';
+    const componentPath =
+      '/repo/.archlens/blueprints/scsdfcsdcdsc/sdcvdscds/sdcsdc-components.yaml';
+    const fake = editor({
+      trusted: true,
+      diagramName: 'Billing',
+      files: [
+        { path: contextPath, content: context },
+        {
+          path: '/repo/.archlens/blueprints/scsdfcsdcdsc/sdcvdscds/containers.yaml',
+          content: containers,
+        },
+        { path: componentPath, content: component },
+        {
+          path: '/repo/.archlens/blueprints/sdfsdf/context.yaml',
+          content: `version: https://archlens.dev/schemas/v4/blueprint.schema.json
+level: context
+metadata:
+  name: sdfsdf
+  entityRef: sdfsdf
+nodes: []
+dependencies: []
+`,
+        },
+      ],
+      writeBlueprint: true,
+    });
+    const picks: { placeHolder?: string; paths: string[] }[] = [];
+    const host = await createEditorHost(
+      {
+        ...fake.api,
+        window: {
+          ...fake.api.window,
+          showQuickPick: async (items, options) => {
+            picks.push({
+              placeHolder: options.placeHolder,
+              paths: items.map(item => item.path),
+            });
+            if (options.placeHolder?.includes('C4 level')) {
+              return items.find(item => item.path === 'container');
+            }
+            return fake.api.window.showQuickPick(items, options);
+          },
+        },
+      },
+      { fsPath: componentPath }
+    );
+
+    await newDiagram(host);
+
+    const parentPick = picks.find(pick => pick.placeHolder?.includes('parent diagram'));
+    expect(parentPick?.paths[0]).toBe(contextPath);
   });
 
   it('creates a child from the plus button when a list diagram is selected', async () => {

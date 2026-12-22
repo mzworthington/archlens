@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRUST_COPY } from '../domain';
+import { NO_WORKSPACE_COPY, TRUST_COPY } from '../domain';
 import { checkout, host } from '../testHost';
 import { openArchitectureMap, openBlueprintFile } from './handler';
 
@@ -42,6 +42,16 @@ describe('open architecture map command', () => {
       properties: { map_source: 'workspace' },
     });
     expect(JSON.stringify(editor.events)).not.toContain('context.yaml');
+  });
+
+  it('tells the user to open a folder when no workspace folder is open', async () => {
+    const editor = host({ trusted: true, folders: [], files: [] });
+
+    await openArchitectureMap(editor);
+
+    expect(editor.messages).toEqual([NO_WORKSPACE_COPY]);
+    expect(editor.calls).toEqual([]);
+    expect(editor.diagrams).toEqual([]);
   });
 
   it('says there is no map when the trusted folder has no blueprint', async () => {

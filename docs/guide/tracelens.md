@@ -4,7 +4,7 @@
 
 ![TraceLens ranked offenders](../screenshots/tracelens.gif)
 
-Git analysis is on by default in the ArchLens CLI. Pass `--no-git` to skip it. Set the window with `--git-since=365`, in days.
+Git analysis is on by default in the ArchLens CLI. Pass `--no-git` to skip it. Set the window with `--git-since=365`, in days. The editor extension also attaches git forensics on generate by default, over a 90-day window. Turn `archlens.forensics.enabled` off to skip that pass.
 
 <!-- vale Google.Contractions = NO -->
 <!-- vale Google.Passive = NO -->

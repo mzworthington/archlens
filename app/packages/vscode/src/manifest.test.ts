@@ -328,19 +328,19 @@ describe('marketplace pre-release', () => {
     });
   });
 
-  it('offers opt-in git forensics with a lookback window defaulting to off', () => {
+  it('ships git forensics on with a 90-day lookback', () => {
     expect(manifest.contributes.configuration.properties['archlens.forensics.enabled']).toEqual({
       type: 'boolean',
-      default: false,
+      default: true,
       description:
-        'When generating a diagram, attach git-backed hotspot forensics. Off by default so generate stays fast.',
+        'When generating a diagram, attach git-backed hotspot forensics. On by default. Turn off to skip git history.',
     });
     expect(manifest.contributes.configuration.properties['archlens.forensics.sinceDays']).toEqual({
       type: 'number',
-      default: 365,
+      default: 90,
       minimum: 1,
       description:
-        'Git lookback window in days used when forensics is enabled. Shorter windows finish faster.',
+        'Default git lookback window in days when forensics is enabled. Generate asks for this number and lets you change it for that scan. Shorter windows finish faster.',
     });
   });
 
