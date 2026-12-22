@@ -1,30 +1,30 @@
 # ArchLens IDE companion
 
-ArchLens draws the architecture of the open folder beside the code in VS Code and in editors that install from Open VSX. Generate from source, start a blank diagram, or open YAML already in `.archlens/blueprints/`.
+Architecture as code in VS Code and in editors that install from Open VSX. ArchLens generates a BlueprintSpec map from the source in the open folder and keeps that map as YAML in `.archlens/blueprints/`. TraceLens reads AST complexity and git history on the selected system.
 
 ![Architecture map, systems list, and TraceLens beside the editor](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-map.png)
 
-## Open a map
+Install **ArchLens IDE companion** from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion) in Visual Studio Code, or from [Open VSX](https://open-vsx.org/extension/mzworthington/archlens-ide-companion) in Cursor and the other compatible editors.
 
-**Open architecture map** draws BlueprintSpec files already in `.archlens/blueprints/`. A folder with no blueprint offers **New diagram** and **Generate diagram from workspace**.
+## Architecture as code
 
-Run **Generate diagram from workspace**, or click the sparkle on **Systems**.
-
-## Edit and navigate
-
-Drag a system, connect nodes, or add a component from **Catalog**. 'Architecture as Code' is a first class principle,edits are.reflected in yaml in our blueprint spec.
+The open map is BlueprintSpec YAML. Drag a system, connect nodes, or add a component from **Catalog**. Those edits write the open YAML. Save a YAML change and the map redraws. **Edit schema** opens that file in the editor.
 
 **Code** opens the source file for the selected system. Double-click a system, or press Enter, to open a child diagram.
 
-**Systems** lists the map as a tree. **Files** shows `.archlens/blueprints/` and starts collapsed. **Workspace display** changes what the map draws: tests, externals, selected dependencies, the coupling lens and the risk heatmap.
+**Systems** lists the map as a tree. **Files** shows `.archlens/blueprints/`. **Open architecture map** draws YAML already in that folder. **Workspace display** changes what the map draws, including the risk heatmap and the coupling lens.
 
 Live share and ChaosLens stay in ArchLens Canvas. Use **Open ArchLens App** for those jobs.
 
-See the [Editor guide](https://github.com/mzworthington/archlens/blob/main/docs/guide/vscode.md) for commands and tree actions.
+## Generate from code
+
+Run **Generate diagram from workspace**, or click the sparkle on **Systems**. ArchLens scans the chosen scope in a trusted folder and writes the map. Opening the map does not scan source. Generate replaces the scanned system folder. Other blueprints stay.
+
+The scan reads TypeScript, JavaScript, C#, Python, Go, Java, Terraform and Pulumi. Ignored paths are skipped. Restricted Mode does not read the folder.
 
 ## TraceLens
 
-Select a system. The left panel is the trend view. The right panel is the metrics for that system.
+Select a system. TraceLens shows code heuristics from the syntax tree and git forensics: hotspot score, churn, authors, complexity and ownership.
 
 <table>
 <tr>
@@ -37,9 +37,9 @@ Select a system. The left panel is the trend view. The right panel is the metric
 </tr>
 </table>
 
-**Hotspot score** is this week's complexity multiplied by this week's churn. Generate attaches git history by default. Turn `archlens.forensics.enabled` off to skip that pass. A folder with no commits has no hotspot history.
+**Hotspot score** is current complexity times that week's churn, ranked across the scan. Generate attaches git history by default. Turn `archlens.forensics.enabled` off to skip that pass. Hotspots need a git history for the folder.
 
-The panel also shows complexity, source lines, churn, authors and ownership. Field meanings: [TraceLens](https://github.com/mzworthington/archlens/blob/main/docs/guide/tracelens.md).
+Field meanings: [TraceLens](https://github.com/mzworthington/archlens/blob/main/docs/guide/tracelens.md). Command and tree details: [Editor guide](https://github.com/mzworthington/archlens/blob/main/docs/guide/vscode.md).
 
 ## Commands
 
@@ -72,9 +72,5 @@ Open the Command Palette and type `ArchLens`.
 The extension collects nothing until `archlens.telemetry.enabled` is on and the host telemetry switch is on. Restricted Mode never starts tracking.
 
 When both are on, ArchLens sends anonymous usage to PostHog Cloud EU: command names, generate scope, language counts, file-count and duration buckets, map-open kind, and a failure class. It does not send source, YAML, file paths, repository names, git authors, or commit messages. Session replay stays off. Privacy notice: [https://archlens.dev/privacy](https://archlens.dev/privacy).
-
-## What generate reads
-
-TypeScript, JavaScript, C#, Python, Go, Java, Terraform and Pulumi. Ignored paths are skipped.
 
 Packaging steps are in [Package the editor extension](https://github.com/mzworthington/archlens/blob/main/docs/how-to/vscode-extension.md).
