@@ -31,7 +31,13 @@ This line is the editor that opens, authors, and inspects BlueprintSpec beside t
 
 ## 0.1.5
 
-The plus on **Systems** and **Files** asks for a name. With no list selection it starts a blank system diagram and writes `.archlens/blueprints/<name>/context.yaml`. With a diagram selected it writes a child of that diagram in the generate folder layout. Generate from source runs only when you ask and writes `.archlens/blueprints/` in the open repository. **Files** shows that folder as a tree and starts collapsed. Click a file to open its map. Right-click **Open file** to edit the YAML, **Create child** to ask for a name and write the next diagram down, or copy its Mermaid. A system child is a container diagram. A container child is a component diagram. A component child is another component diagram. Opening another diagram reuses the same Architecture map panel. The map is editable: add a component from **Catalog**, drag a system, or connect nodes, and those edits write the open YAML. **Edit schema** opens the blueprint YAML in the editor. Saving that YAML redraws the map. Both trees select the diagram in context. **Clear diagrams** deletes generated system folders after you confirm and keeps hand-authored files at the blueprints root. Right-click a file or a diagram and choose **Delete diagram** to remove one file.
+Author and edit architecture diagrams in the open repository. Blueprints live in `.archlens/blueprints/`.
+
+- **New diagram** starts a blank system, or a child of the selected diagram. A child is the next C4 level down.
+- Generate from source only when you ask.
+- **Files** lists those blueprints. Open a map, edit the YAML, copy Mermaid, or delete a diagram.
+- The map is editable. Those edits write the open YAML. Saving the YAML redraws the map.
+- **Clear diagrams** removes generated folders after you confirm and keeps hand-authored files.
 
 ## 0.1.4
 
