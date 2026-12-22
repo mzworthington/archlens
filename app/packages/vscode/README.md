@@ -1,24 +1,41 @@
 # ArchLens IDE companion
 
-The folder you have open already has a shape. ArchLens draws the systems and the links next to the code. Opening the map does not scan source. **Generate diagram from workspace** runs when you click the sparkle on **Systems**, or when you run that command, and replaces the scanned system folder under `.archlens/blueprints/` in the open repository. Other blueprint files in that folder stay. **New diagram** is the plus on **Systems** and **Files**. It asks for a name and writes `.archlens/blueprints/<name>/context.yaml`. When a diagram is selected in the list, the plus writes a child of that diagram in the generate folder layout. **Edit schema** opens the blueprint YAML in the editor and the right panel on **Catalog**. Saving that YAML redraws the map.
-
-## Install
-
-Search for **ArchLens IDE companion** in the Extensions view. Visual Studio Code installs from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion). Open VSX lists the same package for Antigravity, Cursor, Kiro, Positron, VS Code Insiders, VSCodium and Windsurf. Install from [Open VSX](https://open-vsx.org/extension/mzworthington/archlens-ide-companion).
-
-## The map
-
-Trust the workspace. Open an existing map, start a blank diagram with the plus on **Systems**, or generate from source with the sparkle. Choose **Whole workspace** when you generate.
+ArchLens draws the architecture of the open folder beside the code in VS Code and in editors that install from Open VSX. Generate from source, start a blank diagram, or open YAML already in `.archlens/blueprints/`. Install the extension, trust the folder, then run **Open architecture map**. Opening the map does not scan source.
 
 ![Architecture map, systems list, and TraceLens beside the editor](https://raw.githubusercontent.com/mzworthington/archlens/main/app/packages/vscode/media/marketplace/editor-map.png)
 
-An existing map opens ready to edit. Each card is a system in the trusted folder. The lines are the links between those systems. Drag a card to move it, connect nodes, or add a component from **Catalog**. Those edits write the open YAML. **Edit schema** opens that YAML in the editor. Save the YAML to redraw the map. **Code** opens the file for the system you selected. Search finds a node by name. The layout switches redraw the same links, and the export controls save a PNG or SVG, or copy Mermaid. **Open ArchLens App** leaves the editor for the web canvas, where live share and ChaosLens stay.
+## Install
 
-**Systems**, on the left, is that map as a tree. The title bar holds **New diagram**, **Generate diagram from workspace**, **Open Settings**, and **Clear diagrams**. **Files**, beside it, shows the workspace `.archlens/blueprints/` folder as a tree and starts collapsed. Expand a folder to see the YAML inside it. The plus on **Files** asks for a name. With no list selection it starts a blank system. With a diagram selected it writes a child of that diagram. Click a file to open its map. Right-click a file and choose **Open file** to open the YAML, **Create child** to ask for a name and write the next diagram down, **Copy diagram as Mermaid** to copy that file's flowchart, or **Delete diagram** to remove that file after you confirm. Right-click a diagram in **Systems** and choose **Create child** or **Delete diagram** for the same file. A system child is `<system>/<child>/containers.yaml`. A container child is `<child>-components.yaml` in that folder. A component child nests under a folder named for the parent component. Both trees select the diagram in context. **Workspace display** changes what the map draws: tests, externals, selected dependencies, the coupling lens, and the risk heatmap. Coupling lens and schema dependencies start on.
+In the Extensions view, search for **ArchLens IDE companion**.
+
+- Visual Studio Code installs from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=mzworthington.archlens-ide-companion).
+- Antigravity, Cursor, Kiro, Positron, VS Code Insiders, VSCodium and Windsurf install from [Open VSX](https://open-vsx.org/extension/mzworthington/archlens-ide-companion).
+
+Trust the workspace before ArchLens reads the folder. Restricted Mode leaves the folder unread.
+
+## Open a map
+
+**Open architecture map** draws BlueprintSpec files already in `.archlens/blueprints/`. A folder with no blueprint offers **New diagram** and **Generate diagram from workspace**.
+
+Run **Generate diagram from workspace**, or click the sparkle on **Systems**. Pick **Whole workspace**, **This folder**, or **Custom files**. When git forensics is on, generate asks for the lookback in days. It replaces the scanned system folder under `.archlens/blueprints/`. Other blueprint files in that folder stay. Dismissing a prompt writes nothing.
+
+**New diagram** asks for a name and a C4 level. When other diagrams exist, it can nest the new file under a parent. The plus on **Systems** and **Files** runs the same command.
+
+## Edit and navigate
+
+Drag a system, connect nodes, or add a component from **Catalog**. Those edits write the open YAML. **Edit schema** opens that YAML in the editor. Save the YAML to redraw the map.
+
+**Code** opens the source file for the selected system. Double-click a system, or press Enter, to open a child diagram. The open file focuses the matching node. **Reveal node in ArchLens** does the same from the Command Palette.
+
+**Systems** lists the map as a tree. **Files** shows `.archlens/blueprints/` and starts collapsed. **Workspace display** changes what the map draws: tests, externals, selected dependencies, the coupling lens and the risk heatmap.
+
+Live share and ChaosLens stay in ArchLens Canvas. Use **Open ArchLens App** for those jobs.
+
+See the [Editor guide](https://github.com/mzworthington/archlens/blob/main/docs/guide/vscode.md) for commands and tree actions.
 
 ## TraceLens
 
-Select a system. TraceLens reads that system. The left panel is the trend dashboard. The right panel is the same view, opened onto the metrics for that system.
+Select a system. The left panel is the trend view. The right panel is the metrics for that system.
 
 <table>
 <tr>
@@ -31,18 +48,9 @@ Select a system. TraceLens reads that system. The left panel is the trend dashbo
 </tr>
 </table>
 
-The header says what the panel is for: complexity from the source, and recent git history for hotspots, knowledge silos, and files that change together. **Hotspot score** is this week's complexity multiplied by this week's churn. It is not a history of earlier scans. **Churn** is the weekly commit count, oldest week on the left. **Authors** and **Complexity** show how the files under that system spread across people and across branching.
+**Hotspot score** is this week's complexity multiplied by this week's churn. Generate attaches git history by default. Turn `archlens.forensics.enabled` off to skip that pass. A folder with no commits has no hotspot history.
 
-Generate attaches git hotspot data by default. Turn `archlens.forensics.enabled` off to skip that pass. A folder with no commits has no hotspot history.
-
-## The numbers on a system
-
-- **complexity** is branching in the syntax tree. A higher number is a harder review.
-- **sloc** is source lines, excluding blanks and comments.
-- **churn30** and **churn365** are commits in 30 days and in the lookback window. The default window is 90 days.
-- **churnAccel** is how much faster the file is changing now than across that window.
-- **authors** is the number of distinct git authors in the window.
-- **ownership** is the share of recent commits by the top author.
+The panel also shows complexity, source lines, churn, authors and ownership. Field meanings: [TraceLens](https://github.com/mzworthington/archlens/blob/main/docs/guide/tracelens.md).
 
 ## Commands
 
@@ -50,17 +58,13 @@ Generate attaches git hotspot data by default. Turn `archlens.forensics.enabled`
 
 Open the Command Palette and type `ArchLens`.
 
-- **Open architecture map** shows the systems and the links. It does not scan source.
-- **Open file** opens a blueprint YAML file in the editor from the **Files** context menu.
-- **New diagram** asks for a name, writes an empty BlueprintSpec to `.archlens/blueprints/<name>/context.yaml`, and opens that map. When a diagram is selected in **Systems** or **Files**, it writes a child of that diagram.
-- **Create child** asks for a name, then writes the next diagram down from the selected **Files** file or **Systems** row, using the same folders as generate.
-- **Generate diagram from workspace** asks for **Whole workspace**, **This folder**, or **Custom files**. When forensics is on, it then asks for the git lookback in days, starting from `archlens.forensics.sinceDays`. Change that number for this scan. It then replaces the scanned system folder under `.archlens/blueprints/` in the open repository. Other blueprint files in that folder stay.
-- **Edit schema** opens the blueprint YAML for the open map in the editor.
+- **Open architecture map** shows systems and links already on disk. It does not scan source.
+- **Generate diagram from workspace** scans the chosen scope and writes `.archlens/blueprints/`.
+- **New diagram** writes a blank BlueprintSpec, or a child of an existing diagram.
+- **Edit schema** opens the YAML for the open map.
+- **Reveal node in ArchLens** focuses the system for the open file.
 - **Copy diagram as Mermaid** copies a flowchart of the systems on screen.
-- **Reveal node in ArchLens** focuses the system for the file you have open.
-- **Clear diagrams** deletes generated system folders under `.archlens/blueprints/`, after you confirm. Hand-authored files at the blueprints root stay. Settings stay.
-- **Delete diagram** removes one blueprint file from **Files** or **Systems**, after you confirm.
-- **Open Settings** opens the ArchLens settings.
+- **Clear diagrams** deletes generated system folders after you confirm. Hand-authored files at the blueprints root stay.
 
 ## Settings
 
@@ -74,16 +78,14 @@ Open the Command Palette and type `ArchLens`.
 | `archlens.theme`               | `light`                | Map appearance: `light`, `dark`, or `system`. System follows the operating system appearance. Workspace display and TraceLens follow the editor colour theme. |
 | `archlens.telemetry.enabled`   | off                    | Send anonymous editor usage to PostHog Cloud EU. Host telemetry must also be on.                                                                              |
 
-## Tracking
+## Privacy
 
-The extension collects nothing until `archlens.telemetry.enabled` is on. The host telemetry switch must also be on. Restricted Mode never starts tracking.
+The extension collects nothing until `archlens.telemetry.enabled` is on and the host telemetry switch is on. Restricted Mode never starts tracking.
 
-When both are on, ArchLens sends anonymous usage to PostHog Cloud EU: command names, generate scope, language counts, file-count and duration buckets, map-open kind, and a failure class. It does not send source, YAML, file paths, repository names, git authors, or commit messages. Session replay stays off. Turn the setting off to stop sending. The privacy notice is [https://archlens.dev/privacy](https://archlens.dev/privacy).
+When both are on, ArchLens sends anonymous usage to PostHog Cloud EU: command names, generate scope, language counts, file-count and duration buckets, map-open kind, and a failure class. It does not send source, YAML, file paths, repository names, git authors, or commit messages. Session replay stays off. Privacy notice: [https://archlens.dev/privacy](https://archlens.dev/privacy).
 
-## What the scan reads
+## What generate reads
 
-TypeScript, JavaScript, C#, Python, Go, Java, Terraform, and Pulumi. Ignored paths are skipped.
+TypeScript, JavaScript, C#, Python, Go, Java, Terraform and Pulumi. Ignored paths are skipped.
 
-In Restricted Mode, ArchLens does not read the folder.
-
-Packaging for maintainers: [Package the editor extension](https://github.com/mzworthington/archlens/blob/main/docs/how-to/vscode-extension.md).
+Packaging steps are in [Package the editor extension](https://github.com/mzworthington/archlens/blob/main/docs/how-to/vscode-extension.md).
