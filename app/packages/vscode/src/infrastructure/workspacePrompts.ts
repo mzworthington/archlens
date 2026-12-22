@@ -165,7 +165,7 @@ export async function pickDiagramParent<Uri extends FileUri>(
   const items = [
     {
       label: 'None (new top-level system)',
-      description: 'Create a standalone system diagram',
+      description: 'Create a standalone system diagram (default)',
       path: NONE_PARENT_PATH,
     },
     ...options.parents.map(parent => {
