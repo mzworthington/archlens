@@ -2,11 +2,72 @@
 
 What shipped in ArchLens, day by day. Hard-to-reverse choices live in [Architecture Decision Records](./ADRs/README.md).
 
+## 2026-12-26
+
+### 🧰 Maintenance & Dependencies
+
+- _(deps)_ Bump es-toolkit (#331)
+
+## 2026-12-22
+
+### 🚀 Features
+
+- _(vscode)_ Add C4 level and tree parent pickers to New diagram and warn when no folder is open
+- _(vscode)_ Ask for the git lookback days when generate runs with forensics on
+
+### 🐛 Bug Fixes
+
+- _(analysis)_ Use code-module/container fallbacks and warn on empty workspace
+
+### 📚 Documentation
+
+- _(vscode)_ Drop pre-release labels from released changelog entries (#329)
+- _(vscode)_ Rewrite the Marketplace listing README (#330)
+
+## 2026-12-21
+
+### 🚀 Features
+
+- _(vscode)_ Author workspace diagrams under .archlens/blueprints
+- _(vscode)_ Add Systems Edit schema menu and clear x/y on layout overwrite
+
+### 🐛 Bug Fixes
+
+- _(vscode)_ List blueprint YAML without workspace search
+- _(canvas)_ Keep component as the lowest creatable C4 level
+- Harden vscode extension, core merge/parsers, collab, engine, and release scripts
+- _(canvas)_ Keep the properties tab while authoring edits refresh the map
+- _(core)_ Fix merge/collab/git/storage bugs and extract shared helpers
+- _(canvas)_ Keep the remote catalog revision on the loaded workspace port
+- _(security)_ Resolve CodeQL ReDoS alert and SonarCloud issues
+- _(vscode)_ Keep Systems tree hierarchy and selection in sync
+- _(vscode)_ Enable comments, git author attribution, layout overwrite prompt, and refresh
+
+### ⚙️ Refactoring & Performance
+
+- _(vscode)_ Split editor commands and map adapter into slices
+- Consolidate duplicated helpers and thin wrappers across packages (-1,133 LOC)
+
+### 🧰 Maintenance & Dependencies
+
+- _(loops)_ Let security updates cover transitive deps (#326)
+- _(deps)_ Bump the npm-prod-minor-patch group in /app with 3 updates (#328)
+- _(deps-dev)_ Bump the npm-dev-minor-patch group (#327)
+
+### 📚 Documentation
+
+- _(vscode)_ Note 0.3.920 theme, nesting, and Open file
+
 ## 2026-12-20
 
 ### 🚀 Features
 
 - Extension theme match and open-vxi documentation
+- _(loops)_ Track quality-loop DSL and ignore session state
+
+### 🐛 Bug Fixes
+
+- _(deps)_ Pin semver past the range-parsing ReDoS
 
 ### 🧰 Maintenance & Dependencies
 
@@ -17,6 +78,8 @@ What shipped in ArchLens, day by day. Hard-to-reverse choices live in [Architect
 - _(deps-dev)_ Bump @cloudflare/workers-types
 - _(deps)_ Bump the npm-prod-minor-patch group across 1 directory with 2 updates
 - Serialize production smoke and gate stable extensions (#325)
+- Ignore backup files
+- Wk mcp update
 
 ## 2026-12-19
 

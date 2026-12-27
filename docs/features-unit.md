@@ -18,6 +18,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ attaches forensics onto component and container nodes when metrics are provided
 - ✅ attaches forensics onto file-level nodes that drill-down diagrams render
 - ✅ stops when the abort signal is already aborted
+- ✅ does not suppress default workspace package roots when a nested config rootPath is configured
 
 #### ForensicAnalyzer
 
@@ -89,6 +90,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ skips packages/<name> without package.json when isPackageRoot is provided
 - ✅ optionally rolls up _-module-_ container names
 - ✅ groups by plugins/<name> the same way as packages/<name>
+- ✅ does not suppress default workspace roots when nested config rootPath entries are provided
 - ✅ keeps .NET test projects as the container even under nested Domain folders
 
 #### ModelExtractor
@@ -243,6 +245,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not add component noise onto application/context.yaml
 - ✅ is a no-op when the blueprints tree is empty
 - ✅ adds service-level coupling edges and external component proxies on container diagrams
+- ✅ preserves metadata.description and metadata.source when rewriting schemas
 
 #### listBlueprintSchemaPaths
 
@@ -322,6 +325,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ uses fallback when the path has no alphanumeric characters
 - ✅ does not depend on trailing-dash replace chains for punctuation-heavy names
 
+#### disambiguateIacRootSystemIds
+
+- ✅ leaves unique systemIds unchanged
+- ✅ prepends parent directory segments when multiple roots share a leaf name
+- ✅ falls back to numeric suffixes when roots share the exact same path
+
 #### slugFromPath
 
 - ✅ returns the scan-root slug when the path is the scan root
@@ -398,7 +407,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ classifies files that declare an interface as interface
 - ✅ classifies a Go file whose primary declaration is an interface
 - ✅ classifies a Kotlin interface file as interface
-- ✅ falls back to background-worker when no markers match
+- ✅ falls back to code-module when no markers match
 - ✅ hydrates an existing node in place
 - ✅ maps dependency edge types from the target node
 
@@ -593,6 +602,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ extracts Rust use declarations, pub use re-exports, mod items, structs, and calls
 - ✅ records Rust trait declarations as declared types and interfaces
 - ✅ records the trait simple name on baseTypes for impl Trait for Type
+- ✅ walks deeply nested ASTs iteratively without overflowing the call stack
 
 ### typescriptAnalyzer
 
@@ -1207,7 +1217,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ keeps Schema off the authoring map
 - ✅ shows the component catalog when Schema authoring starts
 - ✅ writes an added canvas node into the open blueprint YAML
+- ✅ keeps canvas edits on the nested blueprint after the map refreshes
 - ✅ writes a Create zoom child into the workspace
+- ✅ does not sync a Create zoom child onto the open parent blueprint
+- ✅ omits path in sync message when currentFilePath is empty
 - ✅ tells the extension which canvas node is selected
 - ✅ clears the in-scope node when the canvas selection is cleared
 - ✅ keeps the sidebar on the IDE colour theme when the map theme changes
@@ -1219,6 +1232,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ shows TraceLens metrics and the churn graph for the selected node
 - ✅ reads the blueprint and hotspot flag the panel embedded
 - ✅ reads the TraceLens surface the section embedded
+- ✅ clears stale currentFilePath when openPath is undefined
+- ✅ does not overwrite currentFilePath in loadedSystems on standalone importYaml
+- ✅ keeps the properties tab while a name edit refreshes the authoring map
+- ✅ adds and loads node comments via the sidecar in authoring preview
 
 ### CanvasZoomReadout
 
@@ -1397,6 +1414,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ returns empty diff for identical schemas
 - ✅ detects added, modified and deleted nodes
 
+### ComponentCatalog
+
+#### ComponentCatalog
+
+- ✅ does not offer Code Module as a creatable node type
+
 ### computeClientLayout
 
 #### computeClientLayout
@@ -1404,6 +1427,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ normalizes missing sizes and delegates to the registry engine
 - ✅ uses measured dimensions when present
 - ✅ applies grid policy without calling the engine when sparse
+- ✅ runs the selected engine on sparse graphs when forceEngine is true
 - ✅ keeps a spread layout when the engine throws
 - ✅ lays the graph out as a grid when the engine throws
 - ✅ falls back to grid when the registry has no engine
@@ -1470,6 +1494,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### computeDagrePositionsOffThread
 
 - ✅ lays out on the main thread when the webview refuses to start a worker
+- ✅ clears timeout handle on completion and terminates hung worker on timeout
 
 ### dagreWorkerGlobals
 
@@ -1487,7 +1512,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### IndexedDB working-copy persistence (db.ts)
 
 - ✅ preserves parentEntityRef, forensics, resilience, source and parallel dependency types on load and revert
-- ✅ counts a saved empty diagram as stored data
+- ✅ counts a saved empty diagram as stored data and loads it from workingMeta
+- ✅ scopes node primary keys by filePath + entityRef across files
+- ✅ detects dependency description and source metadata changes in computeSchemaDiff
 
 ### DemoGraduateCtas
 
@@ -1563,6 +1590,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ should initialize with correct default nodes, edges and schemas
 - ✅ should successfully add a new node and serialize to YAML
+- ✅ does not add a code-module node
 - ✅ should delete a node and clean up referencing edges
 - ✅ should update a node name and metadata properties
 - ✅ should rename a node ID and update referencing edges
@@ -1575,6 +1603,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should map isTest flag correctly from domain node to RF node data
 - ✅ should not write autolayout positions into YAML until layout is customized
 - ✅ should write layout engine positions into schema and YAML when persisted
+- ✅ removes saved x and y positions from schema and YAML when clearSavedPositions is set
 - ✅ only lays out visible nodes when dependency focus mode hides unrelated nodes
 - ✅ lays out hidden external nodes in full mode so enabling externals does not stack at origin
 - ✅ should support undo and redo basic workflow
@@ -1584,7 +1613,6 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should reset focusedCyclePath to null when initSchema is called
 - ✅ does not seed session layout cache before autolayout on load
 - ✅ respects saved YAML coordinates and skips dagre auto-layout
-- ✅ does not rewrite YAML while a node drag is still in progress
 
 ##### validation console logging
 
@@ -1845,7 +1873,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 ###### loadSchema
 
 - ✅ uses showOpenFilePicker if available in window
-- ✅ falls back to file input click if showOpenFilePicker is not supported
+- ✅ falls back to file input click if showOpenFilePicker is not supported and awaits change/cancel
+- ✅ returns null when the fallback file input is cancelled
 
 ###### saveSchema
 
@@ -2059,6 +2088,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not overwrite a folder workspace when sample load finishes after folder open
 - ✅ keeps sample mode when the folder picker is cancelled
 - ✅ does not apply sample ports when finalize loses to a newer folder open
+- ✅ refreshes onto the revision loaded by the new remote session
 
 ##### openWorkspaceDirectory edge cases
 
@@ -2123,7 +2153,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### LayoutEngineControls
 
-- ✅ updates store and applies layout when an engine is picked
+- ✅ updates store and applies layout when an engine is picked without saved positions
+- ✅ confirms before overwriting saved node positions
+- ✅ shows the confirmation modal even when only some nodes have saved x/y positions
 
 ### layoutUtils
 
@@ -2474,6 +2506,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ should render Workspace config when no node is selected, and Catalog when tab is clicked
 - ✅ shows Catalog when the stored right panel tab is catalog
 - ✅ should render Diagram C4 Level selector and trigger updateSchemaLevel on change
+- ✅ does not offer Code Level when changing a diagram C4 level
+- ✅ does not offer Code Module when changing a node type
 - ✅ should render read-only Diagram entityRef from workspaceName or schema.name
 - ✅ should trigger node creation when catalog component is clicked in Catalog tab
 - ✅ should trigger group node creation when Group / Boundary component is clicked in Catalog tab
@@ -2565,6 +2599,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ follows latest pointer → catalog → lazy YAML consume protocol
 - ✅ rejects diagram paths that are not listed in the remote catalog
 - ✅ checks latest without replacing the snapshot already on the canvas
+- ✅ isolates catalog cache per createRemoteCatalogWorkspaceAdapter instance
 
 ### renderGuideHtml
 
@@ -2860,7 +2895,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ createSampleWorkspacePort prefers remote adapter when env is set
 - ✅ uses bundled catalog when remote env is unset
 - ✅ falls back to bundled catalog when remote manifest is unavailable
-- ✅ uses remote catalog when manifest resolves
+- ✅ uses remote catalog when manifest resolves and keeps that revision on the same port
 
 ### SandboxSection
 
@@ -3248,7 +3283,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ joins a named session from the URL on a blank canvas
 - ✅ keeps joining while the room stays in the query
 - ✅ leaves the room when the room query is removed
-- ✅ strips the room from the URL when a guest cancels join
+- ✅ strips the room from the URL when a guest cancels join and does not call leaveCollabRoom twice
 
 ### useCollabShareSession
 
@@ -3315,6 +3350,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ loads source content when the dialog opens
 - ✅ does not update state after unmount while a source fetch is in flight
 
+### useSpotlightEdge
+
+#### useSpotlightEdge
+
+- ✅ frames the source and target nodes when the selected edge is present
+- ✅ cancels pending retry timers when unmounted
+
 ### useSpotlightNode
 
 #### useSpotlightNode
@@ -3360,6 +3402,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ rewrites any remaining precache HTML to pretty URLs so install does not cache a 308
 - ✅ does not glob wasm — Firefox install waits on ~14MB of tree-sitter/chaoslens binaries
 
+### wasmClient
+
+#### wasmClient
+
+- ✅ removes failed script tag on error and resets wasmReady so a retry can succeed
+- ✅ removes timed-out script tag and resets wasmReady
+
 ### websocketCollabTransport
 
 #### collab websocket frames
@@ -3375,6 +3424,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ reconnects immediately on an online signal after a dead socket
 - ✅ applies remote updates after reconnect using a stable origin
 - ✅ does not sync the diagram or reconnect after a denied secret
+- ✅ halts reconnect when need-secret is received
+- ✅ halts reconnect when unclaimed is received
+- ✅ ignores malformed awareness and Yjs update frames without throwing
 
 ### WorkspaceDisplayControls
 
@@ -3512,6 +3564,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ does not seed a comment the room has already deleted
 - ✅ drops a nested comment when an older client deletes the flat row
 - ✅ shows a nested-only comment to a client that still reads the flat map
+- ✅ ignores stale join completion after overlapping join or leave
+- ✅ destroys awareness instance on leave
+- ✅ initializes lastByPath from lastLocal when transitioning to workspaceMode
 
 ### yjsCollabSessionHelpers
 
@@ -3571,6 +3626,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 ## CLI
 
 ### architectureRun
+
+#### executeArchitectureRun
+
+- ✅ passes AbortSignal into forensics, preserves CancellationError, and always disposes scanCache
 
 #### resolveArchitectureState
 
@@ -3695,6 +3754,11 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ loads .gitignore from a project directory
 
 ### gitLogHistory
+
+#### GitLogHistoryAdapter
+
+- ✅ passes AbortSignal to execFileFn and preserves CancellationError identity
+- ✅ converts AbortError from execFileFn into CancellationError instead of wrapping in Error
 
 #### parseGitLogOutput
 
@@ -3855,6 +3919,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ resolves install dir from exec path
 - ✅ adds --no-update-check and strips update subcommand
 - ✅ matches runtime and language tree-sitter WASM filenames
+- ✅ fails closed when checksums.txt fails to fetch or omits the asset
+- ✅ strips leading * from sha256sum filenames and normalizes uppercase hex digests
+- ✅ hardens quoteCmdArg and validateRelaunchArgs against cmd.exe metacharacters
 
 ### semver
 
@@ -3918,6 +3985,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ computes cyclomatic complexity for TypeScript and Python
 - ✅ skips missing files and logs a warning
+- ✅ deletes the parser in finally even when aborted mid-analysis
 
 ### treeSitterForensics
 
@@ -3935,6 +4003,12 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### TreeSitterScanCache
 
 - ✅ stores and retrieves parsed trees by normalized path
+
+### treeSitterLoader
+
+#### TreeSitterWasmLoader
+
+- ✅ resets initPromise when Parser.init rejects so subsequent calls can retry
 
 ### treeSitterParser
 
@@ -4036,6 +4110,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ runs once then reruns on watcher events with frozen state
 - ✅ passes output dir into watch ignore patterns via frozen state
+- ✅ awaits aborted in-flight executeRun before starting the next run and removes SIGINT listener on stop
+- ✅ serializes rerun queuing when two debounced triggers wait on the same in-flight run
 
 ### watchMode
 
@@ -4086,12 +4162,21 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ ignores malformed binary Yjs update frames without crashing the room
 - ✅ purges stored ydoc chunks when the host ends the room
 - ✅ closes the socket after repeated failed secret attempts
+- ✅ serializes concurrent loadDoc calls so only one Y.Doc is constructed
+- ✅ chunks storage.put batches to <= 128 keys when persisting large docs
+- ✅ continues broadcasting when a peer socket throws on send
+- ✅ returns 400 for malformed percent-encoded room paths
+- ✅ does not mutate in-memory doc or broadcast when persist fails
+- ✅ swallows ws.send errors on control replies and snapshots
+- ✅ skips rewriting policy or syncing alarm when control actions are rejected
+- ✅ serializes persist and purgeDocStorage per room
 
 ### roomControl
 
 #### roomControl
 
 - ✅ parses a claim from the room creator
+- ✅ preserves non-finite expiresAtMs so applyClaim rejects invalid-expiry
 - ✅ rejects malformed control text
 
 ### roomPolicy
@@ -4106,6 +4191,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ expires a room so new joins fail and current guests must be told
 - ✅ does not let a second host steal an already claimed room
 - ✅ treats an unclaimed room as not joinable by a guest
+- ✅ rejects past or invalid expiresAtMs values in applyClaim
 
 ### roomRoute
 
@@ -4309,6 +4395,9 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### buildChildZoomDiagram
 
 - ✅ builds an empty child diagram whose identity matches the node
+- ✅ names the child file from the selected node display name
+- ✅ strips characters that are unsafe in a filename
+- ✅ keeps a child of a component diagram at component level
 
 ### churnAcceleration
 
@@ -4362,11 +4451,13 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ keys a dependency by from, to and type
 - ✅ round-trips the dependency key
+- ✅ round-trips identifiers containing | and optional descriptions
 
 #### diffCollabDocuments
 
 - ✅ adds and removes nodes relative to the previous local document only
 - ✅ deletes only keys that disappeared from the previous local document
+- ✅ treats objects with identical keys in different order as unchanged
 
 #### emptyCollabDocument
 
@@ -4375,6 +4466,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### schemaToCollabDocument / collabDocumentToSchema
 
 - ✅ round-trips SystemSchema including position as one object and source
+- ✅ preserves multi-edges with the same (from, to, type) and different descriptions
 - ✅ omits undefined optional node fields instead of storing them as keys
 - ✅ keeps last-write-wins position as a single {x,y} record, not split axes
 
@@ -4581,6 +4673,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ builds ancestor and current segments from entityRef prefixes
 - ✅ assigns C4 levels from entityRef depth
+- ✅ keeps nested component ancestors at component level
 - ✅ appends a zoom preview segment when provided
 
 ##### deriveSharedContextNamespace
@@ -4721,15 +4814,18 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ computes churn, authorCount and topAuthorPercent
 - ✅ includes churnByWeek when sinceDays is provided
 - ✅ filters churn to a shorter window when windowDays is set
+- ✅ passes effectiveCommits (bounded by windowDays) to churnByWeek
 - ✅ aggregates lineChurn from commit numstat when present
 
 #### computeChurnByWeek
 
 - ✅ buckets commits into weekly counts oldest-first
+- ✅ excludes commits after referenceDate
 
 #### filterCommitsInWindow
 
 - ✅ keeps only commits within the window
+- ✅ excludes commits after referenceDate and includes commits at referenceDate
 
 ### goldenJourneyFixture
 
@@ -5011,6 +5107,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ parses C4Container with ContainerDb and external systems
 - ✅ parses C4Component diagram
 - ✅ parses directed Rel variants and ignores malformed Rel lines
+- ✅ supports optional 4th technology argument in Rel and deduplicates nodes by id
 
 #### parseMermaidToSchema - flowchart
 
@@ -5298,14 +5395,19 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ skips conflicting nodes by default
 - ✅ overwrites conflicting nodes when resolution is overwrite
 - ✅ preserves forensics and properties when overwriting
+- ✅ prefers imported isTest over existing isTest when overwriting
 - ✅ renames conflicting nodes when resolution is rename
 - ✅ deduplicates identical edges
+- ✅ retains edges touching conflicted nodes resolved with overwrite
+- ✅ remaps and retains edges touching conflicted nodes resolved with rename
+- ✅ uses deterministic numeric suffixes when rename candidates already exist
 
 #### computeImportMergePlan
 
 - ✅ identifies additions when imported nodes are new
 - ✅ detects conflicts when entityRef matches but fields differ
 - ✅ treats identical nodes as unchanged
+- ✅ deduplicates imported.nodes by entityRef
 
 ### schemaVersion
 
@@ -5477,6 +5579,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### parseTerraformToSchema - JSON
 
 - ✅ maps .tf.json resources like HCL
+- ✅ extracts dependency edges from ${...} interpolation strings in .tf.json
 
 ### traceLensIndex
 
@@ -5542,6 +5645,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 ##### mergeWorkspaceCatalogEntries
 
 - ✅ keeps path stubs when lazy load only has a subset of diagrams
+- ✅ links a component diagram to its container ancestor by entityRef prefix even when container nodes are absent
 
 ##### resolveChildDiagramEntry
 
@@ -5685,10 +5789,25 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 #### SystemsTreeProvider
 
+- ✅ lists systems while workspace search is still running
 - ✅ labels a blueprint by name without a C4 level suffix
 - ✅ describes diagrams by hotspot count
 - ✅ opens a diagram in the map
 - ✅ reveals the in-scope diagram without taking focus from the canvas
+
+### catalog
+
+#### editor host
+
+- ✅ reads blueprints again after a yaml file changes on disk
+- ✅ opens the architecture map while workspace search is still running
+- ✅ shows a newly created child diagram while workspace search is still running
+- ✅ reads blueprints in the folder that was right-clicked
+- ✅ opens the YAML file that is already focused
+- ✅ ignores a blueprint path outside the chosen folder
+- ✅ does not resend unchanged blueprints when the open map shows another diagram
+- ✅ does not open a stored copy that is missing from the workspace
+- ✅ opens the workspace blueprint when the same path exists in extension storage
 
 ### clearGeneratedDiagrams
 
@@ -5696,6 +5815,16 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ deletes generated system folder blueprints when confirmed
 - ✅ keeps a hand-authored blueprint when clear removes generated system folders
+- ✅ respects configured blueprintsFolder and keeps hand-authored newDiagram folders
+
+### compare
+
+#### compare with a fresh scan
+
+- ✅ uses the interest prompt while generation is off and does not scan
+- ✅ stops before a scan when the open blueprint is unsaved
+- ✅ shows an added system in the same review and writes nothing until Write blueprint
+- ✅ says there are no changes when the blueprint already matches
 
 ### compile
 
@@ -5805,6 +5934,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ registers TraceLens and Workspace display without a Schema group
 - ✅ opens the selected Files row when Open architecture map has no resource
 - ✅ opens the selected Systems row when Files also has a selection
+- ✅ registers archlens.refresh and reloads the open map on refresh
+- ✅ opens the YAML file in the editor when Edit schema is invoked on a Systems row
 
 ### filesTree
 
@@ -5816,29 +5947,23 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### FilesTreeProvider
 
 - ✅ opens the architecture map
+- ✅ lists workspace blueprint YAML while workspace search is still running
 - ✅ lists workspace blueprint YAML as the blueprints folder tree
 - ✅ keeps the system folder in Files when every YAML sits inside it
 - ✅ expands a Files folder to the YAML inside it
 - ✅ lists only workspace blueprint YAML files
 - ✅ parents a nested Files row so the view can reveal it
 - ✅ reveals the in-scope blueprint file without taking focus from the canvas
+- ✅ deduplicates concurrent getChildren calls while loading
+
+### gitAuthor
+
+#### readGitUserName
+
+- ✅ reads git config user.name from the workspace
+- ✅ returns undefined when workspaceRoot is missing
 
 ### handler
-
-#### compare with a fresh scan
-
-- ✅ uses the interest prompt while generation is off and does not scan
-- ✅ stops before a scan when the open blueprint is unsaved
-- ✅ shows an added system in the same review and writes nothing until Write blueprint
-- ✅ says there are no changes when the blueprint already matches
-
-#### copy diagram command
-
-- ✅ copies a flowchart and does not change the blueprint
-- ✅ copies the diagram on screen when a blueprint YAML is focused
-- ✅ copies Mermaid from the selected blueprint when the map is closed
-- ✅ leaves the clipboard alone when the diagram has no systems
-- ✅ does not copy while the workspace is untrusted
 
 #### create child command
 
@@ -5847,17 +5972,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ writes a component diagram under a container
 - ✅ writes a component diagram under a component
 
-#### delete blueprint command
-
-- ✅ deletes the selected blueprint file when confirmed
-
-#### follow the active editor
-
-- ✅ focuses the matching node on the open map and stays quiet otherwise
-
 #### generate diagram command
 
 - ✅ does not read the folder while the workspace is untrusted
+- ✅ tells the user to open a folder when no workspace folder is open
 - ✅ lists the workspace root that contains the focused file
 - ✅ opens the discussion from Tell us you want this and lists no files
 - ✅ writes nothing when the prompt is dismissed
@@ -5883,12 +6001,19 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ writes a new diagram into the workspace blueprints folder
 - ✅ creates a child when a diagram in the list is already selected
 - ✅ does not open a diagram while the workspace is untrusted
+- ✅ tells the user to open a folder when no workspace folder is open
+- ✅ lets the user choose a parent diagram and C4 level from the plus button
+- ✅ lets the user create a new top-level system at a chosen C4 level even when a row is selected
+- ✅ lets the user search systems when Context is chosen, or pick None for a top-level system
+- ✅ orders context parents at the top and preserves tree depth for containers and components
+- ✅ cancels without writing when the C4 level or parent picker is dismissed
 
 #### open architecture map command
 
 - ✅ does not read a blueprint while the workspace is untrusted
 - ✅ shows the systems from the blueprint in a trusted folder
 - ✅ records a workspace map open without the blueprint path
+- ✅ tells the user to open a folder when no workspace folder is open
 - ✅ says there is no map when the trusted folder has no blueprint
 - ✅ does not scan source when the architecture map opens
 - ✅ does not merge several workspace folders into one map
@@ -5897,19 +6022,6 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ opens the YAML file for editing
 - ✅ opens the map for that blueprint
-
-#### reveal node in ArchLens
-
-- ✅ opens the diagram containing the matching node and passes focusEntityRef
-- ✅ reports when there is no active file or it is outside the workspace
-- ✅ reports when no node in workspace blueprints matches the file
-
-#### show hotspots command
-
-- ✅ does not look for git history while the workspace is untrusted
-- ✅ leaves the diagram alone when the folder has no git history
-- ✅ turns hotspot marks on when the folder has git history
-- ✅ turns hotspot marks off without reading git again
 
 ### hostTelemetry
 
@@ -5934,6 +6046,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ links the systems view title to ArchLens settings
 - ✅ registers an Activity Bar container with an SVG icon
 - ✅ opens the YAML file from the Files right-click menu
+- ✅ offers Edit schema on the Systems right-click menu
 - ✅ offers Open architecture map on the .archlens/blueprints folder
 - ✅ reads BlueprintSpec files from .archlens/blueprints by default
 - ✅ ships no generate-from-workspace setting and refuses to read an untrusted folder
@@ -5941,6 +6054,37 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ ships git forensics on with a 90-day lookback
 - ✅ labels the Marketplace listing as Free
 - ✅ writes blueprint files only from the review host
+
+### mapCommands
+
+#### copy diagram command
+
+- ✅ copies a flowchart and does not change the blueprint
+- ✅ copies the diagram on screen when a blueprint YAML is focused
+- ✅ copies Mermaid from the selected blueprint when the map is closed
+- ✅ leaves the clipboard alone when the diagram has no systems
+- ✅ does not copy while the workspace is untrusted
+
+#### delete blueprint command
+
+- ✅ deletes the selected blueprint file when confirmed
+
+#### follow the active editor
+
+- ✅ focuses the matching node on the open map and stays quiet otherwise
+
+#### reveal node in ArchLens
+
+- ✅ opens the diagram containing the matching node and passes focusEntityRef
+- ✅ reports when there is no active file or it is outside the workspace
+- ✅ reports when no node in workspace blueprints matches the file
+
+#### show hotspots command
+
+- ✅ does not look for git history while the workspace is untrusted
+- ✅ leaves the diagram alone when the folder has no git history
+- ✅ turns hotspot marks on when the folder has git history
+- ✅ turns hotspot marks off without reading git again
 
 ### nextExtensionVersion
 
@@ -5970,6 +6114,31 @@ Generated from Vitest (`pnpm generate:features-unit`).
 #### openArchLensSettings
 
 - ✅ opens Settings filtered to the ArchLens extension
+
+### panel
+
+#### editor host
+
+- ✅ opens an empty map panel when the trusted folder has no blueprint
+- ✅ replaces the empty map with the diagram in the same panel slot
+- ✅ opens the diagram beside the blueprint in a trusted folder
+- ✅ opens a new map after the architecture panel is disposed
+- ✅ closes the architecture map without reading a disposed webview
+- ✅ opens the map after the sidebar webviews are disposed
+- ✅ tells the open map to use a progress cursor while host work is in progress
+- ✅ keeps the booting map page and sends the latest diagram once it is ready
+- ✅ marks the open map busy before it reads the next diagram
+- ✅ refreshes the diagram when the save path uses backslashes
+- ✅ keeps the diagram when a save is no longer a blueprint
+- ✅ refreshes the diagram when the blueprint is saved
+- ✅ keeps the canvas page and posts the next diagram once the map is ready
+- ✅ publishes the open canvas and the selected node for the systems tree
+- ✅ opens a new diagram from the workspace file
+- ✅ opens an existing architecture map for editing
+- ✅ titles the map with the in-scope system name and system logo
+- ✅ retitles the map with the container name and container logo after drill
+- ✅ retitles the map when a diagram edit changes the in-scope name
+- ✅ does not repaint the map when a canvas sync saves the open blueprint
 
 ### posthogEditorClient
 
@@ -6018,6 +6187,8 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ nests a component diagram under its owning context diagram when no container diagram exists
 - ✅ skips invalid YAML files and keeps valid systems sorted at each level
 - ✅ keeps measured files out of the systems tree
+- ✅ nests component diagrams under their container diagram rather than skipping to context when container nodes are missing
+- ✅ nests diagrams stored in a subfolder under their parent folder diagram even if level is context or entityRef matches
 
 #### findScopedSystemNode
 
@@ -6025,6 +6196,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ reveals the child diagram when the selected node is that diagram
 - ✅ reveals the deepest owning diagram when only a node is in scope
 - ✅ matches the canvas path with or without a trailing slash
+- ✅ prefers the node matching scope.path when two diagrams share an entityRef
 
 ### traceLensSection
 
@@ -6049,33 +6221,7 @@ Generated from Vitest (`pnpm generate:features-unit`).
 
 - ✅ does not read the folder when Open architecture map runs untrusted
 - ✅ opens the selected YAML for editing
-- ✅ opens an empty map panel when the trusted folder has no blueprint
-- ✅ replaces the empty map with the diagram in the same panel slot
 - ✅ focuses a node on the open diagram without reading the blueprints again
-- ✅ reads blueprints again after a yaml file changes on disk
-- ✅ opens the architecture map while workspace search is still running
-- ✅ shows a newly created child diagram while workspace search is still running
-- ✅ opens the diagram beside the blueprint in a trusted folder
-- ✅ opens a new map after the architecture panel is disposed
-- ✅ closes the architecture map without reading a disposed webview
-- ✅ opens the map after the sidebar webviews are disposed
-- ✅ reads blueprints in the folder that was right-clicked
-- ✅ opens the YAML file that is already focused
-- ✅ ignores a blueprint path outside the chosen folder
-- ✅ tells the open map to use a progress cursor while host work is in progress
-- ✅ keeps the booting map page and sends the latest diagram once it is ready
-- ✅ does not resend unchanged blueprints when the open map shows another diagram
-- ✅ marks the open map busy before it reads the next diagram
-- ✅ refreshes the diagram when the save path uses backslashes
-- ✅ keeps the diagram when a save is no longer a blueprint
-- ✅ writes a diagram edit into the open blueprint without reloading the map
-- ✅ redraws the synced diagram when the map page loads again
-- ✅ refreshes the diagram when the blueprint is saved
-- ✅ keeps the canvas page and posts the next diagram once the map is ready
-- ✅ drills into a child diagram and returns with Alt+Left
-- ✅ publishes the open canvas and the selected node for the systems tree
-- ✅ stays on the diagram when Enter has no child
-- ✅ opens a workspace source file on openSource and reports opened=false when missing or outside workspace
 - ✅ copies the open diagram as Mermaid without writing the YAML
 - ✅ marks a recorded hotspot when the folder has git history
 - ✅ marks hotspots again after a broken blueprint save is fixed
@@ -6109,13 +6255,6 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ creates a child from the plus button when a list diagram is selected
 - ✅ starts a new system from the plus button when the list has no selection
 - ✅ writes a new diagram into the workspace blueprints folder
-- ✅ writes a Create zoom child into the workspace blueprints folder
-- ✅ opens a new diagram from the workspace file
-- ✅ opens an existing architecture map for editing
-- ✅ opens the blueprint YAML in the editor when Edit schema is requested
-- ✅ writes nothing when a save is requested in an untrusted workspace
-- ✅ does not open a stored copy that is missing from the workspace
-- ✅ opens the workspace blueprint when the same path exists in extension storage
 
 ### workspaceForensics
 
@@ -6124,6 +6263,10 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ counts lines from the source file instead of scaling call and type counts
 - ✅ prefers in-memory source texts over a second disk read
 
+#### parseLookbackDays
+
+- ✅ accepts a whole number of days and rejects empty or fractional input
+
 #### resolveForensicsSettings
 
 - ✅ defaults forensics on with a 90-day lookback
@@ -6131,15 +6274,29 @@ Generated from Vitest (`pnpm generate:features-unit`).
 - ✅ turns forensics on and clamps lookback to whole days
 - ✅ rejects non-positive lookbacks
 
-#### parseLookbackDays
-
-- ✅ accepts a whole number of days and rejects empty or fractional input
-
 ### workspaceYamlSchema
 
 #### workspace blueprint YAML schema
 
 - ✅ keeps nested blueprints on the ArchLens schema when Cloud Code loads SchemaStore
+
+### writes
+
+#### editor host
+
+- ✅ writes a diagram edit into the open blueprint without reloading the map
+- ✅ writes a Create zoom child sync to the child file and leaves the parent blueprint
+- ✅ does not overwrite the open parent when a child sync has no file path
+- ✅ redraws the synced diagram when the map page loads again
+- ✅ drills into a child diagram and returns with Alt+Left
+- ✅ stays on the diagram when Enter has no child
+- ✅ opens a workspace source file on openSource and reports opened=false when missing or outside workspace
+- ✅ writes a Create zoom child into the workspace blueprints folder
+- ✅ opens the blueprint YAML in the editor when Edit schema is requested
+- ✅ writes nothing when a save is requested in an untrusted workspace
+- ✅ does not mutate shown state when applyTextDocument fails during sync
+- ✅ does not update shown state when saveTextDocument fails
+- ✅ guards entityRef/level mismatch on new unsaved files without path
 
 ## Reporters
 
