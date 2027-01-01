@@ -24,11 +24,14 @@ overrides:
   # Override chrome-launcher >= 1.2.2 so @lhci/cli drops rimraf 3 / glob 7.
   chrome-launcher: '>=1.2.2'
   glob: '>=14.0.6'
-  # GHSA-g3hv-75wg-m249 & mergeRows / escape / cache: keep minimatch >= 11.0.8.
-  'minimatch@10': '>=11.0.8'
-  'minimatch@>=11.0.0 <11.0.8': '>=11.0.8'
+  # GHSA-p9q2-3w37-w9wr and related minimatch cache/DoS advisories: keep >= 11.0.25.
+  'minimatch@10': '>=11.0.25'
+  'minimatch@>=11.0.0 <11.0.25': '>=11.0.25'
+  # GHSA-69rp-mmxg-f33g: DFA cache eviction bypass in nonrecursive glob match.
+  '@isaacs/nonrecursive-glob-match@>=1.0.1 <=1.1.10': '>=1.1.11'
   'cross-spawn@>=7.0.0 <7.1.0': '>=7.1.0'
-  'ws@>=8.0.0 <8.23.0': '>=8.23.0'
+  # GHSA-8862-65x6-997w and related ws DoS advisories: keep >= 8.23.4.
+  'ws@>=8.0.0 <8.23.4': '>=8.23.4'
   'terser@>=5.0.0 <5.51.3': '>=5.51.3'
   'fast-xml-parser@<=5.12.0': '>=5.12.1'
   # GHSA-gcqx-w48m-w2h4 has no release after 4.3.1. workbox-build pulls it

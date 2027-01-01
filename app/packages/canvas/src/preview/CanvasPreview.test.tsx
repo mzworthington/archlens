@@ -981,4 +981,33 @@ dependencies: []
       expect(write?.yaml).toContain('authorName: Grace Hopper');
     });
   });
+
+  it('stores a CSPRNG preview author key when crypto.randomUUID is unavailable', async () => {
+    const originalRandomUUID = crypto.randomUUID.bind(crypto);
+    Object.defineProperty(crypto, 'randomUUID', {
+      configurable: true,
+      value: undefined,
+    });
+    window.localStorage.removeItem('archlens.preview.authorKey');
+    installPreviewHost();
+
+    try {
+      render(<CanvasPreview yaml={blueprint} authoring authorName="Grace Hopper" />);
+      expect(await screen.findByTestId('react-flow')).toBeInTheDocument();
+
+      await waitFor(() => {
+        expect(useBlueprintStore.getState().collabSessionPort.localAuthorKey()).toMatch(
+          /^[0-9a-f]{32}$/
+        );
+      });
+      expect(window.localStorage.getItem('archlens.preview.authorKey')).toMatch(/^[0-9a-f]{32}$/);
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', {
+        configurable: true,
+        writable: true,
+        value: originalRandomUUID,
+      });
+      window.localStorage.removeItem('archlens.preview.authorKey');
+    }
+  });
 });

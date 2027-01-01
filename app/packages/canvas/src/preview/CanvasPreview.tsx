@@ -101,11 +101,17 @@ function matchCatalogEntry(
 const PREVIEW_AUTHOR_STORAGE_KEY = 'archlens.preview.authorKey';
 let fallbackPreviewAuthorKey: string | undefined;
 
+function createPreviewNonce(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function getPreviewAuthorKey(): string {
-  const createKey = () =>
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `preview-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const createKey = () => createPreviewNonce();
   try {
     const existing = window.localStorage.getItem(PREVIEW_AUTHOR_STORAGE_KEY);
     if (existing) return existing;
@@ -394,7 +400,7 @@ export function CanvasPreview({
   const openWorkspaceSource = useCallback((filepath: string): Promise<boolean> => {
     const host = extensionHost();
     if (!host) return Promise.resolve(false);
-    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const requestId = createPreviewNonce();
     return new Promise(resolve => {
       const timer = window.setTimeout(() => {
         pendingOpenSource.current.delete(requestId);
