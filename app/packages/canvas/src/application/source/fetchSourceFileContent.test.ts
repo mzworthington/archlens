@@ -44,8 +44,7 @@ describe('fetchSourceFileContent', () => {
       expect(result.content).toBe('remote code');
     }
     expect(fetchText).toHaveBeenCalledWith(
-      'https://raw.githubusercontent.com/org/repo/abc123/app/packages/cli/foo.ts',
-      { headers: {} }
+      'https://raw.githubusercontent.com/org/repo/abc123/app/packages/cli/foo.ts'
     );
   });
 
@@ -79,17 +78,26 @@ describe('fetchSourceFileContent', () => {
     }
   });
 
-  it('passes Authorization header when githubPat is provided', async () => {
-    const fetchText = vi.fn().mockResolvedValue('private code');
-    const result = await fetchSourceFileContent(source, 'src/secret.ts', {
-      fetchText,
-      githubPat: 'ghp_test12345',
-    });
+  it('fetches remote source without credentials', async () => {
+    const fetchText = vi.fn().mockResolvedValue('public code');
+    const result = await fetchSourceFileContent(source, 'src/secret.ts', { fetchText });
 
     expect(result.ok).toBe(true);
+    expect(fetchText).toHaveBeenCalledTimes(1);
     expect(fetchText).toHaveBeenCalledWith(
-      'https://raw.githubusercontent.com/org/repo/abc123/app/src/secret.ts',
-      { headers: { Authorization: 'Bearer ghp_test12345' } }
+      'https://raw.githubusercontent.com/org/repo/abc123/app/src/secret.ts'
     );
+    expect(fetchText.mock.calls[0]?.[1]).toBeUndefined();
+  });
+
+  it('on remote failure reports public-only rendering and keeps the viewer URL', async () => {
+    const fetchText = vi.fn().mockRejectedValue(new Error('HTTP 403'));
+    const result = await fetchSourceFileContent(source, 'src/secret.ts', { fetchText });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/can only render public repositories/i);
+      expect(result.viewerUrl).toBe('https://github.com/org/repo/blob/abc123/app/src/secret.ts');
+    }
   });
 });

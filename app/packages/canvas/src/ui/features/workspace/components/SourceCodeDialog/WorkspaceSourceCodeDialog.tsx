@@ -17,8 +17,6 @@ export const WorkspaceSourceCodeDialog: React.FC = () => {
     isWorkspaceOpen,
     isSampleWorkspace,
     workspacePort,
-    githubPat,
-    setGithubPat,
     showTests,
   } = useBlueprintStore(
     useShallow(s => ({
@@ -33,8 +31,6 @@ export const WorkspaceSourceCodeDialog: React.FC = () => {
       isWorkspaceOpen: s.isWorkspaceOpen,
       isSampleWorkspace: s.isSampleWorkspace,
       workspacePort: s.workspacePort,
-      githubPat: s.githubPat,
-      setGithubPat: s.setGithubPat,
       showTests: s.showTests,
     }))
   );
@@ -74,8 +70,6 @@ export const WorkspaceSourceCodeDialog: React.FC = () => {
       source={sourceProvenance}
       isWorkspaceOpen={isWorkspaceOpen && !isSampleWorkspace}
       readLocalFile={readLocalFile}
-      githubPat={githubPat}
-      onSavePat={setGithubPat}
       upstreamDependencies={fileDependencies.upstream}
       downstreamDependencies={fileDependencies.downstream}
       onNavigateToFile={openSourceCodeDialog}

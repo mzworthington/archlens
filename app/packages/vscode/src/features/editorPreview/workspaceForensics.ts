@@ -57,6 +57,10 @@ async function readGitCommits(root: string, sinceDays: number): Promise<GitCommi
     const sinceDate = new Date(Date.now() - sinceDays * 24 * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 10);
+    const env = { ...process.env };
+    delete env.GIT_DIR;
+    delete env.GIT_WORK_TREE;
+    delete env.GIT_INDEX_FILE;
     const { stdout } = await execFileAsync(
       'git',
       [
@@ -66,7 +70,7 @@ async function readGitCommits(root: string, sinceDays: number): Promise<GitCommi
         `--format=${GIT_LOG_RECORD_SEP}%H%n%ae%n%aI`,
         '--name-only',
       ],
-      { cwd: root, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }
+      { cwd: root, env, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }
     );
     return parseGitLogOutput(stdout);
   } catch {

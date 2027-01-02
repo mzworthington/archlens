@@ -320,7 +320,7 @@ Pages stays a static SPA. Share-link rooms are a separate Worker + Durable Objec
 
 ### Auth
 
-None for product users. No Clerk, Cloudflare Access, OAuth or Zero Trust on the app. Hosted catalog is public-read. The only auth-like surface is an optional **GitHub PAT** in Canvas for private-repo features (client-side), not site login.
+None for product users. No Clerk, Cloudflare Access, OAuth or Zero Trust on the app. Hosted catalog is public-read. Canvas source view fetches public remotes only and does not accept a GitHub PAT.
 
 [ADR-0013](../ADRs/0013-practitioner-connection-profiles.md) (connection profiles / private buckets) is **Deferred**. [ADR-0014](../ADRs/0014-estate-fragments-and-compose-before-publish.md) mentions deferred Worker compose triggers for catalog ops, not collab.
 
