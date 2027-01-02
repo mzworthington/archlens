@@ -93,8 +93,12 @@ function createGitSourceRepo(text: string): {
   const relativePath = 'src/pay.ts';
   mkdirSync(path.join(root, 'src'));
   writeFileSync(path.join(root, relativePath), text);
-  execFileSync('git', ['init'], { cwd: root });
-  execFileSync('git', ['add', relativePath], { cwd: root });
+  const gitEnv = { ...process.env };
+  delete gitEnv.GIT_DIR;
+  delete gitEnv.GIT_WORK_TREE;
+  delete gitEnv.GIT_INDEX_FILE;
+  execFileSync('git', ['init'], { cwd: root, env: gitEnv });
+  execFileSync('git', ['add', relativePath], { cwd: root, env: gitEnv });
   execFileSync(
     'git',
     [
@@ -108,7 +112,7 @@ function createGitSourceRepo(text: string): {
       '-m',
       'add pay',
     ],
-    { cwd: root }
+    { cwd: root, env: gitEnv }
   );
   return {
     root,

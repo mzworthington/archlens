@@ -43,6 +43,10 @@ export function normalizePublicBaseUrl(baseUrl: string): string {
 
 export function joinPublicBaseUrl(baseUrl: string, relativePath: string): string {
   const normalizedBase = normalizePublicBaseUrl(baseUrl);
-  const normalizedPath = stripLeadingSlashes(relativePath);
-  return new URL(normalizedPath, normalizedBase).toString();
+  const catalogOrigin = new URL(normalizedBase).origin;
+  const joined = new URL(stripLeadingSlashes(relativePath.trim()), normalizedBase);
+  if (joined.origin !== catalogOrigin) {
+    throw new Error('Catalog URL must stay on the catalog origin');
+  }
+  return joined.toString();
 }

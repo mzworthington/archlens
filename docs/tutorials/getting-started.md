@@ -13,7 +13,7 @@ Bare `/workspace` shows the startup chooser. Choose **Try the demo**. TraceLens 
 ## 2. Install the CLI
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/v0.1.184/scripts/install.sh | bash -s -- --version v0.1.184
 ```
 
 The script installs `archlens` to `~/.local/bin` and copies the tree-sitter parsers next to the binary. Add `~/.local/bin` to `PATH` if the shell doesn't find the command.

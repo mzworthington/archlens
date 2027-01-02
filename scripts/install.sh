@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Install ArchLens CLI from GitHub releases.
-# Usage: curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/main/scripts/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/v0.1.184/scripts/install.sh | bash -s -- --version v0.1.184
 # Prefer `| bash` (not `| sh`): this script needs bash features such as `pipefail`.
 if [[ -z "${BASH_VERSION:-}" ]]; then
   echo "error: run this installer with bash, e.g.:" >&2
-  echo "  curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/main/scripts/install.sh | bash" >&2
+  echo "  curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/v0.1.184/scripts/install.sh | bash -s -- --version v0.1.184" >&2
   exit 1
 fi
 set -euo pipefail
@@ -169,6 +169,12 @@ resolve_release_tag() {
   local effective_url tag
 
   if [[ -n "$requested" ]]; then
+    case "$requested" in
+      main | master | HEAD | origin/main)
+        echo "Refusing to install from mutable ${requested}; pass a release tag such as v0.1.184" >&2
+        exit 1
+        ;;
+    esac
     printf '%s' "$requested"
     return 0
   fi
