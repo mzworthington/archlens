@@ -141,12 +141,11 @@ describe('SourceCodeDialog', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('allows user to save PAT token for private repository access', async () => {
-    const onSavePat = vi.fn();
+  it('does not offer PAT settings and still links to the remote when preview fails', () => {
     mockedHook.mockReturnValue({
       result: {
         ok: false,
-        error: 'HTTP 404',
+        error: 'ArchLens can only render public repositories. (HTTP 404)',
         viewerUrl: 'https://github.com/org/repo/blob/abc/src/answer.ts',
       },
       loading: false,
@@ -159,18 +158,16 @@ describe('SourceCodeDialog', () => {
         onClose={() => {}}
         filepath="src/answer.ts"
         isWorkspaceOpen={false}
-        onSavePat={onSavePat}
       />
     );
 
-    const patBtn = screen.getByRole('button', { name: /Add PAT/i });
-    fireEvent.click(patBtn);
-
-    const input = screen.getByPlaceholderText('ghp_... or github_pat_...');
-    expect(input).toBeInTheDocument();
-
-    const saveBtn = screen.getByRole('button', { name: /Save & Retry/i });
-    expect(saveBtn).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add PAT/i })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('ghp_... or github_pat_...')).not.toBeInTheDocument();
+    expect(screen.getByText(/can only render/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).toHaveAttribute('href', 'https://github.com/org/repo/blob/abc/src/answer.ts');
+    }
   });
 
   it('does not use a javascript: custom repo URL as a link href', () => {

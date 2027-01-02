@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { useBlueprintStore } from '../store';
+import { createUiState } from './uiState';
 
 function mockDesktopViewport(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -256,5 +257,13 @@ describe('uiState Actions & State Management', () => {
 
     store.closeChildLevelExternals();
     expect(useBlueprintStore.getState().childExternalsParentRef).toBeNull();
+  });
+});
+
+describe('legacy github PAT storage (MZW-302)', () => {
+  it('clears leftover archlens_github_pat from localStorage on load', () => {
+    localStorage.setItem('archlens_github_pat', 'ghp_leftover');
+    createUiState(vi.fn());
+    expect(localStorage.getItem('archlens_github_pat')).toBeNull();
   });
 });

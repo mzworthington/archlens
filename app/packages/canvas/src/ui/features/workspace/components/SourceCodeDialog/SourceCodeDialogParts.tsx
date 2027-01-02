@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExternalLink, Eye, EyeOff, Key, Lock } from 'lucide-react';
+import { ExternalLink, Lock } from 'lucide-react';
 import { normalizeGitRemoteUrl } from '@archlens/core';
 
 const CUSTOM_REPO_URL_KEY = 'archlens_custom_repo_url';
@@ -41,89 +41,15 @@ export function ExternalHttpLink({
   );
 }
 
-export function PatSettingsDrawer({
-  tokenInput,
-  onChangeTokenInput,
-  showPasswordText,
-  onTogglePasswordText,
-  githubPat,
-  onSaveToken,
-  onClearToken,
-}: {
-  tokenInput: string;
-  onChangeTokenInput: (value: string) => void;
-  showPasswordText: boolean;
-  onTogglePasswordText: () => void;
-  githubPat?: string | null;
-  onSaveToken: (e?: React.FormEvent) => void;
-  onClearToken: () => void;
-}) {
-  return (
-    <div className="p-4 bg-slate-900/90 border-b border-slate-800 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Key className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-            GitHub Personal Access Token (PAT)
-          </h3>
-        </div>
-        <p className="text-[11px] text-slate-400">
-          Required for private repositories (stored in local browser storage only)
-        </p>
-      </div>
-
-      <form onSubmit={onSaveToken} className="flex gap-2">
-        <div className="relative flex-1">
-          <input
-            type={showPasswordText ? 'text' : 'password'}
-            value={tokenInput}
-            onChange={e => onChangeTokenInput(e.target.value)}
-            placeholder="ghp_... or github_pat_..."
-            className="w-full bg-slate-950 border border-slate-700 focus:border-accent rounded-lg px-3 py-1.5 text-xs font-mono text-white focus:outline-none pr-8"
-          />
-          <button
-            type="button"
-            onClick={onTogglePasswordText}
-            className="absolute right-2 top-2 text-slate-400 hover:text-slate-200"
-          >
-            {showPasswordText ? (
-              <EyeOff className="w-3.5 h-3.5" />
-            ) : (
-              <Eye className="w-3.5 h-3.5" />
-            )}
-          </button>
-        </div>
-        <button
-          type="submit"
-          className="px-3 py-1.5 rounded-lg bg-accent/15 border border-accent/40 text-accent font-semibold text-xs hover:bg-accent/25 transition cursor-pointer shrink-0"
-        >
-          Save & Retry
-        </button>
-        {githubPat && (
-          <button
-            type="button"
-            onClick={onClearToken}
-            className="px-3 py-1.5 rounded-lg bg-red-950/40 border border-red-800/40 text-red-300 font-semibold text-xs hover:bg-red-900/40 transition cursor-pointer shrink-0"
-          >
-            Clear Token
-          </button>
-        )}
-      </form>
-    </div>
-  );
-}
-
 export function SourceUnavailablePanel({
   viewerUrl,
   repoUrlInput,
   onChangeRepoUrlInput,
-  onOpenPatDrawer,
   onSaveRepoUrl,
 }: {
   viewerUrl?: string;
   repoUrlInput: string;
   onChangeRepoUrlInput: (value: string) => void;
-  onOpenPatDrawer: () => void;
   onSaveRepoUrl: (remote: string) => void;
 }) {
   return (
@@ -136,18 +62,9 @@ export function SourceUnavailablePanel({
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-slate-200">Source code preview unavailable</h3>
           <p className="text-xs text-slate-400 leading-relaxed">
-            In-browser source rendering works directly for{' '}
-            <strong className="text-slate-300 font-semibold">public repositories</strong>. For
-            private repositories, click the{' '}
-            <button
-              type="button"
-              onClick={onOpenPatDrawer}
-              className="text-accent font-semibold underline hover:text-white cursor-pointer"
-            >
-              Add PAT
-            </button>{' '}
-            button at the top of the screen to configure a GitHub Personal Access Token, or open the
-            workspace locally.
+            ArchLens can only render{' '}
+            <strong className="text-slate-300 font-semibold">public repositories</strong>. Open the
+            file on the remote yourself, or open the workspace folder locally.
           </p>
         </div>
 

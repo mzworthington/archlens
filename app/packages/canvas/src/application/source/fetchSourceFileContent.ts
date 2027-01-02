@@ -28,30 +28,16 @@ export type SourceFileLoadResult = SourceFileLoadSuccess | SourceFileLoadFailure
 export type FetchSourceFileContentDeps = {
   readLocalFile?: (repoRelativePath: string) => Promise<string>;
   fetchText?: (url: string, init?: RequestInit) => Promise<string>;
-  githubPat?: string;
   customRemoteUrl?: string;
 };
 
 const defaultFetchText = async (url: string, init?: RequestInit): Promise<string> => {
-  const response = await fetch(url, init);
+  const response = await fetch(url, { ...init, credentials: 'omit' });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`);
   }
   return response.text();
 };
-
-function buildGitHubApiContentsUrl(
-  source: SourceProvenance,
-  repoRelativePath: string
-): string | undefined {
-  if (!source.remoteUrl) return undefined;
-  const match = source.remoteUrl.match(/github\.com[/:]([^/]+)\/([^/.]+)/);
-  if (!match) return undefined;
-  const owner = match[1];
-  const repo = match[2].replace(/\.git$/, '');
-  const commit = source.scannedAtCommit || source.defaultBranch || 'main';
-  return `https://api.github.com/repos/${owner}/${repo}/contents/${repoRelativePath}?ref=${commit}`;
-}
 
 /** Vite (and similar dev servers) return index.html with 200 for unknown asset paths. */
 export function looksLikeSpaHtmlFallback(content: string, requestedPath: string): boolean {
@@ -61,8 +47,11 @@ export function looksLikeSpaHtmlFallback(content: string, requestedPath: string)
   return ext !== 'html' && ext !== 'htm';
 }
 
+const PUBLIC_REMOTE_ERROR =
+  'ArchLens can only render public repositories. Open the file on the remote using the link if one is available.';
+
 /**
- * Load source text for a node filepath: prefer local workspace file, then git raw URL.
+ * Load source text for a node filepath: prefer local workspace file, then unauthenticated git raw URL.
  */
 export async function fetchSourceFileContent(
   source: SourceProvenance | undefined,
@@ -119,12 +108,9 @@ export async function fetchSourceFileContent(
   }
 
   const fetchText = deps.fetchText ?? defaultFetchText;
-  const headers: Record<string, string> = deps.githubPat
-    ? { Authorization: `Bearer ${deps.githubPat}` }
-    : {};
 
   try {
-    const content = await fetchText(rawUrl, { headers });
+    const content = await fetchText(rawUrl);
     return {
       ok: true,
       content,
@@ -134,31 +120,10 @@ export async function fetchSourceFileContent(
       rawUrl,
     };
   } catch (rawError) {
-    if (source && deps.githubPat) {
-      const apiUrl = buildGitHubApiContentsUrl(source, repoRelativePath);
-      if (apiUrl) {
-        try {
-          const apiHeaders = {
-            ...headers,
-            Accept: 'application/vnd.github.raw+json',
-          };
-          const content = await fetchText(apiUrl, { headers: apiHeaders });
-          return {
-            ok: true,
-            content,
-            origin: 'remote',
-            filepath: repoRelativePath,
-            viewerUrl,
-            rawUrl,
-          };
-        } catch {}
-      }
-    }
-
     const message = rawError instanceof Error ? rawError.message : String(rawError);
     return {
       ok: false,
-      error: `Remote source rendering is supported for public repositories (${message}). For private repositories, enter a Personal Access Token (PAT), open the workspace folder locally or view directly in your repository browser.`,
+      error: `${PUBLIC_REMOTE_ERROR} (${message})`,
       viewerUrl,
       rawUrl,
     };

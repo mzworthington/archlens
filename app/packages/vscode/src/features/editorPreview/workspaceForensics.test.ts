@@ -84,6 +84,15 @@ describe('collectWorkspaceFileMetrics', () => {
   });
 });
 
+/** Husky sets GIT_DIR during pre-commit; fixture git must not touch this repo. */
+function isolatedGitEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  return env;
+}
+
 function createGitSourceRepo(text: string): {
   root: string;
   relativePath: string;
@@ -93,8 +102,9 @@ function createGitSourceRepo(text: string): {
   const relativePath = 'src/pay.ts';
   mkdirSync(path.join(root, 'src'));
   writeFileSync(path.join(root, relativePath), text);
-  execFileSync('git', ['init'], { cwd: root });
-  execFileSync('git', ['add', relativePath], { cwd: root });
+  const gitEnv = isolatedGitEnv();
+  execFileSync('git', ['init'], { cwd: root, env: gitEnv });
+  execFileSync('git', ['add', relativePath], { cwd: root, env: gitEnv });
   execFileSync(
     'git',
     [
@@ -108,7 +118,7 @@ function createGitSourceRepo(text: string): {
       '-m',
       'add pay',
     ],
-    { cwd: root }
+    { cwd: root, env: gitEnv }
   );
   return {
     root,

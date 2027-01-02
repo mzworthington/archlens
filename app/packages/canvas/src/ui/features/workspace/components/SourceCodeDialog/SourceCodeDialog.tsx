@@ -7,7 +7,6 @@ import {
   Code2,
   ExternalLink,
   GitBranch,
-  Key,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -25,11 +24,7 @@ import {
   DependencyNavigatorDrawer,
   type DependencyDirectionFilter,
 } from './DependencyNavigatorDrawer';
-import {
-  ExternalHttpLink,
-  PatSettingsDrawer,
-  SourceUnavailablePanel,
-} from './SourceCodeDialogParts';
+import { ExternalHttpLink, SourceUnavailablePanel } from './SourceCodeDialogParts';
 
 const CUSTOM_REPO_URL_KEY = 'archlens_custom_repo_url';
 
@@ -66,8 +61,6 @@ interface SourceCodeDialogProps {
   source?: SourceProvenance;
   isWorkspaceOpen: boolean;
   readLocalFile?: (relativePath: string) => Promise<string>;
-  githubPat?: string | null;
-  onSavePat?: (pat: string | null) => void;
   upstreamDependencies?: FileDependencyItem[];
   downstreamDependencies?: FileDependencyItem[];
   onNavigateToFile?: (filepath: string, source?: SourceProvenance) => void;
@@ -85,8 +78,6 @@ export const SourceCodeDialog: React.FC<SourceCodeDialogProps> = ({
   source,
   isWorkspaceOpen,
   readLocalFile,
-  githubPat,
-  onSavePat,
   upstreamDependencies = [],
   downstreamDependencies = [],
   onNavigateToFile,
@@ -97,12 +88,8 @@ export const SourceCodeDialog: React.FC<SourceCodeDialogProps> = ({
     source,
     isWorkspaceOpen,
     readLocalFile,
-    githubPat,
   });
 
-  const [tokenInput, setTokenInput] = useState(githubPat ?? '');
-  const [showPatDrawer, setShowPatDrawer] = useState(false);
-  const [showPasswordText, setShowPasswordText] = useState(false);
   const [repoUrlInput, setRepoUrlInput] = useState(readStoredRepoUrl);
   const [activeRepoUrl, setActiveRepoUrl] = useState(readStoredRepoUrl);
   const [isDepsDrawerOpen, setIsDepsDrawerOpen] = useState(false);
@@ -110,10 +97,6 @@ export const SourceCodeDialog: React.FC<SourceCodeDialogProps> = ({
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const pendingInternalNavRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    setTokenInput(githubPat ?? '');
-  }, [githubPat]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -142,21 +125,6 @@ export const SourceCodeDialog: React.FC<SourceCodeDialogProps> = ({
     source,
     activeRepoUrl
   );
-
-  const handleSaveToken = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const clean = tokenInput.trim();
-    onSavePat?.(clean ? clean : null);
-    setShowPatDrawer(false);
-    void reload();
-  };
-
-  const handleClearToken = () => {
-    setTokenInput('');
-    onSavePat?.(null);
-    setShowPatDrawer(false);
-    void reload();
-  };
 
   const totalDependencies = upstreamDependencies.length + downstreamDependencies.length;
   const showDependencyBar = Boolean(onNavigateToFile) || totalDependencies > 0;
@@ -261,21 +229,6 @@ export const SourceCodeDialog: React.FC<SourceCodeDialogProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setShowPatDrawer(!showPatDrawer)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                githubPat
-                  ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60'
-                  : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800'
-              }`}
-              title="Configure GitHub Personal Access Token (PAT)"
-              aria-label="GitHub PAT token settings"
-            >
-              <Key className="w-3.5 h-3.5 text-accent" />
-              <span>{githubPat ? 'PAT Active' : 'Add PAT'}</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => void reload()}
               disabled={loading}
               className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900 transition cursor-pointer disabled:opacity-50"
@@ -306,18 +259,6 @@ export const SourceCodeDialog: React.FC<SourceCodeDialogProps> = ({
             </button>
           </div>
         </div>
-
-        {showPatDrawer && (
-          <PatSettingsDrawer
-            tokenInput={tokenInput}
-            onChangeTokenInput={setTokenInput}
-            showPasswordText={showPasswordText}
-            onTogglePasswordText={() => setShowPasswordText(!showPasswordText)}
-            githubPat={githubPat}
-            onSaveToken={handleSaveToken}
-            onClearToken={handleClearToken}
-          />
-        )}
 
         {showDependencyBar && (
           <div
@@ -424,7 +365,6 @@ export const SourceCodeDialog: React.FC<SourceCodeDialogProps> = ({
                 viewerUrl={viewerUrl}
                 repoUrlInput={repoUrlInput}
                 onChangeRepoUrlInput={setRepoUrlInput}
-                onOpenPatDrawer={() => setShowPatDrawer(true)}
                 onSaveRepoUrl={remote => {
                   setActiveRepoUrl(remote);
                   setRepoUrlInput(remote);
