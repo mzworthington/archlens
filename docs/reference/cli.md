@@ -9,14 +9,14 @@ Values below match the CLI help catalog. Config file keys are in the [config sch
 macOS and Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/v0.1.184/scripts/install.sh | bash -s -- --version v0.1.184
 ```
 
 Pin a version or directory:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/main/scripts/install.sh | bash -s -- --version v0.1.5
-curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/main/scripts/install.sh | bash -s -- --dir "$HOME/bin"
+curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/v0.1.184/scripts/install.sh | bash -s -- --version v0.1.184
+curl -fsSL https://raw.githubusercontent.com/mzworthington/archlens/v0.1.184/scripts/install.sh | bash -s -- --version v0.1.184 --dir "$HOME/bin"
 ```
 
 Windows PowerShell:
