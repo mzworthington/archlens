@@ -2,6 +2,13 @@
 /version.json
   Cache-Control: no-store
 
+# Canvas origins: self, collab/catalog HTTPS, public git source, PostHog, CF insights.
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss://collab.archlens.dev; worker-src 'self' blob:;
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
 # Browsers (Firefox especially) must not install a stale generateSW script.
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate

@@ -16,4 +16,9 @@ describe('_headers (Cloudflare Pages)', () => {
     const text = fs.readFileSync(headersPath, 'utf8');
     expect(text).toMatch(/\/sw\.js[\s\S]*Cache-Control:\s*public,\s*max-age=0,\s*must-revalidate/);
   });
+
+  it('sends a CSP with frame-ancestors none so the canvas cannot be framed', () => {
+    const text = fs.readFileSync(headersPath, 'utf8');
+    expect(text).toMatch(/\/\*[\s\S]*Content-Security-Policy:[\s\S]*frame-ancestors 'none'/);
+  });
 });
