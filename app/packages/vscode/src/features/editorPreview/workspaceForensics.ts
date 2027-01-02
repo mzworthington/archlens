@@ -11,6 +11,7 @@ import {
 } from '@archlens/analysis/forensics';
 import type { ParsedSourceFile } from '@archlens/analysis/types';
 import type { GitCommit } from '@archlens/core/forensics';
+import { confinePathToRoot } from '../../lib/pathConfine';
 
 const execFileAsync = promisify(execFile);
 export const DEFAULT_FORENSICS_ENABLED = true;
@@ -44,6 +45,14 @@ export function parseLookbackDays(value: string): number | undefined {
   return Number(trimmed);
 }
 
+function gitSubprocessEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  return env;
+}
+
 /**
  * Load non-merge commits for forensics.
  *
@@ -66,7 +75,12 @@ async function readGitCommits(root: string, sinceDays: number): Promise<GitCommi
         `--format=${GIT_LOG_RECORD_SEP}%H%n%ae%n%aI`,
         '--name-only',
       ],
-      { cwd: root, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }
+      {
+        cwd: root,
+        maxBuffer: 16 * 1024 * 1024,
+        encoding: 'utf8',
+        env: gitSubprocessEnv(),
+      }
     );
     return parseGitLogOutput(stdout);
   } catch {
@@ -77,8 +91,10 @@ async function readGitCommits(root: string, sinceDays: number): Promise<GitCommi
 function readSourceTexts(root: string, relativePaths: readonly string[]): Map<string, string> {
   const files = new Map<string, string>();
   for (const relativePath of relativePaths) {
+    const confined = confinePathToRoot(root, relativePath);
+    if (!confined) continue;
     try {
-      files.set(relativePath, fs.readFileSync(path.join(root, relativePath), 'utf8'));
+      files.set(relativePath, fs.readFileSync(confined, 'utf8'));
     } catch {
       // A path that disappeared between parse and forensics is omitted.
     }
@@ -100,7 +116,8 @@ export async function collectWorkspaceFileMetrics(
   const byRelative = new Map<string, ParsedSourceFile>();
   for (const file of files) {
     const rel = file.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
-    if (rel) byRelative.set(rel, file);
+    if (!rel || !confinePathToRoot(root, rel)) continue;
+    byRelative.set(rel, file);
   }
   const paths = [...byRelative.keys()];
   if (paths.length === 0) return new Map();

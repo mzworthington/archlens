@@ -1,3 +1,4 @@
+import { relativePathHasParentSegment } from '@archlens/core';
 import type { AnalysisFileSystemPort } from '@archlens/analysis/ports';
 import type { LiteScanSourceFile } from '../../application/analysis/liteScanTypes';
 
@@ -117,11 +118,17 @@ export class BrowserMemoryFileSystem implements AnalysisFileSystemPort {
   }
 
   getAbsolutePath(...parts: string[]): string {
+    if (parts.some(part => relativePathHasParentSegment(part))) {
+      throw new Error('Path must stay inside the workspace');
+    }
     const joined = parts
       .filter(Boolean)
       .join('/')
       .replace(/\\/g, '/')
       .replace(/\/{2,}/g, '/');
+    if (relativePathHasParentSegment(joined)) {
+      throw new Error('Path must stay inside the workspace');
+    }
     if (joined.startsWith('/')) return joined;
     return `${this.cwd}/${joined}`.replace(/\/{2,}/g, '/');
   }

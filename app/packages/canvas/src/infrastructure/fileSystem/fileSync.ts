@@ -1,3 +1,4 @@
+import { relativePathHasParentSegment } from '@archlens/core';
 import type { FileSystemPort, WorkspacePort } from '../../core';
 
 function isAbortError(error: unknown): boolean {
@@ -128,12 +129,14 @@ async function resolveWorkspaceFileHandle(
   if (!activeDirectoryHandle) {
     throw new Error('No workspace directory active');
   }
+  if (relativePathHasParentSegment(relativePath)) {
+    throw new Error('Path must stay inside the workspace');
+  }
   const parts = relativePath.split('/').filter(p => p && p !== '.');
   let currentHandle: FileSystemDirectoryHandle = activeDirectoryHandle;
 
   for (let i = 0; i < parts.length - 1; i++) {
     const part = parts[i];
-    if (part === '..') continue;
     currentHandle = await currentHandle.getDirectoryHandle(part!, { create });
   }
 

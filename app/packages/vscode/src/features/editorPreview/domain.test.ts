@@ -152,6 +152,7 @@ describe('open architecture map', () => {
       true
     );
     expect(isInsideEditorPath('C:/other/context.yaml', 'C:/repo')).toBe(false);
+    expect(isInsideEditorPath('C:/repo/.archlens/blueprints/../../.bashrc', 'C:/repo')).toBe(false);
   });
 
   it('prefers a context-level diagram over a file named context.yaml', () => {

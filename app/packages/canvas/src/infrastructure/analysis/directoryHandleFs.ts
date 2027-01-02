@@ -1,3 +1,4 @@
+import { relativePathHasParentSegment } from '@archlens/core';
 import type { PromiseFsClient } from 'isomorphic-git';
 import { listDirectoryNames } from './fileSystemDirectoryEntries';
 
@@ -18,6 +19,9 @@ function normalizeFsPath(filepath: string): string {
 }
 
 function partsOf(filepath: string): string[] {
+  if (relativePathHasParentSegment(filepath)) {
+    throw new Error('Path must stay inside the workspace');
+  }
   return normalizeFsPath(filepath).split('/').filter(Boolean);
 }
 

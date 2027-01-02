@@ -18,4 +18,15 @@ describe('createDirectoryHandleFs', () => {
     expect(stat.isDirectory()).toBe(true);
     expect((await fs.promises.stat('/src/a.ts')).isFile()).toBe(true);
   });
+
+  it('rejects parent-segment paths instead of skipping them', async () => {
+    const root = dir('repo', [
+      ['src', dir('src', [['a.ts', file('a.ts', 'export const a = 1;\n')]])],
+    ]);
+    const fs = createDirectoryHandleFs(root);
+
+    await expect(fs.promises.readFile('/src/../secret.ts', { encoding: 'utf8' })).rejects.toThrow(
+      /stay inside the workspace/
+    );
+  });
 });

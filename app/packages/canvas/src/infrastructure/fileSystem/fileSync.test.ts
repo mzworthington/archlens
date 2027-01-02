@@ -466,5 +466,14 @@ describe('fileSync Adapters', () => {
       expect(mockWritable.write).toHaveBeenCalledWith('new data');
       expect(mockWritable.close).toHaveBeenCalled();
     });
+
+    it('rejects parent-segment workspace paths instead of skipping them', async () => {
+      await BrowserWorkspaceAdapter.selectDirectory();
+
+      await expect(BrowserWorkspaceAdapter.readFile('../secret.yaml')).rejects.toThrow(
+        /stay inside the workspace/
+      );
+      await expect(BrowserWorkspaceAdapter.writeFile('../secret.yaml', 'x')).resolves.toBe(false);
+    });
   });
 });

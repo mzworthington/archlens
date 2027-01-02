@@ -87,6 +87,18 @@ def f(a, b):
     expect(logger.warn).toHaveBeenCalled();
   });
 
+  it('does not read complexity files outside the scan root', async () => {
+    const root = makeTempRepo({ 'src/a.ts': 'export const a = 1;\n' });
+    const leaked = 'export const leaked = 1;\n'.repeat(20);
+    fs.writeFileSync(path.join(path.dirname(root), 'outside.ts'), leaked);
+    const logger = { warn: vi.fn(), info: vi.fn(), error: vi.fn() };
+    const adapter = new TreeSitterComplexityAdapter(logger, root);
+
+    const metrics = await adapter.analyze(['../outside.ts'], defaultOptions);
+
+    expect(metrics).toEqual([]);
+  });
+
   it('deletes the parser in finally even when aborted mid-analysis', async () => {
     const deleteFn = vi.fn();
     vi.resetModules();

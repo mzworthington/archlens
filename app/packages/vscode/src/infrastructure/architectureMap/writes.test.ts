@@ -291,4 +291,19 @@ describe('editor host', () => {
     expect(fake.files).toEqual([]);
     expect(shown.synced).toBe(checkout);
   });
+
+  it('does not write a blueprint path with parent segments', async () => {
+    const { fake, host } = await fakeHost({
+      trusted: true,
+      files: [{ path: '/repo/.archlens/blueprints/context.yaml', content: checkout }],
+    });
+    await openArchitectureMap(host);
+    const { writeWorkspaceBlueprint } = await import('./writes');
+    const escaped = '/repo/.archlens/blueprints/../../.bashrc';
+
+    const wrote = await writeWorkspaceBlueprint(fake.api, escaped, checkout);
+
+    expect(wrote).toBe(false);
+    expect(fake.files.find(file => file.path.endsWith('.bashrc'))).toBeUndefined();
+  });
 });
