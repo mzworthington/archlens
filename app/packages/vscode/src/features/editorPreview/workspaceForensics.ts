@@ -51,6 +51,14 @@ export function parseLookbackDays(value: string): number | undefined {
  * dominates generate time (~10s) while hotspot scoring already falls back to
  * commit-touch churn when lineStats are absent.
  */
+function gitSubprocessEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  return env;
+}
+
 async function readGitCommits(root: string, sinceDays: number): Promise<GitCommit[]> {
   if (!fs.existsSync(path.join(root, '.git'))) return [];
   try {
@@ -66,7 +74,12 @@ async function readGitCommits(root: string, sinceDays: number): Promise<GitCommi
         `--format=${GIT_LOG_RECORD_SEP}%H%n%ae%n%aI`,
         '--name-only',
       ],
-      { cwd: root, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }
+      {
+        cwd: root,
+        maxBuffer: 16 * 1024 * 1024,
+        encoding: 'utf8',
+        env: gitSubprocessEnv(),
+      }
     );
     return parseGitLogOutput(stdout);
   } catch {

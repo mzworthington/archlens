@@ -322,6 +322,17 @@ describe('CollabRoom', () => {
     expect(healthy.sent).toHaveLength(1);
   });
 
+  it('rejects a websocket upgrade from a foreign Origin', async () => {
+    const harness = createHarness();
+    const room = harness.createRoom();
+    const response = await room.fetch(
+      new Request('https://collab.archlens.dev/room/abcd1234', {
+        headers: { Origin: 'https://evil.example', Upgrade: 'websocket' },
+      })
+    );
+    expect(response.status).toBe(403);
+  });
+
   it('returns 400 for malformed percent-encoded room paths', async () => {
     const response = await worker.fetch(
       new Request('https://collab.test/room/%E0%A4%A'),

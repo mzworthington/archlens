@@ -55,10 +55,64 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
 export async function sha256Hex(value: string): Promise<string> {
   const encoded = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest('SHA-256', encoded);
   return bytesToHex(new Uint8Array(digest));
+}
+
+const SECRET_KDF_ID = 'pbkdf2';
+const SECRET_KDF_ITERATIONS = 100_000;
+const SECRET_KDF_SALT_BYTES = 16;
+
+async function pbkdf2Hex(secret: string, salt: Uint8Array, iterations: number): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    key,
+    256
+  );
+  return bytesToHex(new Uint8Array(bits));
+}
+
+async function hashRoomSecret(secret: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(SECRET_KDF_SALT_BYTES));
+  const hash = await pbkdf2Hex(secret, salt, SECRET_KDF_ITERATIONS);
+  return `${SECRET_KDF_ID}$${SECRET_KDF_ITERATIONS}$${bytesToHex(salt)}$${hash}`;
+}
+
+async function verifyRoomSecret(secret: string, stored: string): Promise<boolean> {
+  const parts = stored.split('$');
+  if (parts[0] === SECRET_KDF_ID && parts.length === 4) {
+    const iterations = Number(parts[1]);
+    const saltHex = parts[2] ?? '';
+    const hash = parts[3] ?? '';
+    if (
+      !Number.isFinite(iterations) ||
+      iterations < 1 ||
+      saltHex.length === 0 ||
+      hash.length === 0
+    ) {
+      return false;
+    }
+    const expected = await pbkdf2Hex(secret, hexToBytes(saltHex), iterations);
+    return digestEquals(hash, expected);
+  }
+  return digestEquals(stored, await sha256Hex(secret));
 }
 
 /** Constant-time compare for equal-length hex digests. */
@@ -120,7 +174,7 @@ export async function applyClaim(
       ok: true,
       policy: {
         access: 'secret',
-        secretHash: await sha256Hex(secret),
+        secretHash: await hashRoomSecret(secret),
         hostTokenHash: await sha256Hex(hostToken),
         expiresAtMs: input.expiresAtMs ?? null,
       },
@@ -156,7 +210,7 @@ export async function admitClient(
 
   const secret = normalizeSecret(input.secret);
   if (!secret) return { ok: false, reason: 'need-secret' };
-  if (!current.secretHash || !digestEquals(current.secretHash, await sha256Hex(secret))) {
+  if (!current.secretHash || !(await verifyRoomSecret(secret, current.secretHash))) {
     return { ok: false, reason: 'denied' };
   }
   return { ok: true, access: 'secret' };

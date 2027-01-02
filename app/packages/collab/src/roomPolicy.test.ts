@@ -64,7 +64,8 @@ describe('roomPolicy', () => {
     expect(claimed.ok).toBe(true);
     if (!claimed.ok) return;
     expect(JSON.stringify(claimed.policy)).not.toContain('correct-secret');
-    expect(claimed.policy.secretHash).toBe(await sha256Hex('correct-secret'));
+    expect(claimed.policy.secretHash).not.toBe(await sha256Hex('correct-secret'));
+    expect(claimed.policy.secretHash?.startsWith('pbkdf2$')).toBe(true);
   });
 
   it('lets the host rejoin with the host token and end the room', async () => {
