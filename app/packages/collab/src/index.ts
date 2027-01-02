@@ -12,6 +12,7 @@ import { handleRoomControl } from './handleRoomControl';
 import { collabHealthResponse, isCollabHealthPath } from './health';
 import { encodeControl, parseClientControl } from './roomControl';
 import { expirePolicyIfDue, parseStoredPolicy, type RoomPolicy } from './roomPolicy';
+import { isAllowedCollabOrigin } from './collabOrigin';
 import { resolveCollabRoomPath } from './roomRoute';
 
 export interface Env {
@@ -205,6 +206,9 @@ export class CollabRoom {
   }
 
   async fetch(request: Request): Promise<Response> {
+    if (!isAllowedCollabOrigin(request.headers.get('Origin'))) {
+      return new Response('Forbidden origin', { status: 403 });
+    }
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Expected WebSocket', { status: 426 });
     }
