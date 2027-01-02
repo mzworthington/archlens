@@ -3,6 +3,10 @@ name: Pulumi Cloudflare
 # Thin caller — preview/apply live in edge-dns.
 # See: https://github.com/mzworthington/edge-dns/blob/main/docs/reusable-cloudflare-ci.md
 #
+# Pin: bump `uses:` and `tooling-ref` together to a reviewed edge-dns commit
+# (git -C ../edge-dns rev-parse origin/main) after reviewing that SHA. Do not
+# retarget @main. Official Actions stay on version tags (@vN), not SHAs.
+#
 # Create GitHub Environment "pulumi-prod" with required reviewers for the apply gate.
 # Secrets: CLOUDFLARE_API_TOKEN, PULUMI_ACCESS_TOKEN
 # Account, zone, Pages project, and R2 catalog names: infra/cloudflare/hosting.yaml
@@ -31,11 +35,11 @@ permissions:
 
 jobs:
   pulumi:
-    uses: mzworthington/edge-dns/.github/workflows/product-pulumi-cloudflare.yml@main
+    uses: mzworthington/edge-dns/.github/workflows/product-pulumi-cloudflare.yml@f575f9b2e1375967072f38edc08553f3afca71a3
     with:
       work-dir: infra/cloudflare
       stack-name: prod
-      tooling-ref: main
+      tooling-ref: f575f9b2e1375967072f38edc08553f3afca71a3
       environment-url: https://archlens.dev
       apply: ${{ github.event_name != 'workflow_dispatch' || inputs.apply }}
     secrets: inherit
