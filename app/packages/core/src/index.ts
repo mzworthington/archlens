@@ -13,6 +13,7 @@ export * from './lib/suggestionOverlay';
 export * from './lib/treeSitterLanguages';
 export * from './lib/nodePosition';
 export * from './lib/archlensHome';
+export * from './lib/posixPath';
 export * from './rules/graph';
 export * from './rules/schema';
 export * from './rules/compare';

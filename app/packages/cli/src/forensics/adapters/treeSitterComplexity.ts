@@ -1,5 +1,4 @@
 import fs from 'fs';
-import path from 'path';
 import Parser from 'web-tree-sitter';
 import {
   countLocAndSloc,
@@ -15,6 +14,7 @@ import type {
   StructuralMetrics,
 } from '@archlens/analysis/forensics';
 import { TreeSitterWasmLoader } from '../../analysis/adapters/parsing/treeSitterLoader';
+import { confinePathToRoot } from '../../lib/pathConfine';
 import {
   collectCyclomaticAstNodes,
   collectFunctionComplexitySlices,
@@ -90,10 +90,10 @@ export class TreeSitterComplexityAdapter implements ComplexityAnalyzerPort {
       for (const relativePath of paths) {
         throwIfAborted(signal);
         const normalizedPath = relativePath.replace(/\\/g, '/');
-        const absolute = path.resolve(this.cwd, relativePath);
+        const absolute = confinePathToRoot(this.cwd, relativePath);
 
         try {
-          if (!fs.existsSync(absolute)) {
+          if (!absolute || !fs.existsSync(absolute)) {
             this.logger.warn('Skipping missing file for complexity analysis', {
               path: relativePath,
             });

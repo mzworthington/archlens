@@ -4,11 +4,13 @@ import {
   getNodePosition,
   parseSchemaFromYaml,
   isInsideBlueprintsDir,
+  relativePathHasParentSegment,
   safeBlueprintsFolder,
   serializeSchemaToYaml,
   slugify,
   type SystemSchema,
 } from '@archlens/core';
+import { confinePathToRoot } from '../../lib/pathConfine';
 import type { BlueprintFile, DiagramView } from './ports';
 
 export const TRUST_COPY = 'ArchLens does not read this folder until the workspace is trusted.';
@@ -67,9 +69,15 @@ export function sameEditorPath(left: string, right: string): boolean {
 }
 
 export function isInsideEditorPath(file: string, folder: string): boolean {
+  if (relativePathHasParentSegment(file) || relativePathHasParentSegment(folder)) {
+    return false;
+  }
   const filePath = normalizeEditorPath(file);
   const folderPath = normalizeEditorPath(folder);
-  return filePath === folderPath || filePath.startsWith(`${folderPath}/`);
+  if (!(filePath === folderPath || filePath.startsWith(`${folderPath}/`))) {
+    return false;
+  }
+  return confinePathToRoot(folderPath, filePath) !== undefined;
 }
 
 export function isYamlPath(file: string): boolean {

@@ -82,6 +82,24 @@ describe('collectWorkspaceFileMetrics', () => {
     expect(metrics.get(fixture.relativePath)?.loc).toBe(countLocAndSloc(inMemory).loc);
     expect(metrics.get(fixture.relativePath)?.loc).not.toBe(countLocAndSloc(onDisk).loc);
   });
+
+  it('does not read forensics files outside the scan root', async () => {
+    const fixture = createGitSourceRepo('export const disk = 1;\n');
+    root = fixture.root;
+    const leaked = 'export const leaked = 1;\n'.repeat(20);
+    const outside = path.join(path.dirname(fixture.root), 'outside.ts');
+    writeFileSync(outside, leaked);
+    const parsed = {
+      ...fixture.parsed,
+      relativePath: '../outside.ts',
+      filePath: outside,
+    };
+
+    const metrics = await collectWorkspaceFileMetrics(fixture.root, [parsed]);
+
+    expect(metrics.get('../outside.ts')).toBeUndefined();
+    expect(metrics.size).toBe(0);
+  });
 });
 
 function createGitSourceRepo(text: string): {
@@ -93,8 +111,12 @@ function createGitSourceRepo(text: string): {
   const relativePath = 'src/pay.ts';
   mkdirSync(path.join(root, 'src'));
   writeFileSync(path.join(root, relativePath), text);
-  execFileSync('git', ['init'], { cwd: root });
-  execFileSync('git', ['add', relativePath], { cwd: root });
+  const gitEnv = { ...process.env };
+  delete gitEnv.GIT_DIR;
+  delete gitEnv.GIT_WORK_TREE;
+  delete gitEnv.GIT_INDEX_FILE;
+  execFileSync('git', ['init'], { cwd: root, env: gitEnv });
+  execFileSync('git', ['add', relativePath], { cwd: root, env: gitEnv });
   execFileSync(
     'git',
     [
@@ -108,7 +130,7 @@ function createGitSourceRepo(text: string): {
       '-m',
       'add pay',
     ],
-    { cwd: root }
+    { cwd: root, env: gitEnv }
   );
   return {
     root,

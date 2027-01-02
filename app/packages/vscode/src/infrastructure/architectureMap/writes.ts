@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { parseSchemaFromYaml, type SystemSchema } from '@archlens/core';
 import {
   blueprintRelativeKey,
@@ -7,6 +6,7 @@ import {
   readableBlueprint,
   sameEditorPath,
 } from '../../features/editorPreview/copyConstants';
+import { confinePathToRoot } from '../../lib/pathConfine';
 import type { BlueprintDocument, ReviewRow } from '../../features/editorPreview/ports';
 import { setSessionSchema } from '../diagramSession';
 import type { FileUri, VsCodeHostLike as VsCodeLike } from '../vscodeTypes';
@@ -31,10 +31,9 @@ export async function openWorkspaceSourceFile<Uri extends FileUri>(
   if (!workspaceRoot || !api.workspace.isTrusted) return false;
   const clean = filepath.trim();
   if (!clean) return false;
-  const resolved = path.isAbsolute(clean)
-    ? path.resolve(clean)
-    : path.resolve(workspaceRoot, clean);
-  if (!isInsideEditorPath(resolved, workspaceRoot)) return false;
+  const confined = confinePathToRoot(workspaceRoot, clean);
+  if (!confined) return false;
+  const resolved = confined;
   try {
     const uri = api.Uri.file(resolved);
     const stat = await api.workspace.fs.stat(uri);
@@ -51,12 +50,15 @@ function resolveBlueprintWritePath(
   filePath: string,
   workspaceRoot: string,
   blueprintsFolder: string
-): string {
+): string | undefined {
+  const blueprintsRoot = `${normalizeEditorPath(workspaceRoot)}/${blueprintsFolder}`;
   const normalized = filePath.replaceAll('\\', '/');
-  if (isInsideEditorPath(normalized, workspaceRoot)) return normalized;
-  const root = normalizeEditorPath(workspaceRoot);
-  if (!normalized.includes('/')) return `${root}/${blueprintsFolder}/${normalized}`;
-  return `${root}/${normalized}`;
+  const candidate = isInsideEditorPath(normalized, workspaceRoot)
+    ? normalized
+    : !normalized.includes('/')
+      ? `${normalizeEditorPath(workspaceRoot)}/${blueprintsFolder}/${normalized}`
+      : `${normalizeEditorPath(workspaceRoot)}/${normalized}`;
+  return confinePathToRoot(blueprintsRoot, candidate);
 }
 
 async function writeUtf8<Uri extends FileUri>(
@@ -87,7 +89,7 @@ export async function writeWorkspaceBlueprint<Uri extends FileUri>(
     workspaceRoot,
     configuredBlueprintsFolder(api)
   );
-  if (!isInsideEditorPath(targetPath, workspaceRoot)) return false;
+  if (!targetPath) return false;
   if (!(await writeUtf8(api, targetPath, yaml))) return false;
   forgetBlueprintCatalog();
   return true;
@@ -108,7 +110,7 @@ export async function writeReviewedBlueprints<Uri extends FileUri>(
   const rows: ReviewRow[] = [];
   for (const file of files) {
     const targetPath = resolveBlueprintWritePath(file.path, workspaceRoot, blueprintsFolder);
-    if (!isInsideEditorPath(targetPath, workspaceRoot)) continue;
+    if (!targetPath) continue;
     const prior = await readOptionalText(api, targetPath);
     documents.push({ path: targetPath, content: file.yaml });
     rows.push({
@@ -170,6 +172,7 @@ export async function writeSyncedBlueprint<Uri extends FileUri>(
     filePath && workspaceRoot
       ? resolveBlueprintWritePath(filePath, workspaceRoot, configuredBlueprintsFolder(api))
       : shown.path;
+  if (!targetPath) return;
   if (filePath && workspaceRoot && !isInsideEditorPath(targetPath, workspaceRoot)) return;
   const uri = api.Uri.file(targetPath);
   let current = '';

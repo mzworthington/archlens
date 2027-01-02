@@ -35,3 +35,14 @@ export function extname(filePath: string): string {
 export function normalizeWorkspaceFilepath(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/');
 }
+
+export function relativePathHasParentSegment(filePath: string): boolean {
+  return filePath.replace(/\\/g, '/').split('/').includes('..');
+}
+
+/** Repo-relative path, or null when `..` is present. Does not silently drop parent segments. */
+export function confinedPosixRelative(filePath: string): string | null {
+  const normalized = filePath.replace(/\\/g, '/');
+  if (!normalized || relativePathHasParentSegment(normalized)) return null;
+  return posixNormalize(normalized);
+}

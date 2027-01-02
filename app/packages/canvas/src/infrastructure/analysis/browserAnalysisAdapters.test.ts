@@ -277,4 +277,15 @@ resource "aws_iam_role" "lambda" {
       schemas.some(schema => schema.source?.remoteUrl === 'https://github.com/mzworthington/RoMini')
     ).toBe(true);
   });
+
+  it('rejects parent-segment paths on the in-memory browser filesystem', () => {
+    const fileSystem = new BrowserMemoryFileSystem(
+      [{ relativePath: 'src/a.ts', content: 'export const a = 1;\n' }],
+      { cwd: '/scan' }
+    );
+
+    expect(() => fileSystem.getAbsolutePath('/scan', '../secret.ts')).toThrow(
+      /stay inside the workspace/
+    );
+  });
 });
