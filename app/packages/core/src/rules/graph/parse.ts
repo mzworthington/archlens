@@ -3,7 +3,18 @@ import { z } from 'zod';
 import type { SystemSchema } from '../../models/schema';
 import { formatZodError, parseWireDocument } from './schema';
 
+/** Refuse documents larger than 1 MiB before YAML/JSON parse. */
+export const MAX_BLUEPRINT_DOCUMENT_BYTES = 1_048_576;
+
+function assertBlueprintDocumentSize(content: string, kind: 'YAML' | 'JSON'): void {
+  const bytes = new TextEncoder().encode(content).byteLength;
+  if (bytes > MAX_BLUEPRINT_DOCUMENT_BYTES) {
+    throw new Error(`${kind} document exceeds ${MAX_BLUEPRINT_DOCUMENT_BYTES} bytes`);
+  }
+}
+
 export function parseSchemaFromYaml(yamlContent: string): SystemSchema {
+  assertBlueprintDocumentSize(yamlContent, 'YAML');
   let parsed: unknown;
   try {
     parsed = yaml.load(yamlContent);
@@ -23,6 +34,7 @@ export function parseSchemaFromYaml(yamlContent: string): SystemSchema {
 }
 
 export function parseSchemaFromJson(jsonContent: string): SystemSchema {
+  assertBlueprintDocumentSize(jsonContent, 'JSON');
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonContent);

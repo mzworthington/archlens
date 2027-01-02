@@ -5,7 +5,7 @@ export {
   systemSchemaValidator,
   toSystemSchemaJsonSchema,
 } from './schema';
-export { parseSchemaFromYaml, parseSchemaFromJson } from './parse';
+export { parseSchemaFromYaml, parseSchemaFromJson, MAX_BLUEPRINT_DOCUMENT_BYTES } from './parse';
 export { serializeSchemaToYaml } from './serialize';
 export { serializeSchemaToMermaid } from './mermaid';
 export { componentsInContainer, componentsInSystem } from './membership';

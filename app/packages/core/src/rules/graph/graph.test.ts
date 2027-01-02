@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   validateGraph,
   parseSchemaFromYaml,
+  parseSchemaFromJson,
+  MAX_BLUEPRINT_DOCUMENT_BYTES,
   serializeSchemaToYaml,
   serializeSchemaToMermaid,
   toSystemSchemaJsonSchema,
@@ -667,5 +669,15 @@ dependencies:
         'demo/hub'
       );
     });
+  });
+
+  it('refuses YAML and JSON documents over the byte limit before parse', () => {
+    const oversized = 'x'.repeat(MAX_BLUEPRINT_DOCUMENT_BYTES + 1);
+    expect(() => parseSchemaFromYaml(oversized)).toThrow(
+      `YAML document exceeds ${MAX_BLUEPRINT_DOCUMENT_BYTES} bytes`
+    );
+    expect(() => parseSchemaFromJson(oversized)).toThrow(
+      `JSON document exceeds ${MAX_BLUEPRINT_DOCUMENT_BYTES} bytes`
+    );
   });
 });
